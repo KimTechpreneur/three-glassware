@@ -49,7 +49,7 @@ export class Pour extends Group {
   /** Moves everything on by `seconds`. */
   update(seconds: number) {
     // A page that was hidden should not empty the vessel in one step.
-    const dt = Math.min(seconds, 0.1), flow = this.from.outflow, unit = this.from.getWorldScale(new Vector3()).y;
+    const dt = Math.min(Math.max(seconds, 0), 0.1) || 0, flow = this.from.outflow, unit = this.from.getWorldScale(new Vector3()).y;
     if (flow > 0) this.liquid.color.copy(this.from.color);
     this.stream.visible = flow >= DRIPPING;
     this.hanging.visible = flow > 0 && !this.stream.visible;

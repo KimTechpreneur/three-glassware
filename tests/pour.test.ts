@@ -53,6 +53,15 @@ test("a tipped beaker pours over its lip and nothing is lost", () => {
   near(beaker.volume + flask.volume, 150, 1e-6);
 });
 
+test("a time that is negative or not a number moves nothing", () => {
+  for (const seconds of [NaN, -0.05]) {
+    const { beaker, flask, pour } = overFlask(150);
+    beaker.rotation.z = 1.2;
+    pour.update(seconds);
+    assert.deepEqual([beaker.volume, flask.volume], [150, 0]);
+  }
+});
+
 test("the further it tips, the less it keeps", () => {
   const left = [0.9, 1.2, 1.5].map((tilt) => {
     const { beaker, pour } = overFlask(150);
