@@ -44,7 +44,7 @@ test("a stream goes from the outlet to the surface inside a moved group", () => 
 });
 
 test("a stream narrows as it falls faster", () => {
-  const { burette, pour } = overTap(1);
+  const { burette, pour } = overTap(0.5);
   run(pour, 1);
   const wide = (from: number, to: number) =>
     Math.max(...skin(pour).filter(({ y }) => y < burette.position.y - from && y > burette.position.y - to).map(({ x }) => Math.abs(x)));
@@ -76,14 +76,16 @@ test("a stream has a head that falls and a tail that lets go", () => {
 });
 
 test("a stream that stops and starts again leaves a gap", () => {
-  const { burette, pour } = overTap(1);
-  for (const [open, seconds] of [[1, 0.2], [0, 0.05], [1, 1 / 60]]) {
+  const { burette, pour } = overTap(0.5), speed = (burette.outflow * 1e-6) / (Math.PI * burette["inside"][0][0] ** 2);
+  const fallenIn = (seconds: number) => speed * seconds + 4.905 * seconds ** 2;
+  for (const [open, seconds] of [[0.5, 0.2], [0, 0.05], [0.5, 1 / 60]]) {
     burette.open = open;
     run(pour, seconds);
   }
   const wide = skin(pour).filter(({ x }) => Math.abs(x) > 1e-6).map(({ y }) => burette.outlet.y - y);
-  assert.ok(wide.some((fallen) => fallen < 0.02) && wide.some((fallen) => fallen > 0.07));
-  assert.ok(!wide.some((fallen) => fallen > 0.025 && fallen < 0.065));
+  const [low, high] = [fallenIn(1 / 60) + 0.002, fallenIn(0.05) - 0.002];
+  assert.ok(wide.some((fallen) => fallen < low) && wide.some((fallen) => fallen > high));
+  assert.ok(!wide.some((fallen) => fallen > low && fallen < high));
 });
 
 test("a long thin stream breaks into drops and a short one does not", () => {

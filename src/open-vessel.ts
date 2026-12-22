@@ -88,8 +88,11 @@ export class OpenVessel extends Vessel {
   /** How far the surface stands above the lowest point of the mouth, in metres. */
   private get head() { return (this.level - this.brim) / (this.stance().unit || 1); }
 
-  /** What stays in at this tilt, in cm³. */
-  private get kept() { return brimful(this.inside, this.stance().up); }
+  /** What stays in at this tilt, in cm³. A trace is a rounding error. */
+  private get kept() {
+    const cm3 = brimful(this.inside, this.stance().up);
+    return cm3 > 1e-9 ? cm3 : 0;
+  }
 
   /** World position of the lowest point of the rim, lip and all. */
   private lipAt(target: Vector3) {

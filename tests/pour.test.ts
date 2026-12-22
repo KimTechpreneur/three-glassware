@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Color, Group, Vector3 } from "three";
 import "./canvas.ts";
-import { Beaker, Burette, ConicalFlask, Pipette, Pour } from "../src/index.ts";
+import { Beaker, Burette, ConicalFlask, OpenVessel, Pipette, Pour } from "../src/index.ts";
 
 const near = (got: number, want: number, within: number) => assert.ok(Math.abs(got - want) <= within, `${got} is not ${want}`);
 
@@ -156,8 +156,8 @@ test("a tap runs with the root of the height above it", () => {
 test("over a rim the flow grows from nothing with the head", () => {
   const beaker = new Beaker();
   beaker.rotation.z = 1;
-  const flows = Array.from({ length: 60 }, (_, i) => {
-    beaker.volume = 60 + i;
+  const kept = beaker["kept"], flows = Array.from({ length: 60 }, (_, i) => {
+    beaker.volume = kept + i / 2;
     return [beaker.level - beaker.brim, beaker.outflow];
   }).filter(([head]) => head > 0.0004);
   assert.ok(flows.length > 20);
@@ -182,6 +182,14 @@ test("a vessel held upside down empties", () => {
   run(pour, 10);
   assert.equal(beaker.volume, 0);
   near(flask.volume + pour.spilled, 100, 1e-9);
+});
+
+test("a rounding error does not hold a film back", () => {
+  const vessel = new OpenVessel([[0, 0.002], [0.028, 0.002], [0.028, 0.05], [0.03, 0.06]], [[0, 0], [0.03, 0], [0.032, 0.06], [0.03, 0.06]]);
+  vessel.volume = 100;
+  vessel.rotation.z = Math.PI;
+  for (let i = 0; i < 600; i++) vessel.drain(1 / 60);
+  assert.equal(vessel.volume, 0);
 });
 
 test("the mouth catches what falls over it and nothing beside it", () => {
