@@ -14,7 +14,7 @@ const JOINT = 0.016;
 
 /** The solid glass foot, which rises to meet the round tube. `flat` is the distance to a side. */
 const foot = (flat: number, tube: number) => seeThroughMesh(sixSided(outline([
-  [0, 0.0025], [flat * 0.72, 0.0025, 0.004], [flat * 0.8, 0, 0.004], [flat, 0, 0.0012], [flat, 0.0045, 0.002], [flat * 0.7, 0.0072, 0.012], [tube, 0.0105, 0.006], [tube, JOINT],
+  [0, 0.0025], [flat * 0.72, 0.0025, flat * 0.1], [flat * 0.8, 0, flat * 0.1], [flat, 0, 0.0012], [flat, 0.0045, 0.002], [tube + (flat - tube) * 0.45, 0.0072, 0.006], [tube, 0.0105, 0.004], [tube, JOINT],
 ]), tube, flat), GLASS);
 
 const design = remembered((size: keyof typeof SIZES) => {

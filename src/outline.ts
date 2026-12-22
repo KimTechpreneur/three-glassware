@@ -56,10 +56,11 @@ function bendable(line: Profile, from: number, step: number): Profile {
   });
 }
 
-/** Corners from the widest part of a ball up to its neck. A straight line leaves the ball `lean` radians from upright. */
-export function shoulder(ball: number, middle: number, lean: number, neck: number, round: number): Corner[] {
-  const rise = ball * Math.sin(lean) + (ball * Math.cos(lean) - neck) / Math.tan(lean);
-  return [[ball, middle + ball * Math.tan(lean / 2), ball], [neck, middle + rise, round]];
+/** Corners from the widest part of a ball up to its neck. The line between them leans at most `lean` radians from upright, or runs straight into the neck's curve. */
+export function shoulder(ball: number, middle: number, neck: number, round: number, lean = Math.PI): Corner[] {
+  const angle = Math.min(lean, 0.99 * Math.acos((neck + round) / (ball + round)));
+  const rise = ball * Math.sin(angle) + (ball * Math.cos(angle) - neck) / Math.tan(angle);
+  return [[ball, middle + ball * Math.tan(angle / 2), ball], [neck, middle + rise, round]];
 }
 
 /** The rolled rim of a flask's neck or a tube, for `blown`. `neck` is the outer radius below it. */

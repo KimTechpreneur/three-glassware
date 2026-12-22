@@ -10,8 +10,8 @@ const SIZES = {
 const design = remembered((size: keyof typeof SIZES) => {
   const [width, across, height] = SIZES[size], ball = width / 2, neck = across / 2, thick = 0.0009 + width * 0.005, rim = rolledRim(neck, height, thick);
   const shape = blown(
-    [[0, thick], [ball - thick, thick, ball - thick], ...shoulder(ball - thick, ball, 1, neck - thick, 0.007), ...rim.inner],
-    [[0, 0], [ball, 0, ball], ...shoulder(ball, ball, 1, neck, 0.006), ...rim.outer],
+    [[0, thick], [ball - thick, thick, ball - thick], ...shoulder(ball - thick, ball, neck - thick, 0.007), ...rim.inner],
+    [[0, 0], [ball, 0, ball], ...shoulder(ball, ball, neck, 0.006), ...rim.outer],
   );
   return { ...shape, print: new Print(shape).text(`${size} mL`, ball * 1.05, width * 0.055).shape() };
 });

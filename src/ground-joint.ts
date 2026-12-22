@@ -26,9 +26,9 @@ export function socket(joint: Joint, neck: number, top: number, thick: number) {
 
 /** A solid glass stopper with a six sided head, for a socket whose rim is at `top`. */
 export function stopper(joint: Joint, top: number) {
-  const { wide, narrow, length } = sizes(joint), waist = wide * 0.72, flat = wide * 1.35;
+  const { wide, narrow, length } = sizes(joint), flat = wide * 1.35, head = wide * 0.75;
   const glass = seeThroughMesh(sixSided(outline([
-    [0, -length], [narrow, -length, 0.0012], [wide, 0, 0.002], [waist, 0.0035, 0.003], [flat, 0.0065, 0.002], [flat, 0.0065 + flat, 0.0018], [0, 0.0068 + flat],
+    [0, -length], [narrow, -length, 0.0012], [wide, 0, 0.001], [wide * 0.72, wide * 0.32, wide * 0.2], [flat, head, 0.002], [flat, head + flat, 0.0018], [0, head + flat * 1.03],
   ]), wide * 1.02, flat), GLASS);
   glass.position.y = top;
   return new Group().add(glass);

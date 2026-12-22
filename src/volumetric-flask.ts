@@ -14,8 +14,8 @@ const design = remembered((size: keyof typeof SIZES) => {
   const [height, width, base, bore, joint, error] = SIZES[size], thick = 0.0009 + width * 0.004, belly = width / 2, neck = bore / 2 + thick, top = socket(joint, neck, height, thick);
   const ring = height * 0.6;
   const body = (middle: number) => blown(
-    [[0, thick * 1.5], [belly - thick, thick * 1.5, belly - base / 2], ...shoulder(belly - thick, middle, 0.62, neck - thick, 0.012), ...top.inner],
-    [[0, 0.0012], [base * 0.36, 0, base * 0.8], [belly, 0, belly - base / 2], ...shoulder(belly, middle, 0.62, neck, 0.011), ...top.outer],
+    [[0, thick * 1.5], [belly - thick, thick * 1.5, belly - base / 2], ...shoulder(belly - thick, middle, neck - thick, 0.012, 0.62), ...top.inner],
+    [[0, 0.0012], [base * 0.36, 0, base * 0.8], [belly, 0, belly - base / 2], ...shoulder(belly, middle, neck, 0.011, 0.62), ...top.outer],
   );
   // Raising the shoulder adds belly and takes away neck, which puts exactly `size` below the ring.
   const start = belly, missing = size - volumeBelow(body(start).inside, ring), shape = body(start + (missing * 1e-6) / (Math.PI * ((belly - thick) ** 2 - (bore / 2) ** 2)));
