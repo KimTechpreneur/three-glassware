@@ -1,6 +1,7 @@
 import { DoubleSide, Mesh, RingGeometry, Vector4, type IUniform, type Vector3 } from "three";
+import { ENVIRONMENT } from "../light.ts";
 import { INSIDE, IN_FRONT, LAID } from "./inside.ts";
-import { CLOUD, IN_LIQUID, ROOM, shaded } from "./shader.ts";
+import { IN_LIQUID, shaded } from "./shader.ts";
 
 const HEAVES = 20;
 /** How long the water takes to calm down after a burst, in seconds. */
@@ -27,12 +28,10 @@ const look = (uniforms: Record<string, IUniform>) => shaded("churn", uniforms, {
     vSlope = mat3(modelViewMatrix) * (uUp - vec3(swell(inner.xz + vec2(step, 0.0)) * calm - height, 0.0, swell(inner.xz + vec2(0.0, step)) * calm - height) / step);
     inner += uUp * height;
     vec4 mvPosition = modelViewMatrix * vec4(inner, 1.0);
-    vec3 eyeward = isPerspectiveMatrix(projectionMatrix) ? -normalize(mvPosition.xyz) : vec3(0.0, 0.0, 1.0);
-    eyeward = normalize(eyeward * mat3(modelViewMatrix));
     gl_Position = projectionMatrix * mvPosition;
     ${IN_FRONT}`,
 }, {
-  head: `${CLOUD}${ROOM}
+  head: `${ENVIRONMENT}
     varying vec3 vSlope;`,
   "#include <normal_fragment_begin>": `
     vec3 ray = isOrthographic ? vec3(0.0, 0.0, -1.0) : -normalize(vViewPosition), normal = normalize(vSlope);
@@ -41,9 +40,9 @@ const look = (uniforms: Record<string, IUniform>) => shaded("churn", uniforms, {
   "#include <opaque_fragment>": `
     vec3 level = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
     float mirror = 0.02 + 0.98 * pow(1.0 - clamp(dot(normal, -ray), 0.0, 1.0), 5.0), moved = smoothstep(0.0, 0.35, 1.0 - abs(dot(normal, level)));
-    float bent = moved * mix(0.3, 0.7, cloudOf(uTint));
+    float bent = moved * 0.4;
     diffuseColor.a = min(1.0, (mirror + bent) * smoothstep(0.0, 0.02, moved));
-    outgoingLight = (roomAt(reflect(ray, normal)) * mirror + roomAt(refract(ray, normal, 0.75)) * sqrt(uTint) * bent) / (mirror + bent) + reflectedLight.directSpecular;
+    outgoingLight = (environment(reflect(ray, normal), 0.1) * mirror + environment(refract(ray, normal, 0.75), 0.25) * 0.5 * bent) / (mirror + bent) + reflectedLight.directSpecular;
     #include <opaque_fragment>`,
 });
 

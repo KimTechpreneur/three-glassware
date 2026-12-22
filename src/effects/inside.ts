@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { Color, Vector3 } from "three";
 import type { Vessel } from "../vessel.ts";
 
 const ROWS = 64;
@@ -12,6 +12,7 @@ export class Inside {
   readonly up = new Vector3(0, 1, 0);
   readonly uniforms = {
     uRadii: { value: new Float32Array(ROWS) }, uFloor: { value: 0 }, uTall: { value: 1 }, uUp: { value: this.up }, uSurface: { value: 0 },
+    uWidth: { value: 0 }, uTint: { value: new Color() }, uCloud: { value: 0 },
   };
   private readonly vessel: Vessel;
 
@@ -31,6 +32,7 @@ export class Inside {
       }
     }
     this.widest = Math.max(...radii);
+    this.uniforms.uWidth.value = 2 * this.widest;
     this.look();
   }
 
@@ -44,30 +46,38 @@ export class Inside {
     return radii[low] + (radii[low + 1] - radii[low]) * (row - low);
   }
 
-  /** Takes in how the vessel stands now and how full it is. */
+  /** Takes in how the vessel stands now, how full it is and what its liquid looks like. */
   look() {
     this.vessel.updateWorldMatrix(true, false);
     const e = this.vessel.matrixWorld.elements, unit = Math.hypot(e[4], e[5], e[6]) || 1;
     this.up.set(e[1], e[5], e[9]).divideScalar(unit);
-    this.uniforms.uSurface.value = (this.vessel.level - e[13]) / unit;
+    const { uSurface, uTint, uCloud } = this.uniforms;
+    uSurface.value = (this.vessel.level - e[13]) / unit;
+    uTint.value.copy(this.vessel.color);
+    uCloud.value = this.vessel["liquid"].cloud;
   }
 }
 
 /** Shader code for the same space, for a point in the vessel's own metres. */
 export const INSIDE = /* glsl */ `
-  uniform float uRadii[${ROWS}], uFloor, uTall, uSurface;
-  uniform vec3 uUp;
+  uniform float uRadii[${ROWS}], uFloor, uTall, uSurface, uWidth, uCloud;
+  uniform vec3 uUp, uTint;
   float radiusAt(float height) {
     float row = sqrt(clamp((height - uFloor) / uTall, 0.0, 1.0)) * ${ROWS - 1}.0, low = min(floor(row), ${ROWS - 2}.0);
     return mix(uRadii[int(low)], uRadii[int(low) + 1], row - low);
   }
   // How far it is through the liquid, and through the vessel, along a way out that starts inside.
   vec2 wayOut(vec3 at, vec3 way) {
-    float radius = radiusAt(at.y), flat2 = max(dot(way.xz, way.xz), 1e-4), b = dot(at.xz, way.xz), climb = dot(way, uUp);
-    float wall = (sqrt(max(0.0, b * b + flat2 * (radius * radius - dot(at.xz, at.xz)))) - b) / flat2;
+    float across = max(dot(way.xz, way.xz), 1e-4), b = dot(at.xz, way.xz), climb = dot(way, uUp), wall = 0.0;
+    for (int i = 0; i < 3; i++) {
+      float radius = radiusAt(at.y + way.y * wall);
+      wall = (sqrt(max(0.0, b * b + across * (radius * radius - dot(at.xz, at.xz)))) - b) / across;
+    }
     wall = min(wall, (way.y > 0.0 ? uFloor + uTall - at.y : at.y - uFloor) / max(abs(way.y), 1e-3));
     return vec2(min(wall, climb > 1e-3 ? max(0.0, uSurface - dot(at, uUp)) / climb : 1.0), wall);
-  }`;
+  }
+  // The colour that light keeps on its way out through the liquid, and the share that solids let by. It lost some on its way in too.
+  vec4 leftAfter(float run) { return pow(max(vec4(uTint, 1.0 - uCloud), 0.002), vec4(vec3(run / uWidth + 0.35), run / uWidth)); }`;
 
 /** Shader code that lays a disc of radius 1 on a level plane, out to the glass. The plane faces `face`, `far` along it. */
 export const LAID = /* glsl */ `
@@ -80,7 +90,9 @@ export const LAID = /* glsl */ `
     return at;
   }`;
 
-/** Puts what is inside a vessel just in front of its glass, so that no wall can hide it. Needs \`eyeward\`, a way out in local space. */
+/** Puts the vertex at `inner` just in front of the glass, so that no wall and no liquid can hide it, and gives the way to the eye and how far it is. */
 export const IN_FRONT = /* glsl */ `
-  vec4 front = projectionMatrix * modelViewMatrix * vec4(inner + eyeward * (wayOut(inner, eyeward).y + 0.003), 1.0);
+  vec3 eyeward = normalize((isPerspectiveMatrix(projectionMatrix) ? -mvPosition.xyz : vec3(0.0, 0.0, 1.0)) * mat3(modelViewMatrix));
+  vec2 ahead = wayOut(inner, eyeward);
+  vec4 front = projectionMatrix * modelViewMatrix * vec4(inner + eyeward * (ahead.y + 0.05 * uWidth + 0.001), 1.0);
   gl_Position.z = front.z / front.w * gl_Position.w;`;

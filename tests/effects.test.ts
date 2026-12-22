@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Color, type InterleavedBufferAttribute, type InstancedBufferGeometry } from "three";
 import "./canvas.ts";
-import { Beaker, Bubbles, ConicalFlask, Plume, Precipitate, type Vessel } from "../src/index.ts";
+import { Beaker, Bubbles, Burette, ConicalFlask, Plume, Precipitate, type Vessel } from "../src/index.ts";
 import { levelOf } from "../src/volume.ts";
 
 function fizz(vessel: Vessel, rate: number, frame: number, seconds = 2) {
@@ -56,20 +56,24 @@ function wait(plume: Plume, seconds: number) {
 
 /** Lets `volume` of a colour in, again and again, and gives the plumes that are drawn. */
 function drip(vessel: Vessel, color: string, volume: number, times: number, apart: number) {
-  const plume = new Plume(vessel), { aDrop, aDye } = plume.geometry.attributes;
+  const plume = new Plume(vessel, new Color(color)), { aDrop } = plume.geometry.attributes;
   for (let i = 0; i < times; i++) {
     vessel.receive(volume, new Color(color));
     wait(plume, apart);
   }
   // The last of a stream comes in a moment later.
   wait(plume, 0.2);
-  const all = Array.from({ length: aDrop.count }, (_, i) => ({ born: aDrop.getZ(i), volume: aDrop.getW(i), color: new Color(aDye.getX(i), aDye.getY(i), aDye.getZ(i)) }));
+  const all = Array.from({ length: aDrop.count }, (_, i) => ({ born: aDrop.getZ(i), volume: aDrop.getW(i) }));
   return { plume, plumes: all.filter(({ born }) => born >= 0) };
 }
 
-test("a plume has the colour that came in, not the colour of the mix", () => {
-  const { plumes: [plume] } = drip(half(new Beaker()), "#c1121f", 0.5, 1, 0.2);
-  assert.equal(plume.color.getHexString(), "c1121f");
+test("a plume follows the colour of the vessel it is poured from", () => {
+  const burette = new Burette(), beaker = half(new Beaker()), plume = new Plume(beaker, burette.color);
+  burette.color.set("#c1121f");
+  beaker.receive(0.5, burette.color);
+  wait(plume, 0.2);
+  const { array } = plume.geometry.attributes.aDye;
+  assert.equal(new Color(array[0], array[1], array[2]).getHexString(), "c1121f");
 });
 
 test("each drop makes one plume, and a stream gathers into a few", () => {
@@ -128,4 +132,11 @@ test("liquid that comes in makes its share of solid", () => {
   beaker.receive(10, new Color("white"));
   solid.update(1 / 60);
   assert.ok(solid.visible && Math.abs(solid.amount - 2) < 1e-6);
+});
+
+test("the liquid does not cloud over as well when its solid is drawn", () => {
+  const beaker = half(new Beaker()), solid = new Precipitate(beaker);
+  beaker["liquid"].cloud = 0.8;
+  solid.update(1 / 60);
+  assert.equal(beaker["liquid"].cloud, 0);
 });

@@ -1,6 +1,6 @@
 import { MeshStandardMaterial, type IUniform, type MeshStandardMaterialParameters } from "three";
 
-/** Drawn after the liquid and before the glass in front of it. */
+/** Drawn between the liquid and the glass in front. Drawn earlier, the light that the liquid bends would hide it. */
 export const IN_LIQUID = 1.5;
 
 /** Code to put in front of `main`, and Three.js chunks to replace. */
@@ -21,24 +21,11 @@ export function shaded(name: string, uniforms: Record<string, IUniform>, look: M
   return material;
 }
 
-/** GLSL for the light that arrives from a direction, in view space. */
-export const ROOM = /* glsl */ `
-  vec3 roomAt(vec3 way) {
-    #ifdef USE_ENVMAP
-      return getIBLRadiance(way, way, 0.0);
-    #else
-      return vec3(0.5);
-    #endif
-  }`;
-
-/** GLSL for how much a coloured liquid hides, from 0 for water. */
-export const CLOUD = /* glsl */ `
-  uniform vec3 uTint;
-  float cloudOf(vec3 tint) { return clamp((0.9 - min(tint.r, min(tint.g, tint.b))) * 4.0, 0.0, 1.0); }`;
-
 /** GLSL that lights a haze: softly, round to its far side and without shine, which is also much cheaper than a solid. */
 export const HAZE = /* glsl */ `
   #undef RE_IndirectSpecular
   #undef RE_Direct
   #define RE_Direct(from, position, face, eyeward, coat, material, sum) sum.directDiffuse += from.color * diffuseColor.rgb * (0.16 + 0.16 * dot(face, from.direction))
+  // Something white shades itself, or it would vanish on a white ground.
+  vec3 dulled(vec3 color) { return color * (1.0 - 0.38 * min(color.r, min(color.g, color.b))); }
 `;

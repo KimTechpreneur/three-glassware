@@ -1,9 +1,11 @@
-import { Color, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, PlaneGeometry, type IUniform } from "three";
+import {
+  DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, PlaneGeometry, type Color, type IUniform,
+} from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Vessel } from "../vessel.ts";
 import { Effect } from "./effect.ts";
 import { INSIDE, IN_FRONT, LAID } from "./inside.ts";
-import { CLOUD, HAZE, IN_LIQUID, shaded } from "./shader.ts";
+import { HAZE, IN_LIQUID, shaded } from "./shader.ts";
 
 /** The most plumes at once, how long each is drawn, and the shortest time between two, in seconds. */
 const PLUMES = 9;
@@ -14,7 +16,7 @@ const APART = 0.12;
 const CONTRAST = 0.02;
 
 const look = (uniforms: Record<string, IUniform>) => shaded("plume", uniforms, { roughness: 1, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true }, {
-  head: `${INSIDE}${LAID}${CLOUD}
+  head: `${INSIDE}${LAID}
     uniform float uTime, uOrder, uSeed;
     // Where it landed, when, and its volume in cm³. Then its colour and its place in the order.
     attribute vec4 aDrop, aDye;
@@ -99,12 +101,9 @@ const look = (uniforms: Record<string, IUniform>) => shaded("plume", uniforms, {
     vThick *= 3500.0 * pow(0.05 / aDrop.w, 0.65);
     vFacing = mat3(modelViewMatrix) * normalize(leaf);
     vec4 mvPosition = modelViewMatrix * vec4(inner, 1.0);
-    vec3 eyeward = isPerspectiveMatrix(projectionMatrix) ? -normalize(mvPosition.xyz) : vec3(0.0, 0.0, 1.0);
-    eyeward = normalize(eyeward * mat3(modelViewMatrix));
     gl_Position = shown > 0.0 ? projectionMatrix * mvPosition : vec4(2.0, 2.0, 2.0, 1.0);
-    if (shown > 0.0) { ${IN_FRONT} }
-    shown *= smoothstep(0.0, 0.0025, uSurface - dot(inner, uUp));
-    vDye = vec4(aDye.rgb, shown * exp(-wayOut(inner, eyeward).x * cloudOf(uTint) * 45.0));
+    ${IN_FRONT}
+    vDye = vec4(aDye.rgb, shown * smoothstep(0.0, 0.0025, uSurface - dot(inner, uUp))) * leftAfter(ahead.x);
     vSheet = uv;`,
 }, {
   head: `${HAZE}
@@ -122,29 +121,28 @@ const look = (uniforms: Record<string, IUniform>) => shaded("plume", uniforms, {
       float area = max(length(face), 1e-14);
       thick = min(vThick * abs(right.x * up.y - right.y * up.x) / area, 3.0) / length(vec2(dot(face, ray) / area, 0.14));
     }
-    diffuseColor = vec4(vDye.rgb, (1.0 - exp(-thick)) * vDye.a);
+    diffuseColor = vec4(dulled(vDye.rgb), (1.0 - exp(-thick)) * vDye.a);
     // Most of a stretched sheet is too thin to see.
     if (diffuseColor.a < 0.004) discard;`,
   "#include <normal_fragment_begin>": "vec3 normal = ray, nonPerturbedNormal = ray;",
 });
 
-/** Colour that sinks and folds into the liquid where a drop or a stream lands. It notices by itself what the vessel receives. */
+/** Colour that sinks and folds into the liquid where a drop or a stream lands. It notices by itself when the vessel receives some. */
 export class Plume extends Effect {
   /** Where liquid lands, from the vessel's middle, as a share of its radius. */
   readonly spot = { x: 0, z: 0 };
-  /** The colour that comes in. Worked out from the vessel's own change of colour unless you set it. */
-  color?: Color;
+  /** Colour of what comes in, such as the `color` of the vessel it is poured from. It is read each time some lands. */
+  color: Color;
   private readonly uniforms: Record<string, IUniform>;
   private readonly drops: InstancedBufferAttribute;
   private readonly dyes: InstancedBufferAttribute;
-  private readonly before = { volume: 0, color: new Color() };
-  private readonly coming = new Color();
+  private before: number;
   private gathered = 0;
   private time = 0;
   private last = -APART;
   private order = 0;
 
-  constructor(vessel: Vessel, seed = 1) {
+  constructor(vessel: Vessel, color: Color, seed = 1) {
     const sheet = new PlaneGeometry(1, 1, 56, 68), haze = new PlaneGeometry(1, 1, 24, 16), { uv } = haze.attributes;
     for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) + 2);
     const shape = new InstancedBufferGeometry().copy(mergeGeometries([sheet, haze]) as InstancedBufferGeometry);
@@ -152,18 +150,22 @@ export class Plume extends Effect {
     shape.setAttribute("aDrop", drops.setUsage(DynamicDrawUsage));
     shape.setAttribute("aDye", dyes.setUsage(DynamicDrawUsage));
     shape.instanceCount = PLUMES;
-    const uniforms: Record<string, IUniform> = { uTint: { value: vessel.color }, uTime: { value: 0 }, uOrder: { value: 0 }, uSeed: { value: seed * 17 } };
+    const uniforms: Record<string, IUniform> = { uTime: { value: 0 }, uOrder: { value: 0 }, uSeed: { value: seed * 17 } };
     super(vessel, shape, look(uniforms));
     Object.assign(uniforms, this.inside.uniforms);
     this.renderOrder = IN_LIQUID;
     this.uniforms = uniforms;
     this.drops = drops;
     this.dyes = dyes;
-    this.remember();
+    this.color = color;
+    this.before = vessel.volume;
   }
 
   override update(seconds: number) {
-    this.notice();
+    const { color, before, vessel } = this, { r, g, b } = vessel.color;
+    const contrast = Math.abs(r - color.r) + Math.abs(g - color.g) + Math.abs(b - color.b);
+    if (vessel.volume > before && before > 0 && contrast > CONTRAST) this.gathered += vessel.volume - before;
+    this.before = vessel.volume;
     super.update(seconds);
   }
 
@@ -178,25 +180,8 @@ export class Plume extends Effect {
     this.visible = this.time - this.last < LASTS;
   }
 
-  private remember() {
-    this.before.volume = this.vessel.volume;
-    this.before.color.copy(this.vessel.color);
-  }
-
-  /** Works out from the vessel's volume and colour what has come in since last time. */
-  private notice() {
-    const { before, coming, vessel: { volume, color } } = this, more = volume - before.volume;
-    if (more > 0) {
-      // The mix is known, and so is what was there, so the rest came in.
-      for (const part of ["r", "g", "b"] as const) coming[part] = Math.min(1, Math.max(0, (color[part] * volume - before.color[part] * before.volume) / more));
-      const { r, g, b } = this.color ?? coming, contrast = Math.abs(r - color.r) + Math.abs(g - color.g) + Math.abs(b - color.b);
-      if (contrast > CONTRAST && before.volume > 0) this.gathered += more;
-    }
-    this.remember();
-  }
-
   private enter() {
-    const { r, g, b } = this.color ?? this.coming, i = this.order % PLUMES;
+    const { r, g, b } = this.color, i = this.order % PLUMES;
     this.drops.setXYZW(i, this.spot.x, this.spot.z, this.time, this.gathered);
     this.dyes.setXYZW(i, r, g, b, this.order++);
     this.drops.needsUpdate = this.dyes.needsUpdate = true;

@@ -1,11 +1,12 @@
 import {
   DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, PlaneGeometry, Vector3, type IUniform,
 } from "three";
+import { ENVIRONMENT } from "../light.ts";
 import type { Vessel } from "../vessel.ts";
 import { Churn } from "./churn.ts";
 import { Effect, seeded } from "./effect.ts";
 import { INSIDE, IN_FRONT } from "./inside.ts";
-import { CLOUD, IN_LIQUID, ROOM, shaded } from "./shader.ts";
+import { IN_LIQUID, shaded } from "./shader.ts";
 
 /** The most bubbles and splashes that move at once, and the spots on the glass where bubbles form. */
 const FREE = 460;
@@ -35,26 +36,26 @@ const ramp = (low: number, high: number, x: number) => {
 const riseSpeed = (radius: number) => 0.235 * (1 - Math.exp(-((radius / 0.0008) ** 1.25)));
 
 const look = (uniforms: Record<string, IUniform>) => shaded("bubbles", uniforms, { metalness: 1, roughness: 0.12, transparent: true, depthWrite: false }, {
-  head: `${INSIDE}${CLOUD}
+  head: `${INSIDE}
     attribute vec4 aPlace, aShape;
-    varying vec3 vOffset, vToward, vAxis;
-    varying vec4 vLook;`,
+    varying vec3 vOffset, vToward, vAxis, vLook;
+    varying vec4 vLeft;`,
   "#include <project_vertex>": `
     vec3 inner = aPlace.xyz;
     vec4 mvPosition = modelViewMatrix * vec4(inner, 1.0);
     vToward = isPerspectiveMatrix(projectionMatrix) ? normalize(mvPosition.xyz) : vec3(0.0, 0.0, -1.0);
-    vec3 eyeward = -normalize(vToward * mat3(modelViewMatrix));
     vec3 across = normalize(cross(vToward, vec3(0.0, 1.0, 0.0)));
     vOffset = (across * position.x + cross(across, vToward) * position.y) * 1.5;
     mvPosition.xyz += vOffset * abs(aPlace.w) * length(modelMatrix[1].xyz);
     gl_Position = projectionMatrix * mvPosition;
     ${IN_FRONT}
+    vLeft = leftAfter(ahead.x);
     vAxis = normalize(mat3(modelViewMatrix) * aShape.xyz);
-    vLook = vec4(length(aShape.xyz), aShape.w, exp(-wayOut(inner, eyeward).x * cloudOf(uTint) * 45.0), aPlace.w);`,
+    vLook = vec3(length(aShape.xyz), aShape.w, aPlace.w);`,
 }, {
-  head: `${CLOUD}${ROOM}
-    varying vec3 vOffset, vToward, vAxis;
-    varying vec4 vLook;`,
+  head: `${ENVIRONMENT}
+    varying vec3 vOffset, vToward, vAxis, vLook;
+    varying vec4 vLeft;`,
   "#include <normal_fragment_begin>": `
     // The bubble is a flattened ball, solved for each pixel, with a slow swell on big ones.
     vec3 axis = normalize(vAxis), ray = normalize(vToward);
@@ -71,7 +72,7 @@ const look = (uniforms: Record<string, IUniform>) => shaded("bubbles", uniforms,
     vec3 nonPerturbedNormal = normal;`,
   "#include <opaque_fragment>": `
     // Light meets gas inside water, or water inside air for a splash.
-    float inner = vLook.w > 0.0 ? 1.333 : 1.0, outer = vLook.w > 0.0 ? 1.0 : 1.333, eta = inner / outer;
+    float inner = vLook.z > 0.0 ? 1.333 : 1.0, outer = vLook.z > 0.0 ? 1.0 : 1.333, eta = inner / outer;
     float cosIn = clamp(dot(normal, -ray), 0.0, 1.0), sinOut2 = eta * eta * (1.0 - cosIn * cosIn), mirror = 1.0;
     vec3 way = ray;
     if (sinOut2 < 1.0) {
@@ -84,10 +85,11 @@ const look = (uniforms: Record<string, IUniform>) => shaded("bubbles", uniforms,
     }
     float bent = smoothstep(0.01, 0.3, 1.0 - dot(way, ray)) * (1.0 - mirror) * 0.75;
     float shine = dot(reflectedLight.directSpecular, vec3(0.333));
-    diffuseColor.a = clamp(mirror + bent + shine, 0.0, 1.0) * cover * vLook.z;
-    outgoingLight = (roomAt(reflect(ray, normal)) * mirror + roomAt(way) * bent) / max(mirror + bent, 0.001) + reflectedLight.directSpecular;
-    // The light has crossed the liquid to get here.
-    outgoingLight *= mix(sqrt(uTint), vec3(1.0), 0.6 * vLook.z);
+    diffuseColor.a = clamp(mirror + bent + shine, 0.0, 1.0) * cover * vLeft.a;
+    // Light from the side comes through the glass at a slant and weaker, so bubbles have a dark rim on a pale ground.
+    vec3 back = reflect(ray, normal);
+    outgoingLight = (environment(back, 0.15) * mirror * mix(1.0, 0.4, smoothstep(0.0, 0.7, 1.0 - dot(back, ray))) + environment(way, 0.25) * bent * 0.6) / max(mirror + bent, 0.001) + reflectedLight.directSpecular;
+    outgoingLight *= vLeft.rgb;
     #include <opaque_fragment>`,
 });
 
@@ -117,7 +119,7 @@ export class Bubbles extends Effect {
     shape.setAttribute("normal", quad.attributes.normal);
     shape.setAttribute("aPlace", new InterleavedBufferAttribute(places, 4, 0));
     shape.setAttribute("aShape", new InterleavedBufferAttribute(places, 4, 4));
-    const uniforms: Record<string, IUniform> = { uTint: { value: vessel.color } };
+    const uniforms: Record<string, IUniform> = {};
     super(vessel, shape, look(uniforms));
     Object.assign(uniforms, this.inside.uniforms);
     this.renderOrder = IN_LIQUID;
