@@ -26,13 +26,13 @@ const design = remembered((size: keyof typeof SIZES) => {
   const [height, width, thick, across, bore, joint] = SIZES[size], ball = width / 2, pipe = across / 2, neck = ball * 0.33, top = START + height;
   const mouth = socket(joint, neck, top, thick), middle = top - ball * 1.08 - 0.04, low = START + 0.009;
   const shape = blown(
-    [[bore / 2, START - 0.002], [bore / 2, START + 0.003, 0.002], ...pear(pipe - thick, low, ball - thick, middle, neck - thick), ...mouth.inner],
+    [[bore / 2, START], [bore / 2, START + 0.003, 0.002], ...pear(pipe - thick, low, ball - thick, middle, neck - thick), ...mouth.inner],
     [[pipe, START], ...pear(pipe, low, ball, middle, neck), ...mouth.outer],
   );
   const stem = outline([[pipe - 0.0013, -START], [pipe - 0.0013, -STEM], [pipe, -STEM], [pipe, -START], [pipe - 0.0013, -START]]);
   const print = new Print(shape).text(`${size} mL`, middle, width * 0.06);
   return {
-    ...shape, parts: [glass(shape.wall), mouth.ground, seeThroughMesh(slanted(stem, -STEM), GLASS)], print: print.shape(), cover: stopper(joint, top), fastest: flowThrough(bore, height),
+    ...shape, parts: [glass(shape.wall), mouth.ground, seeThroughMesh(slanted(stem), GLASS)], print: print.shape(), cover: stopper(joint, top), fastest: flowThrough(bore, height),
   };
 });
 

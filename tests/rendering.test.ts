@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Camera, type Group, Mesh, MeshBasicMaterial, Raycaster, Scene, Vector3, type WebGLRenderer } from "three";
 import "./canvas.ts";
-import { Beaker, Burette, ConicalFlask, OpenVessel, Pipette, Shade, type Profile } from "../src/index.ts";
+import {
+  Beaker, Burette, ConicalFlask, Dropper, Funnel, MeasuringCylinder, OpenVessel, PetriDish, Pipette, ReagentBottle, RoundBottomFlask, SeparatingFunnel, Shade, TestTube, VolumetricFlask,
+  WatchGlass, type Profile,
+} from "../src/index.ts";
 import { tints } from "../src/light.ts";
 import { GLASS } from "../src/materials.ts";
 
@@ -17,7 +20,9 @@ function drawn(shade: Shade, vessel: Beaker) {
   return { x: e[12], y: e[13], z: e[14], radius: e[0], strength: shade.material.uniforms.uNear.value as number };
 }
 
-for (const Item of [Beaker, ConicalFlask, Burette, Pipette]) test(`liquid never pokes out of a ${Item.name}`, () => {
+for (const Item of [
+  Beaker, ConicalFlask, Burette, Pipette, TestTube, MeasuringCylinder, VolumetricFlask, RoundBottomFlask, Funnel, SeparatingFunnel, PetriDish, WatchGlass, ReagentBottle, Dropper,
+]) test(`liquid never pokes out of a ${Item.name}`, () => {
   const item = new Item(), glass: Mesh[] = [], liquid: Mesh[] = [];
   item.updateMatrixWorld(true);
   item.traverse((part) => {

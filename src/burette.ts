@@ -15,7 +15,7 @@ const ZERO = LAST + MARKED * PER_ML;
 const TOP = ZERO + 0.055;
 const THICK = 0.0011;
 
-const INSIDE = outline([[0.0006, 0], [0.0012, 0.012], [0.0012, 0.0715], [BORE, 0.088, 0.008], [BORE, TOP]], COARSE);
+const INSIDE = outline([[0.0006, 0], [0.0012, 0.012], [0.0012, 0.0715], [BORE, 0.088, 0.008], [BORE, TOP - 0.004]], COARSE);
 /** Volume below the last mark, which stays in when the reading is 50. */
 const BELOW_SCALE = volumeBelow(INSIDE, LAST);
 

@@ -38,10 +38,13 @@ export function outline(corners: readonly Corner[], precision = FINE): Profile {
 /** The liquid's outline, the glass that goes round it, and a pouring lip if it has one. */
 export interface Blown { inside: Profile; wall: Profile; lip?: Lip }
 
+/** How far below the top of the glass a vessel is brimful, in metres. The rim is rounded above that. */
+const BRIM = 0.0016;
+
 /** Outlines of an open vessel, from the inner and the outer side of its glass, each from the bottom up. */
 export function blown(inner: readonly Corner[], outer: readonly Corner[], lip?: Lip): Blown {
-  const wall = outline([...outer, ...[...inner].reverse()]);
-  return { inside: outline(inner, COARSE), wall: lip ? bendable(wall, outer[outer.length - 1][1] - lip.depth, lip.depth / 7) : wall, lip };
+  const wall = outline([...outer, ...[...inner].reverse()]), [[x0, y0], [x1, y1]] = inner.slice(-2), share = 1 - BRIM / Math.hypot(x1 - x0, y1 - y0);
+  return { inside: outline([...inner.slice(0, -1), [x0 + (x1 - x0) * share, y0 + (y1 - y0) * share]], COARSE), wall: lip ? bendable(wall, outer[outer.length - 1][1] - lip.depth, lip.depth / 7) : wall, lip };
 }
 
 /** Cuts the line at every `step` above a height, so that a lip can bend it smoothly. */
