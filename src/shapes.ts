@@ -15,11 +15,11 @@ const ORDER = { farGlass: 0, liquid: 1, nearGlass: 2, print: 3 };
 
 export const turned = (profile: Profile, sides: number) => new LatheGeometry(profile.map(([r, h]) => new Vector2(r, h)), sides);
 
-export function seeThroughMesh(shape: BufferGeometry, { front, back }: Faces) {
+export function seeThroughMesh(shape: BufferGeometry, { front, back, fit }: Faces) {
+  if (fit && shape instanceof LatheGeometry) shape = new LatheGeometry(fit(shape.parameters.points), 64);
   const far = new Mesh(shape, back), near = new Mesh(shape, front);
-  const glass = front === GLASS.front;
-  far.renderOrder = glass ? ORDER.farGlass : ORDER.liquid;
-  near.renderOrder = glass ? ORDER.nearGlass : ORDER.liquid;
+  far.renderOrder = fit ? ORDER.liquid : ORDER.farGlass;
+  near.renderOrder = fit ? ORDER.liquid : ORDER.nearGlass;
   far.add(near);
   return far;
 }

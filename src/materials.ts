@@ -1,93 +1,49 @@
 import {
-  BackSide, CanvasTexture, Color, FrontSide, MeshStandardMaterial, SRGBColorSpace, Vector2, Vector3, type IUniform,
-  type WebGLProgramParametersWithUniforms,
+  CanvasTexture, DoubleSide, FrontSide, MeshStandardMaterial, SRGBColorSpace, type Vector2, type WebGLProgramParametersWithUniforms,
 } from "three";
+import { ENVIRONMENT } from "./light.ts";
 
-/** A see-through surface: the far wall is drawn first, then the near one over it. */
-export interface Faces { front: MeshStandardMaterial; back: MeshStandardMaterial }
+export { Liquid } from "./liquid.ts";
 
-interface Look {
-  color: string;
-  /** Opacity seen square on, and at the edges. */
-  centre: number;
-  edge: number;
-  /** How far the edges darken, as real glass does on a pale wall. */
-  ink: number;
-  roughness: number;
+/** A see-through thing takes two goes: `back` is drawn first, then `front` over it. */
+export interface Faces {
+  front: MeshStandardMaterial;
+  back: MeshStandardMaterial;
+  /** Liquid follows light through its own shape, so it is told the outline and may change it. */
+  fit?(outline: Vector2[]): Vector2[];
 }
 
-function seeThrough(look: Look, uniforms: Record<string, IUniform>, head: string, body: string, key: string): Faces {
-  const all = { ...uniforms, uCentre: { value: look.centre }, uEdge: { value: look.edge }, uInk: { value: look.ink } };
-  const compile = (shader: WebGLProgramParametersWithUniforms) => {
-    Object.assign(shader.uniforms, all);
-    shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", `uniform float uCentre, uEdge, uInk;\n${head}\nvoid main() {`)
-      .replace("#include <opaque_fragment>", `
-        float rim = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.2);
-        diffuseColor.a = clamp(mix(uCentre, uEdge, rim) + dot(totalSpecular, vec3(0.3)), 0.0, 1.0);
-        outgoingLight = mix(outgoingLight, vec3(0.13, 0.2, 0.38), rim * uInk);
-        ${body}
-        #include <opaque_fragment>`);
-  };
-  const face = (side: typeof FrontSide | typeof BackSide) => {
-    const material = new MeshStandardMaterial({ color: look.color, roughness: look.roughness, transparent: true, depthWrite: false, side });
-    material.onBeforeCompile = compile;
-    material.customProgramCacheKey = () => key;
-    return material;
-  };
-  const front = face(FrontSide), back = face(BackSide);
-  back.color = front.color;
-  return { front, back };
-}
-
-export const GLASS = seeThrough({ color: "#e6eeff", centre: 0.045, edge: 0.8, ink: 0.75, roughness: 0.05 }, {}, "", "", "glassware-glass");
-
-/** Fills its shape up to a world height, so the surface stays flat however the vessel is tipped. */
-export class Liquid {
-  readonly faces: Faces;
-  private readonly uniforms = {
-    uLevel: { value: 1e6 }, uMiddle: { value: new Vector3() }, uUnit: { value: 1 }, uRipple: { value: new Vector2() },
-  };
-
-  constructor() {
-    this.faces = seeThrough({ color: "#f4f7fc", centre: 0.34, edge: 0.8, ink: 0.3, roughness: 0.1 }, this.uniforms, `
-      uniform float uLevel, uUnit;
-      uniform vec2 uRipple;
-      uniform vec3 uMiddle;`, `
-        vec3 at = cameraPosition - vViewPosition * mat3(viewMatrix);
-        if (at.y > uLevel) discard;
-        #ifndef FLIP_SIDED
-          // The dark line where the surface meets the glass.
-          float line = 1.0 - smoothstep(0.001, 0.0024, (uLevel - at.y) / uUnit);
-          outgoingLight = mix(outgoingLight, vec3(0.13, 0.2, 0.38), line * 0.8);
-          diffuseColor.a = max(diffuseColor.a, line * 0.75);
+const compile = (shader: WebGLProgramParametersWithUniforms) => {
+  shader.vertexShader = shader.vertexShader
+    .replace("void main() {", "varying float vOuter;\nvoid main() {\nvOuter = dot(position.xz, normal.xz);");
+  shader.fragmentShader = shader.fragmentShader
+    .replace("void main() {", `varying float vOuter;
+      ${ENVIRONMENT}
+      void main() {
+        // The outside that faces you belongs over the liquid, and every other part under it.
+        #ifdef DOUBLE_SIDED
+          if (gl_FrontFacing && vOuter > 0.0) discard;
         #else
-          // Seen from above, the inside of the far wall stands in for the surface.
-          if (cameraPosition.y < uLevel) discard;
-          vec3 ray = normalize(at - cameraPosition), surface = cameraPosition + ray * ((uLevel - cameraPosition.y) / ray.y);
-          float wave = length(surface.xz - uMiddle.xz) / uUnit - uRipple.x;
-          float ring = exp(-wave * wave * 90000.0) * uRipple.y;
-          outgoingLight = diffuse * 1.6 + 0.06 + ring * 0.5;
-          diffuseColor.a = 0.3 + ring * 0.4;
-        #endif
-        // Coloured liquid is cloudier than water.
-        diffuseColor.a = mix(diffuseColor.a, 0.85, clamp((0.9 - min(diffuse.r, min(diffuse.g, diffuse.b))) * 4.0, 0.0, 1.0));`, "glassware-liquid");
-  }
+          if (vOuter <= 0.0) discard;
+        #endif`)
+    .replace("#include <opaque_fragment>", `
+      // Clear in the middle. The edges bend light in from the side, and that is what draws the outline.
+      vec3 sight = isOrthographic ? vec3(0.0, 0.0, -1.0) : -normalize(vViewPosition);
+      float bend = 0.8 * pow(1.0 - abs(dot(sight, normal)), 4.0);
+      vec3 side = bend > 0.004 ? environment(normalize(sight + normal * 0.7), 0.1) * vec3(0.3, 0.38, 0.42) : vec3(0.0);
+      diffuseColor.a = min(1.0, bend + dot(totalSpecular, vec3(0.4)));
+      outgoingLight = (totalSpecular + bend * side) / max(diffuseColor.a, 1e-4);
+      #include <opaque_fragment>`);
+};
 
-  get color(): Color { return this.faces.front.color; }
-
-  /** Sets the surface at world height `level`, round the point `middle`. `unit` is the world size of a metre. */
-  settle(level: number, middle: Vector3, unit: number) {
-    this.uniforms.uLevel.value = level;
-    this.uniforms.uMiddle.value.copy(middle);
-    this.uniforms.uUnit.value = unit;
-  }
-
-  /** Draws a ring on the surface, `radius` metres from the middle. */
-  ripple(radius: number, strength: number) {
-    this.uniforms.uRipple.value.set(radius, strength);
-  }
+function glassFace(side: typeof FrontSide | typeof DoubleSide) {
+  const material = new MeshStandardMaterial({ color: "black", roughness: 0.02, transparent: true, depthWrite: false, side, forceSinglePass: true });
+  material.onBeforeCompile = compile;
+  material.customProgramCacheKey = () => "glassware-glass";
+  return material;
 }
+
+export const GLASS: Faces = { front: glassFace(FrontSide), back: glassFace(DoubleSide) };
 
 export const RUBBER = new MeshStandardMaterial({ color: "#232c4a", roughness: 0.6 });
 export const RED = new MeshStandardMaterial({ color: "#b3382f", roughness: 0.45 });
