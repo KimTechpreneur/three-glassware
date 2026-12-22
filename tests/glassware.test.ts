@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LatheGeometry, Mesh, type BufferGeometry, type MeshStandardMaterial } from "three";
+import { LatheGeometry, Mesh, Vector3, type BufferGeometry, type MeshStandardMaterial } from "three";
 import {
   Beaker, Burette, ConicalFlask, Dropper, Funnel, MeasuringCylinder, PetriDish, Pipette, ReagentBottle, RoundBottomFlask, SeparatingFunnel, TestTube, VolumetricFlask, WatchGlass,
   type Profile,
 } from "../src/index.ts";
+import { reshaped, turned } from "../src/shapes.ts";
 
 const items = () => [
   ...([50, 100, 150, 250, 400, 600, 1000] as const).map((size) => new Beaker(size)),
@@ -134,4 +135,18 @@ test("the marks of each item have their own colour", () => {
   assert.notEqual(print(other)!.material.color.getHexString(), "ff0000");
   copy.marks.set("lime");
   assert.equal(print(one)!.material.color.getHexString(), "ff0000");
+});
+
+test("extra rings along a straight wall do not change how it reflects", () => {
+  const facing = (profile: Profile) => new Vector3().fromBufferAttribute(turned(profile).attributes.normal, profile.length - 2);
+  const whole = facing([[0.03, 0], [0.03, 0.05], [0.032, 0.06]]), cut = facing([[0.03, 0], [0.03, 0.02], [0.03, 0.0499], [0.03, 0.05], [0.032, 0.06]]);
+  assert.ok(whole.angleTo(cut) < 1e-6, `${whole.angleTo(cut)} apart`);
+});
+
+test("a wall that is bent faces the way it was bent", () => {
+  const { position, normal } = reshaped([[0.03, 0], [0.03, 0.01], [0.03, 0.05]], (point) => { point.x *= 2; }).attributes;
+  for (let i = 0; i < normal.count; i++) {
+    const oval = new Vector3(position.getX(i) / 4, 0, position.getZ(i));
+    assert.ok(oval.angleTo(new Vector3().fromBufferAttribute(normal, i)) < 1e-3);
+  }
 });

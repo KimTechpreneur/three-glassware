@@ -47,12 +47,12 @@ export function blown(inner: readonly Corner[], outer: readonly Corner[], lip?: 
   return { inside: outline([...inner.slice(0, -1), [x0 + (x1 - x0) * share, y0 + (y1 - y0) * share]], COARSE), wall: lip ? bendable(wall, outer[outer.length - 1][1] - lip.depth, lip.depth / 7) : wall, lip };
 }
 
-/** Cuts the line at every `step` above a height, so that a lip can bend it smoothly. */
+/** Cuts long pieces of the line at every `step` above a height, so that a lip can bend them smoothly. */
 function bendable(line: Profile, from: number, step: number): Profile {
   const heights = Array.from({ length: 7 }, (_, i) => from + i * step);
   return line.flatMap((a, i): Profile => {
     const b = line[i + 1];
-    if (!b) return [a];
+    if (!b || Math.hypot(b[0] - a[0], b[1] - a[1]) < step) return [a];
     const between = heights.filter((h) => (h - a[1]) * (h - b[1]) < 0);
     if (b[1] < a[1]) between.reverse();
     return [a, ...between.map((h) => [a[0] + ((b[0] - a[0]) * (h - a[1])) / (b[1] - a[1]), h] as const)];

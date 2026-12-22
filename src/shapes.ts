@@ -1,5 +1,5 @@
 import { LatheGeometry, Mesh, Vector2, Vector3, type BufferGeometry, type Material } from "three";
-import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { GLASS, type Faces } from "./materials.ts";
 import { outline, stepsFor, type Corner } from "./outline.ts";
 import type { Profile } from "./volume.ts";
@@ -16,10 +16,29 @@ function once<Shape extends BufferGeometry>(profile: Profile, way: unknown, make
   return shape;
 }
 
+/** The end of the straight run that leaves point `i`. Long runs outweigh short ones, so a wall reflects straight up to where a curve begins. */
+function straightOn(profile: Profile, i: number, step: 1 | -1) {
+  const [x, y] = profile[i];
+  let end = profile[i + step] ?? profile[i];
+  for (let j = i + 2 * step; profile[j]; j += step) {
+    const [x1, y1] = end, [x2, y2] = profile[j];
+    if (Math.abs((x1 - x) * (y2 - y) - (y1 - y) * (x2 - x)) > 1e-4 * Math.hypot(x1 - x, y1 - y) * Math.hypot(x2 - x, y2 - y)) break;
+    end = profile[j];
+  }
+  return end;
+}
+
 function lathe(profile: Profile, sides: number) {
   const shape = new LatheGeometry(profile.map(([r, h]) => new Vector2(r, h)), sides), { normal } = shape.attributes;
-  // All sides meet on the axis, and a tip looks pinched unless they agree there.
-  for (let i = 0; i < normal.count; i++) if (profile[i % profile.length][0] < 1e-9) normal.setXYZ(i, 0, Math.sign(normal.getY(i)), 0);
+  const ways = profile.map(([r], i) => {
+    const [r0, h0] = straightOn(profile, i, -1), [r1, h1] = straightOn(profile, i, 1);
+    // All sides meet on the axis, and a tip looks pinched unless they agree there.
+    return r < 1e-9 ? new Vector2(0, Math.sign(r0 - r1)) : new Vector2(h1 - h0, r0 - r1).normalize();
+  });
+  for (let i = 0; i < normal.count; i++) {
+    const { x, y } = ways[i % profile.length], turn = (Math.floor(i / profile.length) / sides) * Math.PI * 2;
+    normal.setXYZ(i, x * Math.sin(turn), y, x * Math.cos(turn));
+  }
   return shape;
 }
 
@@ -31,15 +50,24 @@ export const turned = (profile: Profile, sides = roundEnough(profile)) => once(p
 /** Turns an outline and then moves its points, for glass that is not quite round. `way` stands for the move when shapes are shared. */
 export function reshaped(profile: Profile, move: (point: Vector3) => void, way: unknown = move) {
   return once(profile, way, () => {
-    // Without these, the two ends of the turned shape join into one smooth surface.
-    const round = lathe(profile, Math.max(96, roundEnough(profile))).deleteAttribute("uv").deleteAttribute("normal");
-    const whole = mergeVertices(round, 1e-7), points = whole.getAttribute("position"), point = new Vector3();
-    for (let i = 0; i < points.count; i++) {
-      move(point.fromBufferAttribute(points, i));
-      points.setXYZ(i, point.x, point.y, point.z);
+    const shape = lathe(profile, Math.max(96, roundEnough(profile))), { position, normal } = shape.attributes;
+    const from = new Vector3(), at = new Vector3(), out = new Vector3(), across = new Vector3(), along = new Vector3();
+    for (let i = 0; i < position.count; i++) {
+      out.fromBufferAttribute(normal, i);
+      move(at.copy(from.fromBufferAttribute(position, i)));
+      across.set(-from.z, 0, from.x).normalize();
+      if (!across.lengthSq()) across.set(1, 0, 0);
+      along.crossVectors(out, across);
+      // Two tiny steps along the surface, moved as well, show which way it faces now.
+      for (const step of [across, along]) {
+        move(step.multiplyScalar(1e-6).add(from));
+        step.sub(at);
+      }
+      out.crossVectors(across, along).normalize();
+      position.setXYZ(i, at.x, at.y, at.z);
+      normal.setXYZ(i, out.x, out.y, out.z);
     }
-    whole.computeVertexNormals();
-    return whole;
+    return shape;
   });
 }
 
@@ -51,10 +79,10 @@ export const sixSided = (profile: Profile, round: number, flat: number) => resha
   point.z *= stretch;
 });
 
-/** Turns an outline whose lowest points are cut at a slant below that, with the tip along -x. */
+/** Turns an outline whose lower end is cut at a slant below that, with the tip along -x. */
 export const slanted = (profile: Profile, slope = 0.58) => {
   const end = Math.min(...profile.map(([, y]) => y)), reach = Math.max(...profile.filter(([, y]) => y === end).map(([r]) => r));
-  return reshaped(profile, (point) => { if (point.y < end + 1e-6) point.y -= (reach - point.x) * slope; });
+  return reshaped(profile, (point) => { point.y -= (reach - point.x) * slope * Math.max(0, 1 - (point.y - end) / 0.0002); });
 };
 
 export function seeThroughMesh(shape: BufferGeometry, { front, back, fit }: Faces) {
