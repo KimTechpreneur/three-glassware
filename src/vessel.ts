@@ -14,10 +14,10 @@ export abstract class Vessel extends Group {
   private held = 0;
   private settled = { volume: -1, up: 0, level: 0 };
 
-  constructor(inside: Profile, ink: number) {
+  constructor(inside: Profile) {
     super();
     this.inside = inside;
-    this.liquid = new Liquid(ink);
+    this.liquid = new Liquid();
     this.capacity = volumeBelow(inside, inside[inside.length - 1][1]);
     this.contents = seeThroughMesh(turned(inside, 48), this.liquid.faces);
     this.contents.onBeforeRender = () => this.settle();

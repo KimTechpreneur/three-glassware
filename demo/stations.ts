@@ -85,11 +85,7 @@ function pouring(): Station {
     frame: { width: 0.24, height: 0.32, centre: [0.035, 0.135] },
     slider: {
       name: "Tilt", start: 0.5,
-      set: (share) => {
-        source.rotation.z = share * 2;
-        // Turn it about its lip, so the stream stays over the flask.
-        source.position.sub(source.outlet).add(lip);
-      },
+      set: (share) => source.tip(share * 2, lip),
     },
     reading: () => `${cm3(flask.volume)} in the flask`,
     reset: () => {

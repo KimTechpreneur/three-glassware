@@ -49,9 +49,8 @@ export class Liquid {
     uLevel: { value: 1e6 }, uMiddle: { value: new Vector3() }, uUnit: { value: 1 }, uRipple: { value: new Vector2() },
   };
 
-  /** `ink` darkens the edges, which is what makes a colourless liquid visible. */
-  constructor(ink: number) {
-    this.faces = seeThrough({ color: "#f4f7fc", centre: 0.34, edge: 0.8, ink, roughness: 0.1 }, this.uniforms, `
+  constructor() {
+    this.faces = seeThrough({ color: "#f4f7fc", centre: 0.34, edge: 0.8, ink: 0.3, roughness: 0.1 }, this.uniforms, `
       uniform float uLevel, uUnit;
       uniform vec2 uRipple;
       uniform vec3 uMiddle;`, `

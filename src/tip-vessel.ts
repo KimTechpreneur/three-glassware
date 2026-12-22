@@ -8,8 +8,8 @@ export abstract class TipVessel extends Vessel {
   private opened = 0;
 
   /** `fastest` is the flow when fully open, in cm³ per second. */
-  constructor(inside: Profile, ink: number, fastest: number) {
-    super(inside, ink);
+  constructor(inside: Profile, fastest: number) {
+    super(inside);
     this.fastest = fastest;
   }
 

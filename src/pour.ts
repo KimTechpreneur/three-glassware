@@ -22,7 +22,7 @@ interface Falling { bead: Mesh; speed: Vector3; volume: number }
 export class Pour extends Group {
   readonly from: Vessel;
   readonly to: Vessel;
-  private readonly liquid = new Liquid(0.35);
+  private readonly liquid = new Liquid();
   private readonly stream = new Stream(this.liquid.faces.front);
   private readonly dropShape = turned([[0, -1], [0.62, -0.78], [0.98, -0.2], [0.9, 0.3], [0.5, 0.9], [0.16, 1.5], [0, 1.9]], 18);
   private readonly splashShape = new SphereGeometry(0.26, 8, 6);

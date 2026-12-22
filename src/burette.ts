@@ -35,7 +35,7 @@ export class Burette extends TipVessel {
   private readonly tap = tapKey();
 
   constructor() {
-    super(INSIDE, 0.5, 3);
+    super(INSIDE, 3);
     const barrel = glass(BARREL, 32);
     barrel.rotation.x = Math.PI / 2;
     barrel.position.y = this.tap.position.y = TAP;

@@ -1,5 +1,5 @@
 import { OpenVessel } from "./open-vessel.ts";
-import { glass, graduations } from "./shapes.ts";
+import { graduations } from "./shapes.ts";
 import { levelOf, type Profile } from "./volume.ts";
 
 const INSIDE: Profile = [[0, 0.004], [0.0385, 0.004], [0.0125, 0.099], [0.0125, 0.1405]];
@@ -12,7 +12,7 @@ const WALL: Profile = [
 /** A conical flask marked to 150 cm³. It pours in any direction. */
 export class ConicalFlask extends OpenVessel {
   constructor() {
-    super(INSIDE, 0.08, [0.0175, 0.143]);
-    this.build(glass(WALL, 72), graduations([50, 75, 100, 125, 150], (volume) => levelOf(INSIDE, volume), [0.0194, 0.082], [0.0388, 0.011], 1.5));
+    super(INSIDE, WALL);
+    this.build(graduations([50, 75, 100, 125, 150], (volume) => levelOf(INSIDE, volume), [0.0194, 0.082], [0.0388, 0.011], 1.5));
   }
 }
