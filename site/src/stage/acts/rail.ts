@@ -1,7 +1,7 @@
-import { MathUtils, Vector3, type Texture } from "three";
+import { MathUtils, Vector3 } from "three";
 import { Beaker, Burette, ConicalFlask, Pour } from "three-glassware";
 import { Act, LENS } from "../act.ts";
-import { Ground } from "../ground.ts";
+import { Bench } from "../bench.ts";
 import { pourAngle } from "../pour-angle.ts";
 import { Spring } from "../spring.ts";
 import { Wall } from "../wall.ts";
@@ -60,10 +60,10 @@ export class Rail extends Act {
     super();
     this.follow(stops);
     this.flask.position.y = BENCH;
-    const ground = new Ground(this.flask, 0.04);
-    ground.position.y = BENCH;
+    const bench = new Bench(0.42, this.flask);
+    bench.position.y = BENCH;
     this.beaker.volume = 150;
-    this.scene.add(this.wall, ground, this.flask, this.burette, this.beaker, this.fill, this.tap);
+    this.scene.add(this.wall, bench, this.flask, this.burette, this.beaker, this.fill, this.tap);
   }
 
   /** Takes new stops, for example after the window changed its size. */
@@ -76,11 +76,6 @@ export class Rail extends Act {
   set colour(colour: string) {
     for (const vessel of [this.burette, this.flask, this.beaker]) vessel.color.set(colour);
     this.wake();
-  }
-
-  override light(studio: Texture, dark: boolean) {
-    super.light(studio, dark);
-    this.wall.dark = dark;
   }
 
   /** Tips the beaker back by a share of what it can, from 0 to 1. */
@@ -119,7 +114,7 @@ export class Rail extends Act {
 
   override frame(width: number, height: number) {
     const { camera, place: { reading, scale, middle, x } } = this, away = height / scale / 2 / Math.tan(LENS / 2);
-    const above = reading > ENDING ? 0.07 : 0;
+    const above = MathUtils.smoothstep(reading, ENDING, 50) * 0.15;
     camera.aspect = width / height;
     // Shifts the picture as a view camera does, so the tube is seen square on wherever it stands.
     camera.setViewOffset(width, height, width / 2 - x, 0, width, height);
@@ -138,9 +133,9 @@ export class Rail extends Act {
     uniforms.poolGlow.value = beaker.visible ? 1 : 0;
     uniforms.tube.value.set(across * 0.5, 0.0077, ZERO + 0.045 + down, level + down * 0.4);
     uniforms.spot.value.set(0.012, level - 0.01);
-    uniforms.spotGlow.value = 0.55;
+    uniforms.spotGlow.value = 0.35;
     // The light ends under the top bar once the page moves.
-    uniforms.ceiling.value = height + 150 - Math.min(1, this.scroll.value / 64) * 214;
+    uniforms.ceiling.value = height + 60 - Math.min(1, this.scroll.value / 64) * 124;
   }
 
   /** The first fill, and after it the beaker at rest. */

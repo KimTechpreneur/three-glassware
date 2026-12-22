@@ -1,7 +1,7 @@
-import { Vector3, type Texture } from "three";
+import { Vector3 } from "three";
 import { Beaker, OpenVessel, Pour, type Burette, type Pipette, type Vessel } from "three-glassware";
 import { Act } from "../act.ts";
-import { Ground } from "../ground.ts";
+import { Bench } from "../bench.ts";
 import { pourAngle } from "../pour-angle.ts";
 import { Spring } from "../spring.ts";
 import { Wall } from "../wall.ts";
@@ -20,7 +20,6 @@ export class Specimen extends Act {
   private readonly middle: Vector3;
   /** Catches what falls, out of sight, so a drop has somewhere to go. */
   private readonly pour?: Pour;
-  private readonly wall?: Wall;
 
   /** `marked` is what the item is marked to, in mL. */
   constructor(vessel: Vessel, marked: number, view: SpecimenView) {
@@ -31,7 +30,7 @@ export class Specimen extends Act {
     this.scene.add(vessel);
     this.cut({ y: view.y, height: view.height, ...(vessel instanceof OpenVessel ? {} : { pitch: 0, yaw: 0 }) });
     if (vessel instanceof OpenVessel) {
-      this.scene.add(new Ground(vessel, 0.034));
+      this.scene.add(new Bench(0.42, vessel));
     } else {
       const below = new Beaker();
       below.position.y = -view.height;
@@ -39,17 +38,12 @@ export class Specimen extends Act {
       this.scene.add(this.pour);
     }
     if (view.lamp) {
-      this.wall = new Wall();
-      this.wall.uniforms.pool.value.set(view.height * 0.12, view.y + view.height * 0.08);
-      this.wall.uniforms.edge.value = 0.5;
-      this.scene.add(this.wall);
+      const wall = new Wall();
+      wall.uniforms.pool.value.set(view.height * 0.12, view.y + view.height * 0.08);
+      wall.uniforms.edge.value = 0.5;
+      this.scene.add(wall);
     }
     this.level();
-  }
-
-  override light(studio: Texture, dark: boolean) {
-    super.light(studio, dark);
-    if (this.wall) this.wall.dark = dark;
   }
 
   /** What the marks say it holds, in mL. */

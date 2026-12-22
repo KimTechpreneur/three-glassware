@@ -1,7 +1,7 @@
 import { Color } from "three";
 import { Beaker } from "three-glassware";
 import { Act } from "../act.ts";
-import { Ground } from "../ground.ts";
+import { Bench } from "../bench.ts";
 
 /** Volume of the first liquid, in mL. */
 const FIRST = 100;
@@ -16,7 +16,7 @@ export class Mixing extends Act {
     super();
     this.second = new Color(second);
     this.beaker.volume = FIRST;
-    this.scene.add(new Ground(this.beaker, 0.034), this.beaker);
+    this.scene.add(new Bench(0.42, this.beaker), this.beaker);
     this.cut({ y: 0.044, height: 0.11 });
   }
 

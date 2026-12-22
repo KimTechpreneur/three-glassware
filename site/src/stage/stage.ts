@@ -1,13 +1,11 @@
 import { Color, NeutralToneMapping, WebGLRenderer, type Texture } from "three";
+import { studio } from "three-glassware";
 import type { Act } from "./act.ts";
-import { studio } from "./studio.ts";
 
 interface View { element: HTMLElement; create: () => Promise<Act>; act?: Act; near: boolean }
 
 /** Frames slower than this, in seconds, mean the picture is too sharp for the device. */
 const SLOW = 1 / 40;
-
-const themeOf = (element: Element) => element.closest<HTMLElement>("[data-theme]")!.dataset.theme!;
 
 /** One canvas for the whole page. It draws each act inside its own element, and only while that element is on screen. */
 export class Stage {
@@ -16,8 +14,7 @@ export class Stage {
   private readonly views = new Map<Element, View>();
   private readonly calm = matchMedia("(prefers-reduced-motion: reduce)");
   private readonly watcher: IntersectionObserver;
-  /** The studio of each theme, made when something first stands in it. */
-  private readonly studios: Record<string, Texture> = {};
+  private readonly studio: Texture;
   private ratio = Math.min(devicePixelRatio, matchMedia("(pointer: coarse)").matches ? 1.5 : 2);
   private slowFrames = 0;
   private last = 0;
@@ -30,6 +27,7 @@ export class Stage {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.autoClear = false;
+    this.studio = studio(this.renderer);
     this.watcher = new IntersectionObserver((entries) => {
       for (const { target, isIntersecting } of entries) this.approach(target, isIntersecting);
     }, { rootMargin: "25% 0px" });
@@ -81,8 +79,7 @@ export class Stage {
   }
 
   private readonly light = ({ element, act }: { element: HTMLElement; act: Act }) => {
-    const theme = themeOf(element), dark = theme === "dark";
-    act.light(this.studios[theme] ??= studio(this.renderer, dark), dark);
+    act.light(this.studio, element.closest<HTMLElement>("[data-theme]")!.dataset.theme === "dark");
   };
 
   private resize() {

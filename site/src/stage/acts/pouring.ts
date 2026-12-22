@@ -1,7 +1,7 @@
-import { Vector3, type Texture } from "three";
+import { Vector3 } from "three";
 import { Beaker, ConicalFlask, Pour } from "three-glassware";
 import { Act } from "../act.ts";
-import { Ground } from "../ground.ts";
+import { Bench } from "../bench.ts";
 import { pourAngle } from "../pour-angle.ts";
 import { Spring } from "../spring.ts";
 import { Wall } from "../wall.ts";
@@ -29,7 +29,7 @@ export class Pouring extends Act {
 
   constructor() {
     super();
-    this.scene.add(this.wall, new Ground(this.flask, 0.04), this.flask, this.beaker, this.pour);
+    this.scene.add(this.wall, new Bench(0.42, this.flask), this.flask, this.beaker, this.pour);
     this.cut({ x: 0.034, y: 0.128, width: 0.2, height: 0.285 });
     this.fill();
   }
@@ -40,11 +40,6 @@ export class Pouring extends Act {
     this.byHand = true;
     this.angle.goal = radians;
     this.wake();
-  }
-
-  override light(studio: Texture, dark: boolean) {
-    super.light(studio, dark);
-    this.wall.dark = dark;
   }
 
   set colour(colour: string) {

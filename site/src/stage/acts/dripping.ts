@@ -1,6 +1,6 @@
 import { Beaker, Burette, ConicalFlask, Pipette, Pour } from "three-glassware";
 import { Act } from "../act.ts";
-import { Ground } from "../ground.ts";
+import { Bench } from "../bench.ts";
 
 /** A burette or a pipette lets liquid down into a glass below it. */
 export class Dripping extends Act {
@@ -17,7 +17,7 @@ export class Dripping extends Act {
     this.pour = new Pour(this.from, this.to);
     this.full = burette ? this.from.capacity - 8 : 25;
     this.from.position.y = burette ? 0.158 : 0.1;
-    this.scene.add(new Ground(this.to, burette ? 0.04 : 0.032), this.to, this.from, this.pour);
+    this.scene.add(new Bench(0.42, this.to), this.to, this.from, this.pour);
     this.cut(burette ? { y: 0.135, height: 0.3, width: 0.12 } : { y: 0.17, height: 0.38, width: 0.12 });
     this.fill();
   }

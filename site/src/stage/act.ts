@@ -16,6 +16,7 @@ export abstract class Act extends EventDispatcher<{ frame: object; wake: object 
   /** True while nothing may move by itself. */
   protected calm = false;
   private readonly shot = Object.fromEntries(Object.entries(FIRST).map(([key, value]) => [key, new Spring(value, 5)])) as Record<keyof Shot, Spring>;
+  private dim = 1;
   private readonly glance = { yaw: new Spring(0, 7), pitch: new Spring(0, 7) };
 
   /** Moves the items on and says whether they want another frame. */
@@ -34,6 +35,8 @@ export abstract class Act extends EventDispatcher<{ frame: object; wake: object 
   /** Puts the act in a studio and prints the marks on its glass so that they can be read there. */
   light(studio: Texture, dark: boolean) {
     this.scene.environment = studio;
+    this.dim = dark ? 0.95 : 1;
+    for (const part of this.scene.children) if ("dark" in part) part.dark = dark;
     inkMarks(this.scene, dark ? "#f2f7f5" : "#0b1640");
     this.wake();
   }
@@ -66,7 +69,7 @@ export abstract class Act extends EventDispatcher<{ frame: object; wake: object 
   }
 
   dispose() {
-    for (const item of this.scene.children) (item as { dispose?: () => void }).dispose?.();
+    for (const item of [...this.scene.children]) (item as { dispose?: () => void }).dispose?.();
   }
 
   update(seconds: number) {
@@ -83,6 +86,6 @@ export abstract class Act extends EventDispatcher<{ frame: object; wake: object 
     camera.lookAt(middle);
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
-    this.scene.environmentIntensity = shot.light.value;
+    this.scene.environmentIntensity = shot.light.value * this.dim;
   }
 }

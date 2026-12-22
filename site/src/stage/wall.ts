@@ -4,7 +4,7 @@ import type { Beaker } from "three-glassware";
 /** How far the wall is behind the glass, in metres. */
 export const BEHIND = 0.09;
 /** On a dark and on a light page: the light of the lamp, how much of the light on the page comes from it, and how bright coloured light is beside it. */
-const DARK = { lamp: new Color(0.05, 0.088, 0.085), share: 0, gather: 1 };
+const DARK = { lamp: new Color(0.085, 0.142, 0.138), share: 0, gather: 1 };
 const LIGHT = { lamp: new Color(0.62, 0.64, 0.63), share: 0.55, gather: 0.3 };
 
 /**
@@ -53,7 +53,7 @@ export class Wall extends Mesh<PlaneGeometry, ShaderMaterial> {
         float inside(float d, float soft) { return smoothstep(soft, -soft, d); }
 
         void main() {
-          float glow = poolGlow * light(pool, vec2(0.085, 0.075)) + spotGlow * light(spot, vec2(0.03, 0.07));
+          float glow = poolGlow * light(pool, vec2(0.072, 0.066)) + spotGlow * light(spot, vec2(0.03, 0.07));
           vec3 passed = vec3(1.0), tint = pow(max(liquid, vec3(0.02)), vec3(0.8)) * gather;
 
           // The shadow is larger than the beaker and gets softer away from it.
@@ -65,7 +65,7 @@ export class Wall extends Mesh<PlaneGeometry, ShaderMaterial> {
           // A vessel full of liquid gathers the light into a bright patch on its far side, and ripples draw a net in it.
           float net = 1.0 + stir * 0.4 * sin(p.x * 210.0 + time * 1.7 + 3.0 * sin(p.y * 120.0 - time)) * sin(p.y * 170.0 - time * 1.3);
           vec2 off = (p - vec2(-0.004, -0.018)) / vec2(0.02, 0.011);
-          passed = mix(passed, tint * (3.0 + 9.0 * exp(-dot(off, off))) * net, wet);
+          passed = mix(passed, tint * (2.6 + 11.0 * exp(-dot(off, off))) * net, wet);
 
           float across = abs(at.x - tube.x) / tube.y, shaded = smoothstep(1.7, 0.2, across) * smoothstep(0.008, -0.008, at.y - tube.z);
           passed *= 1.0 - 0.4 * shaded;
