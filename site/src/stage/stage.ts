@@ -14,7 +14,7 @@ export class Stage {
   private readonly views = new Map<Element, View>();
   private readonly calm = matchMedia("(prefers-reduced-motion: reduce)");
   private readonly watcher: IntersectionObserver;
-  private readonly studio: Texture;
+  private studio: Texture;
   private ratio = Math.min(devicePixelRatio, matchMedia("(pointer: coarse)").matches ? 1.5 : 2);
   private slowFrames = 0;
   private last = 0;
@@ -41,7 +41,10 @@ export class Stage {
     canvas.addEventListener("webglcontextlost", () => {
       for (const { element } of this.views.values()) delete element.dataset.live;
     });
-    canvas.addEventListener("webglcontextrestored", this.wake);
+    canvas.addEventListener("webglcontextrestored", () => {
+      this.studio = studio(this.renderer);
+      this.eachAct(this.light);
+    });
   }
 
   /** Plays an act inside `element`. `create` makes it once the element comes near. Returns how to stop it. */

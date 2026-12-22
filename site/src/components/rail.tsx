@@ -14,12 +14,11 @@ function findStops(): Stop[] {
     top: section.getBoundingClientRect().top + scrollY, reading: Number(section.dataset.reading), scale, x, below: (Number(section.dataset.at) - 0.5) * tall,
   }));
   // The first screen leaves room for the beaker above the tube.
-  stops[0].below = phone ? 330 - tall / 2 : (tablet ? 0.12 : 0.29) * tall;
-  const last = stops[stops.length - 1];
-  // The end shows the flask on the bench instead of the surface.
-  Object.assign(last, {
-    top: document.documentElement.scrollHeight - tall, scale: phone ? 1700 : 2350, x: phone ? wide - 93 : x, below: tall / 2 - (phone ? 196 : 84),
-  });
+  Object.assign(stops[0], phone ? { scale: 2250, below: 365 - tall / 2 } : { below: (tablet ? 0.12 : 0.29) * tall });
+  // The end shows the flask on the bench instead of the surface. On small screens the tube makes room for it, while its section is still empty.
+  const last = stops[stops.length - 1], end = document.documentElement.scrollHeight - tall;
+  const bench = phone || tablet ? document.querySelector("[data-bench]")!.getBoundingClientRect().top + scrollY - end - 24 : tall - 84;
+  Object.assign(last, { top: end, below: bench - tall / 2, scale: phone ? 1700 : 2350 }, (phone || tablet) && { x: wide - (phone ? 88 : 190), slide: [last.top - 0.15 * tall, end - 0.55 * tall] });
   return stops;
 }
 

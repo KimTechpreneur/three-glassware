@@ -67,9 +67,9 @@ export class Wall extends Mesh<PlaneGeometry, ShaderMaterial> {
           vec2 off = (p - vec2(-0.004, -0.018)) / vec2(0.02, 0.011);
           passed = mix(passed, tint * (2.6 + 11.0 * exp(-dot(off, off))) * net, wet);
 
-          float across = abs(at.x - tube.x) / tube.y, shaded = smoothstep(1.7, 0.2, across) * smoothstep(0.008, -0.008, at.y - tube.z);
+          float across = abs(at.x - tube.x) / tube.y, shaded = smoothstep(2.3, 0.0, across) * smoothstep(0.008, -0.008, at.y - tube.z);
           passed *= 1.0 - 0.4 * shaded;
-          passed = mix(passed, tint * (1.6 + 5.0 * exp(-across * across * 6.0)), shaded * smoothstep(0.006, -0.006, at.y - tube.w));
+          passed = mix(passed, tint * (1.2 + 3.4 * exp(-across * across * 2.5)), shaded * smoothstep(0.012, -0.012, at.y - tube.w));
 
           vec2 rim = smoothstep(0.0, max(edge, 1e-4), 1.0 - abs(seen.xy / seen.w));
           glow *= rim.x * rim.y;

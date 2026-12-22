@@ -83,6 +83,14 @@
   button, summary { cursor: pointer; }
 }
 
+/* Keeps words clear of the burette, which stands at the left on small screens and in the middle on wide ones. */
+@utility beside {
+  padding-left: calc(4.75rem - var(--gutter));
+
+  @media (min-width: 43.75rem) { padding-left: calc(9.375rem - var(--gutter)); }
+  @media (min-width: 62.5rem) { padding-inline: 0 calc(50% + 6.25rem); }
+}
+
 @layer components {
   /* The canvas lies behind the page. A card has no colour of its own: the shadow of its window paints it, and the glass shows through the window. */
   .card {
@@ -102,14 +110,6 @@
 
   .page { max-width: 90rem; margin-inline: auto; padding-inline: var(--gutter); }
 
-  /* Keeps words clear of the burette, which stands at the left on small screens and in the middle on wide ones. */
-  .beside {
-    padding-left: calc(4.75rem - var(--gutter));
-
-    @media (min-width: 43.75rem) { padding-left: calc(9.375rem - var(--gutter)); }
-    @media (min-width: 62.5rem) { padding-inline: 0 calc(50% + 6.25rem); }
-  }
-
   /* See through on the first screen and solid once the page moves under it. */
   .nav::before {
     content: "";
@@ -127,8 +127,9 @@
 
   /* Open in the middle, where the burette runs up through the bar. */
   .nav[data-open]::before {
-    @media (min-width: 62.5rem) { mask: linear-gradient(90deg, #000 calc(50% - 60px), #0000 0 calc(50% + 60px), #000 0); }
+    @media (min-width: 62.5rem) { mask: linear-gradient(90deg, #000 calc(50% - 110px), #0000 calc(50% - 50px) calc(50% + 50px), #000 calc(50% + 110px)); }
   }
+
   /* One marker slides to whichever child is chosen. Browsers without anchors get the plain background below. */
   .marked {
     position: relative;

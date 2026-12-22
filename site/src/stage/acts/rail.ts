@@ -14,7 +14,7 @@ const BENCH = -0.16;
 /** The first fill starts at this reading and rises this fast, both in mL. */
 const LOW = 12;
 const RISE = 7.5;
-/** Past this reading the camera shows the tap and the flask. */
+/** Past this reading the camera rises over the flask and the tap can be seen to run. */
 const ENDING = 44;
 /** How far the beaker is tipped while it pours, in radians, and where its lip stays. */
 const POURING = 1.12;
@@ -33,6 +33,8 @@ export interface Stop {
   below: number;
   /** Where the tube stands, from the left. */
   x: number;
+  /** The tube reaches `x` between these two places of the page. Without them it takes the whole way from the stop before. */
+  slide?: [from: number, to: number];
 }
 
 /** The burette behind the page. Scrolling lets its liquid out, and the last screen shows all of it in the flask. */
@@ -160,7 +162,7 @@ export class Rail extends Act {
 
   /** Opens the tap as far as the page is scrolled fast, so slow hands see drops and quick ones a stream. */
   private drain(speed: number, seconds: number) {
-    this.flask.visible = this.tap.visible = this.place.reading > ENDING;
+    this.tap.visible = this.place.reading > ENDING;
     this.burette.open = MathUtils.clamp(speed / 3, 0, 1);
     if (this.tap.visible) this.tap.update(seconds);
     return this.tap.visible && speed > 0.001;
@@ -170,7 +172,8 @@ export class Rail extends Act {
   private find(top: number) {
     const { stops } = this, passed = stops.filter((stop) => stop.top <= top).length;
     const a = stops[Math.max(0, passed - 1)], b = stops[Math.min(passed, stops.length - 1)];
-    const share = MathUtils.clamp((top - a.top) / Math.max(1, b.top - a.top), 0, 1), mix = (key: "reading" | "middle" | "x") => MathUtils.lerp(a[key], b[key], share);
-    return { reading: mix("reading"), middle: mix("middle"), x: mix("x"), scale: a.scale * (b.scale / a.scale) ** share };
+    const share = MathUtils.clamp((top - a.top) / Math.max(1, b.top - a.top), 0, 1), mix = (key: "reading" | "middle") => MathUtils.lerp(a[key], b[key], share);
+    const x = MathUtils.lerp(a.x, b.x, b.slide ? MathUtils.smoothstep(top, ...b.slide) : share);
+    return { reading: mix("reading"), middle: mix("middle"), x, scale: a.scale * (b.scale / a.scale) ** share };
   }
 }
