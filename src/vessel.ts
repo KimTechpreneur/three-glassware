@@ -60,7 +60,7 @@ export abstract class Vessel extends Group {
 
   /** Frees the memory this item uses on the graphics chip. */
   override dispose() {
-    super.dispose();
+    this.dispatchEvent({ type: "dispose" });
     this.traverse((part) => {
       if (!(part instanceof Mesh)) return;
       part.geometry.dispose();

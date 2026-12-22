@@ -55,7 +55,7 @@ export class Pour extends Group {
   }
 
   override dispose() {
-    super.dispose();
+    this.dispatchEvent({ type: "dispose" });
     this.stream.geometry.dispose();
     this.dropShape.dispose();
     this.splashShape.dispose();
