@@ -19,6 +19,12 @@ const VERTEX = /* glsl */ `
     vSurface = vec4(uNormal * turn, dot(uNormal, uPoint - modelMatrix[3].xyz)) / uUnit;
   #endif`;
 
+const CLOUD = /* glsl */ `
+  uniform float uCloud;
+
+  // Share of the light that solid grains send back before it gets through, along with the colour of the liquid.
+  float hidden(float run) { return 1.0 - pow(max(1.0 - uCloud, 0.001), run); }`;
+
 const TRACE = /* glsl */ `
   uniform vec2 uOutline[POINTS];
   uniform int uPoints;
@@ -128,6 +134,11 @@ const BODY = /* glsl */ `
     // Lookups cost the most here, so skip the ones that would not show.
     if (mirror > 0.0) light += mirror * lit(reflect(d, n), 0.12);
     if (bend > 0.0) light += (1.0 - mirror) * bend * through * mix(1.5, 1.0, uLens) * lit(off, 0.15);
+    if (uCloud > 0.0) {
+      float share = hidden(run / uWidth) * (1.0 - mirror) * (1.0 - creep);
+      light = mix(light, diffuse * lit(n, 1.0), share);
+      part = mix(part, 1.0, share);
+    }
     gl_FragColor = vec4(light / max(part, 1e-4), part * cover);
   #endif`;
 
@@ -135,9 +146,16 @@ const BODY = /* glsl */ `
 const FLOWING = /* glsl */ `
   vec3 n = normalize(vNormal), d = isOrthographic ? vec3(0.0, 0.0, -1.0) : -normalize(vViewPosition);
   float facing = abs(dot(d, n)), mirror = 0.02 + 0.98 * pow(1.0 - facing, 5.0), bend = mix(0.95, 0.3, facing * facing);
-  vec3 through = pow(max(diffuse, vec3(0.002)), vec3(0.1 + 0.32 * facing));
+  float run = 0.1 + 0.32 * facing;
+  vec3 through = pow(max(diffuse, vec3(0.002)), vec3(run));
   vec3 light = through * mix(vec3(1.0), environment(normalize(d - n * 0.9), 0.1), bend);
-  gl_FragColor = vec4(mix(light, environment(reflect(d, n), 0.03), mirror), max(1.0 - min(through.r, min(through.g, through.b)), bend));`;
+  float part = max(1.0 - min(through.r, min(through.g, through.b)), bend);
+  if (uCloud > 0.0) {
+    float share = hidden(run);
+    light = mix(light, diffuse * environment(n, 1.0), share);
+    part = mix(part, 1.0, share);
+  }
+  gl_FragColor = vec4(mix(light, environment(reflect(d, n), 0.03), mirror), part);`;
 
 /** Fills its shape up to a level surface. In a vessel it tints what is behind it, then adds the light it bends and mirrors. */
 export class Liquid {
@@ -145,7 +163,7 @@ export class Liquid {
   readonly color = new Color("#f4f7fc");
   private readonly uniforms = {
     uOutline: { value: [] as Vector2[] }, uPoints: { value: 0 }, uWidth: { value: 1 }, uRipple: { value: new Vector2() },
-    uPoint: { value: new Vector3() }, uNormal: { value: new Vector3(0, 1, 0) }, uUnit: { value: 1 }, uLens: { value: 0 },
+    uPoint: { value: new Vector3() }, uNormal: { value: new Vector3(0, 1, 0) }, uUnit: { value: 1 }, uLens: { value: 0 }, uCloud: { value: 0 },
   };
 
   constructor() {
@@ -158,6 +176,10 @@ export class Liquid {
     this.uniforms.uNormal.value.copy(normal);
     this.uniforms.uUnit.value = unit;
   }
+
+  /** How cloudy solids make it, from 0 for clear to 1 for milky. This is the share they hide across the widest part. */
+  get cloud() { return this.uniforms.uCloud.value; }
+  set cloud(share: number) { this.uniforms.uCloud.value = share; }
 
   /** Draws a ring on the surface, `radius` metres from the middle. */
   ripple(radius: number, strength: number) {
@@ -198,7 +220,7 @@ export class Liquid {
           varying vec4 vSurface;
           void main() {`)
         .replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERTEX}`);
-      shader.fragmentShader = `${shader.fragmentShader.split("void main() {")[0]}${ENVIRONMENT}
+      shader.fragmentShader = `${shader.fragmentShader.split("void main() {")[0]}${ENVIRONMENT}${CLOUD}
         #ifdef TRACED
           ${TRACE}
         #endif
