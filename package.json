@@ -5,6 +5,7 @@
   "keywords": ["three", "threejs", "glassware", "chemistry", "lab", "liquid", "beaker", "burette"],
   "author": "Cyril Kimbi",
   "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/KimTechpreneur/three-glassware.git" },
   "type": "module",
   "sideEffects": false,
   "exports": "./dist/index.js",
@@ -19,14 +20,17 @@
     "test:property": "node --experimental-strip-types --test tests/property/*.test.ts",
     "test:visual": "node tests/visual/run.mjs",
     "bench": "node bench/run.mjs",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+    "check:package": "npm run build && publint --strict && attw --pack . --profile esm-only && tsc -p checks && node checks/package.mjs",
+    "prepublishOnly": "npm run typecheck && npm test && npm run check:package"
   },
   "peerDependencies": {
     "three": ">=0.160.0"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.6",
     "@types/node": "^22.0.0",
     "@types/three": "^0.188.0",
+    "publint": "^0.3.25",
     "three": "^0.188.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5"
