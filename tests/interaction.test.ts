@@ -336,6 +336,10 @@ test("the highlight covers only the glass that is in sight", () => {
   stopper.visible = false;
   run(0.1);
   assert.equal(lit(), 1);
+  hands.vessels.splice(0, 1);
+  run(0.1);
+  assert.equal(lit(), 0);
+  assert.equal(hands.canvas.style.cursor, "");
 });
 
 test("a vessel on its way down is no place to pour into", () => {

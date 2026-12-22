@@ -312,6 +312,13 @@ export class Hands extends Group<HandsEvents> {
     const [grip] = this.grips.values(), carried = [...this.carries.values()].map(({ carry }) => carry).filter(({ held }) => held);
     if (this.pointer) this.hovered = this.pick(this.pointer.x, this.pointer.y, 0)?.vessel;
     this.pointer = undefined;
+    if (!vessels.includes(this.hovered!)) this.hovered = undefined;
+    for (const [vessel, glow] of this.glows) {
+      if (vessels.includes(vessel)) continue;
+      this.remove(glow);
+      glow.dispose();
+      this.glows.delete(vessel);
+    }
     for (const vessel of vessels) {
       const part = carried.find((carry) => carry.vessel === vessel || carry.over === vessel);
       // While it pours, the liquid is what matters.
