@@ -13,6 +13,8 @@ declare const renderer: import("three").WebGLRenderer;
 declare const seconds: number;
 `;
 
+const pages = ["README.md", "CONTRIBUTING.md", ...readdirSync("docs").filter((name) => name.endsWith(".md")).map((name) => join("docs", name))];
+
 // The samples of a page are read as one program, from top to bottom.
 test("every sample in the docs compiles against the kit", () => {
   const folder = mkdtempSync("docs-samples-");
@@ -20,13 +22,18 @@ test("every sample in the docs compiles against the kit", () => {
     writeFileSync(join(folder, "given.d.ts"), GIVEN);
     writeFileSync(join(folder, "tsconfig.json"), JSON.stringify({
       extends: "../tsconfig.json",
-      compilerOptions: { noUnusedLocals: false, paths: { "three-glassware": ["../src/index.ts"] } },
+      compilerOptions: {
+        jsx: "react-jsx",
+        noUnusedLocals: false,
+        paths: { "three-glassware": ["../src/index.ts"], "three-glassware/*": ["../src/*/index.ts"] },
+      },
       include: ["."],
     }));
-    for (const page of ["README.md", "CONTRIBUTING.md", ...readdirSync("docs").filter((name) => name.endsWith(".md")).map((name) => `docs/${name}`)]) {
-      const samples = [...readFileSync(page, "utf8").matchAll(/^```ts\r?\n(.*?)^```/gms)].map(([, code]) => code);
-      writeFileSync(join(folder, `${basename(page, ".md")}.ts`), [...samples, "export {};"].join("\n"));
-    }
+    for (const page of pages)
+      for (const language of ["ts", "tsx"]) {
+        const samples = [...readFileSync(page, "utf8").matchAll(new RegExp(`^\`\`\`${language}\r?\n(.*?)^\`\`\``, "gms"))].map(([, code]) => code);
+        writeFileSync(join(folder, `${basename(page, ".md")}-${language}.${language}`), [...samples, "export {};"].join("\n"));
+      }
     const tsc = createRequire(import.meta.url).resolve("typescript/package.json").replace("package.json", "bin/tsc");
     const { status, stdout } = spawnSync(process.execPath, [tsc, "-p", folder], { encoding: "utf8" });
     assert.equal(status, 0, stdout);

@@ -1,0 +1,120 @@
+# React Three Fiber
+
+Every item is also a component. It is the same package, and the components live in `three-glassware/react`.
+
+```
+npm install three-glassware three react react-dom @react-three/fiber
+```
+
+It works with React 18 and React Three Fiber 8, or React 19 and React Three Fiber 9.
+
+## A beaker over a flask
+
+```tsx
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { Canvas, useThree } from "@react-three/fiber";
+import { PMREMGenerator } from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { Beaker, Burette, ConicalFlask, Pour, useVessel } from "three-glassware/react";
+
+/** Glass needs something to reflect. */
+function Room() {
+  const { gl, scene } = useThree();
+  useEffect(() => {
+    scene.environment = new PMREMGenerator(gl).fromScene(new RoomEnvironment()).texture;
+  }, [gl, scene]);
+  return null;
+}
+
+export default function Bench() {
+  const beaker = useRef<ComponentRef<typeof Beaker>>(null);
+  const flask = useRef<ComponentRef<typeof ConicalFlask>>(null);
+  const volume = useVessel(flask, (it) => Math.round(it.volume));
+
+  return (
+    <>
+      <p>{volume} mL in the flask</p>
+      <Canvas camera={{ position: [0.1, 0.23, 0.55], fov: 30, near: 0.01 }}>
+        <Room />
+        <Beaker ref={beaker} defaultVolume={150} color="royalblue" position={[0.08, 0.17, 0]} rotation-z={1.2} />
+        <ConicalFlask ref={flask} />
+        <Pour from={beaker} to={flask} />
+      </Canvas>
+    </>
+  );
+}
+```
+
+There is no `update` to call. The components do it in every frame.
+
+## `volume` or `defaultVolume`
+
+**`defaultVolume`** fills the vessel once. After that, pouring decides what is inside. This is what you want most of the time.
+
+**`volume`** is written again each time the number you pass changes. Use it when your page decides, for example with a slider:
+
+```tsx
+export function Filled() {
+  const [volume, setVolume] = useState(100);
+  return (
+    <>
+      <input type="range" max={200} value={volume} onChange={(event) => setVolume(event.target.valueAsNumber)} />
+      <Canvas camera={{ position: [0, 0.12, 0.35], fov: 30, near: 0.01 }}>
+        <Room />
+        <Beaker volume={volume} color="teal" />
+      </Canvas>
+    </>
+  );
+}
+```
+
+`color`, `open` and `reading` follow the same rule. In every case, pouring changes the liquid and does not render React.
+
+## Show a number on the page
+
+`useVessel` reads a vessel ten times a second, and renders again only when the value that you return changes. So round it. It works inside and outside the `Canvas`.
+
+Do not pass its value back into `volume`. The vessel would follow the page while the page follows the vessel.
+
+## Know when a drop lands
+
+```tsx
+export function Drips() {
+  const burette = useRef<ComponentRef<typeof Burette>>(null);
+  const flask = useRef<ComponentRef<typeof ConicalFlask>>(null);
+  const [drops, setDrops] = useState(0);
+  return (
+    <>
+      <p>{drops} drops</p>
+      <Canvas camera={{ position: [0.1, 0.23, 0.7], fov: 30, near: 0.01 }}>
+        <Room />
+        <Burette ref={burette} reading={0} open={0.05} position-y={0.17} />
+        <ConicalFlask ref={flask} />
+        <Pour from={burette} to={flask} onDrop={() => setDrops((count) => count + 1)} />
+      </Canvas>
+    </>
+  );
+}
+```
+
+A vessel has `onEmpty`, which runs when the last of its liquid leaves.
+
+## Your own glassware
+
+```tsx
+import { type Profile } from "three-glassware";
+import { OpenVessel } from "three-glassware/react";
+
+const inside: Profile = [[0, 0.002], [0.01, 0.002], [0.01, 0.1]];
+const wall: Profile = [[0, 0], [0.012, 0], [0.012, 0.1], [0.01, 0.1], [0.01, 0.002], [0, 0.002]];
+
+export const Tube = () => <OpenVessel args={[inside, wall]} defaultVolume={15} color="crimson" />;
+```
+
+[Your own glassware](your-own-glassware.md) explains the two outlines. If you have a class of your own, `glassware(MyClass)` turns it into a component.
+
+## Use the rest of the kit
+
+A ref gives you the real object. `beaker.current` is the same `Beaker` as in the other guides, with `tip`, `outflow` and everything else.
+
+If you use `frameloop="demand"`, a `Pour` moves only in the frames that something else asks for.
