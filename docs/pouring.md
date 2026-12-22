@@ -55,10 +55,17 @@ A `Pour` joins two vessels. It moves the liquid, draws it and mixes the colours.
 
 ```ts
 const burette = new Burette();
-burette.position.set(0.15, 0.2, 0);
+const under = new ConicalFlask();
+under.position.x = 0.2;
+burette.position.set(0.2, 0.16, 0);
 burette.reading = 0;
 burette.open = 0.05;
-scene.add(burette);
+
+const drip = new Pour(burette, under);
+scene.add(burette, under, drip);
+
+// Every frame:
+drip.update(seconds);
 ```
 
 `reading` is the number on the scale. It counts down the tube as on a real burette, so 0 is full and 50 has let out 50 mL. `open` turns the tap, from 0 closed to 1.
@@ -77,13 +84,22 @@ One drop is 0.05 mL, so twenty drops make 1 mL. The change to a stream comes at 
 
 ```ts
 const pipette = new Pipette();
-pipette.position.set(0.15, 0.1, 0.1);
+const cup = new Beaker();
+cup.position.x = 0.32;
+pipette.position.set(0.32, 0.09, 0);
 pipette.volume = 25;
 pipette.open = 1;
-scene.add(pipette);
+
+const release = new Pour(pipette, cup);
+scene.add(pipette, cup, release);
+
+// Every frame:
+release.update(seconds);
 ```
 
-It lets out 5 mL a second, so 25 mL takes five seconds. The origin of a burette or a pipette is its tip, which makes them easy to place over a flask.
+It lets out 5 mL a second, so 25 mL takes five seconds.
+
+The origin of a burette or a pipette is its tip, so its `position` is where the liquid comes out.
 
 ## Mix colours
 
@@ -91,7 +107,7 @@ It lets out 5 mL a second, so 25 mL takes five seconds. The origin of a burette 
 flask.receive(10, beaker.color);
 ```
 
-`receive` adds liquid without a stream. Colours mix by volume: 75 mL of red and 25 mL of blue give three parts red and one part blue. This is paint, not chemistry.
+`receive` adds liquid without a stream. Colours mix by volume: 75 mL of red and 25 mL of blue give three parts red and one part blue. This is paint, not chemistry. For pH and indicators, see [Build a titration](titration.md).
 
 ## Put it away
 
