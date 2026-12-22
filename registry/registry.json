@@ -26,6 +26,30 @@
           "type": "registry:component"
         }
       ]
+    },
+    {
+      "name": "glassware-shelf",
+      "type": "registry:block",
+      "title": "Glassware shelf",
+      "description": "Beakers and conical flasks on a shelf, filled with your chart colours.",
+      "dependencies": [
+        "three-glassware",
+        "three",
+        "@react-three/fiber"
+      ],
+      "devDependencies": [
+        "@types/three"
+      ],
+      "files": [
+        {
+          "path": "glassware-shelf.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "glass-stage.tsx",
+          "type": "registry:component"
+        }
+      ]
     }
   ]
 }
