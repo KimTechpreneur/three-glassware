@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Box3, Color, Group } from "three";
+import { Box3, Color, Group, Vector3 } from "three";
 import "./canvas.ts";
-import { Beaker, Burette, ConicalFlask, Pipette, Pour } from "../src/index.ts";
+import { Beaker, Burette, ConicalFlask, Funnel, Pipette, Pour, SeparatingFunnel } from "../src/index.ts";
 
 const near = (got: number, want: number, within: number) => assert.ok(Math.abs(got - want) <= within, `${got} is not ${want}`);
 
@@ -138,4 +138,31 @@ test("an idle pour leaves the ripples of another one alone", () => {
   pour.update(1 / 60);
   idle.update(1 / 60);
   assert.ok(strength > 0);
+});
+
+test("liquid runs through a funnel into the flask below", () => {
+  const beaker = new Beaker(), funnel = new Funnel(), flask = new ConicalFlask(), into = new Pour(beaker, funnel), out = new Pour(funnel, flask);
+  funnel.position.y = 0.1;
+  beaker.volume = 150;
+  beaker.tip(1.2, new Vector3(0, 0.24, 0));
+  let most = 0;
+  for (let t = 0; t < 20; t += 1 / 60) {
+    into.update(1 / 60);
+    out.update(1 / 60);
+    most = Math.max(most, funnel.volume);
+  }
+  assert.ok(most > 1 && most < funnel.capacity);
+  assert.equal(funnel.volume, 0);
+  near(flask.volume + beaker.volume, 150, 1e-6);
+});
+
+test("a separating funnel needs an open tap and an open top", () => {
+  const funnel = new SeparatingFunnel();
+  funnel.volume = 200;
+  assert.equal(funnel.outflow, 0);
+  funnel.open = 1;
+  assert.ok(funnel.outflow > 1);
+  funnel.closed = true;
+  assert.equal(funnel.outflow, 0);
+  assert.equal(funnel.clone().closed, true);
 });

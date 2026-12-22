@@ -8,6 +8,7 @@ export { OpenVessel, type Lip } from "./open-vessel.ts";
 export { Pipette } from "./pipette.ts";
 export { Pour } from "./pour.ts";
 export { RoundBottomFlask } from "./round-bottom-flask.ts";
+export { SeparatingFunnel } from "./separating-funnel.ts";
 export { Shade } from "./shade.ts";
 export { studio } from "./studio.ts";
 export { TestTube } from "./test-tube.ts";

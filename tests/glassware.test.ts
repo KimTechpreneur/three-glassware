@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Mesh, type BufferGeometry, type MeshStandardMaterial } from "three";
-import { Beaker, Burette, ConicalFlask, MeasuringCylinder, Pipette, RoundBottomFlask, TestTube, VolumetricFlask, type Profile } from "../src/index.ts";
+import { LatheGeometry, Mesh, type BufferGeometry, type MeshStandardMaterial } from "three";
+import {
+  Beaker, Burette, ConicalFlask, Funnel, MeasuringCylinder, Pipette, RoundBottomFlask, SeparatingFunnel, TestTube, VolumetricFlask, type Profile,
+} from "../src/index.ts";
 
 const items = () => [
   ...([50, 100, 150, 250, 400, 600, 1000] as const).map((size) => new Beaker(size)),
@@ -10,6 +12,7 @@ const items = () => [
   ...([25, 50, 100, 250, 500, 1000] as const).map((size) => new MeasuringCylinder(size)),
   ...([50, 100, 250, 500, 1000] as const).map((size) => new VolumetricFlask(size)),
   ...([50, 100, 250, 500, 1000, 2000] as const).map((size) => new RoundBottomFlask(size)),
+  ...([100, 250, 500] as const).map((size) => new SeparatingFunnel(size)),
   new Burette(), new Pipette(),
 ];
 type Item = ReturnType<typeof items>[number];
@@ -93,9 +96,10 @@ test("a stopper keeps the liquid in, and clones keep the stopper", () => {
 });
 
 test("curves in the glass never fold back on themselves", () => {
-  for (const item of items()) {
-    const { inside, wall } = item as unknown as { inside: Profile; wall?: Profile };
-    for (const line of [inside, wall ?? []]) for (let i = 2; i < line.length; i++) {
+  for (const item of [...items(), new Funnel(35), new Funnel()]) {
+    const { wall = [] } = item as unknown as { wall?: Profile };
+    const turned = meshes(item).flatMap(({ geometry }) => (geometry instanceof LatheGeometry ? [geometry.parameters.points.map(({ x, y }) => [x, y])] : []));
+    for (const line of [wall, ...turned]) for (let i = 2; i < line.length; i++) {
       const [[a, b], [c, d], [e, f]] = [line[i - 2], line[i - 1], line[i]];
       const turn = Math.abs(Math.atan2((c - a) * (f - d) - (d - b) * (e - c), (c - a) * (e - c) + (d - b) * (f - d)));
       assert.ok(turn < 1.75, `${named(item)} turns by ${turn} at ${c}, ${d}`);
