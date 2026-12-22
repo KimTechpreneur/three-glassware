@@ -31,6 +31,7 @@
     "build:demo": "vite build demo",
     "typecheck": "tsc",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "build:registry": "npx -y shadcn@4.24.1 build registry.json --cwd registry --output dist/r",
     "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "peerDependencies": {
