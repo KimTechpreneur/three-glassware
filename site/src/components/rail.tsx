@@ -6,19 +6,22 @@ import { StageContext } from "@/stage/open-stage.ts";
 /** Attributes for a section: what the burette reads when the section fills the screen, and how far down the surface sits then, from 0 to 1. */
 export const stop = (reading: number, at = 0.5) => ({ "data-reading": reading, "data-at": at });
 
+/** When the words stand beside the burette, as for `lg` in the style sheet. */
+const BESIDE = "(min-width: 62.5rem) or ((min-width: 43.75rem) and (max-height: 35rem))";
+
 /** Reads the stops from the sections on the page. */
 function findStops(): Stop[] {
-  const { innerWidth: wide, innerHeight: tall } = window, phone = wide < 700, tablet = !phone && wide < 1000;
-  const scale = phone ? 2600 : tablet ? 3600 : 4600, x = phone ? 40 : tablet ? 76 : document.documentElement.clientWidth / 2;
+  const { innerWidth: wide, innerHeight: tall } = window, phone = wide < 700, beside = !phone && matchMedia(BESIDE).matches;
+  const scale = phone ? 2600 : beside ? 4600 : 3600, x = phone ? 40 : beside ? document.documentElement.clientWidth / 2 : 76;
   const stops = [...document.querySelectorAll<HTMLElement>("[data-reading]")].map((section) => ({
     top: section.getBoundingClientRect().top + scrollY, reading: Number(section.dataset.reading), scale, x, below: (Number(section.dataset.at) - 0.5) * tall,
   }));
   // The first screen leaves room for the beaker above the tube.
-  Object.assign(stops[0], phone ? { scale: 2250, below: 365 - tall / 2 } : { below: (tablet ? 0.12 : 0.29) * tall });
+  Object.assign(stops[0], phone ? { scale: 2250, below: 365 - tall / 2 } : beside ? { scale: Math.min(5.1 * tall, 4.2 * wide), below: 0.29 * tall } : { below: 0.12 * tall });
   // The end shows the flask on the bench instead of the surface. On small screens the tube makes room for it, while its section is still empty.
   const last = stops[stops.length - 1], end = document.documentElement.scrollHeight - tall;
-  const bench = phone || tablet ? document.querySelector("[data-bench]")!.getBoundingClientRect().top + scrollY - end - 24 : tall - 84;
-  Object.assign(last, { top: end, below: bench - tall / 2, scale: phone ? 1700 : 2350 }, (phone || tablet) && { x: wide - (phone ? 88 : 190), slide: [last.top - 0.15 * tall, end - 0.55 * tall] });
+  const bench = beside ? tall - 84 : document.querySelector("[data-bench]")!.getBoundingClientRect().top + scrollY - end - 24;
+  Object.assign(last, { top: end, below: bench - tall / 2, scale: phone ? Math.min(1700, 2.1 * tall) : 2.6 * tall }, !beside && { x: wide - (phone ? 88 : 190), slide: [last.top - 0.15 * tall, end - 0.55 * tall] });
   return stops;
 }
 

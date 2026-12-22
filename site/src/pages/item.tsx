@@ -49,7 +49,7 @@ export function ItemPage({ item }: { item: Item }) {
             act={() => specimen(item, { height: height * (tips ? 1.7 : 1.12), y: height * (tips ? 0.55 : 0.5), lamp: true })} onAct={setAct} still={`${slug}-tall`} label={`${title}.`} turns
             className="mt-14 h-105 lg:sticky lg:top-16 lg:mt-16 lg:h-[calc(100svh-4rem)]"
           />
-          <div className="grid min-w-0 content-start gap-10 pb-24 max-lg:pt-8 lg:pt-36">
+          <div className="grid min-w-0 content-start gap-10 pb-24 pt-8 lg:pt-36">
             <div>
               <h1 className="text-item font-semibold">{title}</h1>
               <p className="mt-4 text-lead text-soft">{line}</p>

@@ -36,8 +36,8 @@
   --code-token-punctuation: var(--soft);
   --code-token-link: var(--ink);
 
-  --size-ending: clamp(4.25rem, 2rem + 9.5vw, 10.25rem);
-  --size-display: clamp(2.625rem, 1.78rem + 3.6vw, 5rem);
+  --size-ending: min(clamp(4.25rem, 2rem + 9.5vw, 10.25rem), 20svh);
+  --size-display: clamp(2.375rem, 1.78rem + 3.6vw, 4.75rem);
   --size-item: clamp(2.625rem, 2.2rem + 1.7vw, 3.75rem);
   --size-title: clamp(2.0625rem, 1.64rem + 1.79vw, 3.25rem);
   --size-heading: 1.25rem;
@@ -76,6 +76,8 @@
 
 @media (min-width: 43.75rem) { :root { --gutter: 2rem; } }
 @media (min-width: 62.5rem) { :root { --gutter: 4rem; } }
+/* The longest line of the first heading fits beside the burette. */
+:root { @variant lg { --size-display: clamp(2rem, 8vw - 1.75rem, 6rem); } }
 @media (prefers-reduced-motion: reduce) {
   :root { --quick: 0ms; --calm: 0ms; }
   [data-theme] { transition: none; }
