@@ -83,6 +83,7 @@ export class Hands extends Group<HandsEvents> {
   private readonly carries = new Map<Vessel, { carry: Carry; marks: Marks }>();
   private readonly glows = new Map<Vessel, Glow>();
   private readonly running: Running[] = [];
+  /** Where a mouse went since the last frame. Looking for glass under it takes too long to do without need. */
   private pointer?: Vector2;
   private hovered?: Vessel;
   private cursor = "";
@@ -99,7 +100,7 @@ export class Hands extends Group<HandsEvents> {
     const options = { capture: true, signal: this.listening.signal };
     canvas.addEventListener("pointerdown", (event) => this.down(event), options);
     canvas.addEventListener("pointermove", (event) => this.move(event), options);
-    canvas.addEventListener("pointerleave", () => { this.pointer = undefined; }, options);
+    canvas.addEventListener("pointerleave", () => { this.hovered = this.pointer = undefined; }, options);
     for (const end of ["pointerup", "pointercancel", "lostpointercapture"] as const) canvas.addEventListener(end, (event) => this.letGo(event.pointerId), options);
     // The page may scroll from anywhere on the canvas but a vessel. Pointer events alone cannot decide that per touch.
     canvas.addEventListener("touchstart", (event) => { if (this.grips.size) event.preventDefault(); }, { ...options, passive: false });
@@ -205,7 +206,8 @@ export class Hands extends Group<HandsEvents> {
   private move(event: PointerEvent) {
     const { pointerId, clientX, clientY, buttons, pointerType } = event, grip = this.grips.get(pointerId);
     if (!grip) {
-      this.pointer = buttons || pointerType === "touch" ? undefined : new Vector2(clientX, clientY);
+      this.hovered = this.pointer = undefined;
+      if (!buttons && pointerType !== "touch") this.pointer = new Vector2(clientX, clientY);
       return;
     }
     event.stopImmediatePropagation();
@@ -289,7 +291,9 @@ export class Hands extends Group<HandsEvents> {
     const { want, outline } = carry, rim = onScreen(want.clone().setY(want.y + outline.top)), away = UP.clone().cross(right);
     let best: Vessel | undefined, least = 1;
     for (const vessel of vessels) {
-      if (vessel === carry.vessel || vessel instanceof Pipette || this.carries.get(vessel)?.carry.over) continue;
+      const other = this.carries.get(vessel)?.carry;
+      // One that tips itself, or that is on its way down, is no place to pour into.
+      if (vessel === carry.vessel || vessel instanceof Pipette || other?.over || other?.held === false) continue;
       const shape = new Outline(vessel), mouth = vessel.getWorldPosition(new Vector3()), deep = Math.abs(want.clone().sub(mouth).dot(away));
       mouth.y += shape.top;
       const at = onScreen(mouth), metre = onScreen(mouth.clone().addScaledVector(right, 0.01)).distanceTo(at) * 100;
@@ -334,7 +338,8 @@ export class Hands extends Group<HandsEvents> {
   /** Lights up what the pointer or the keyboard is on, and sets the cursor. */
   private shine(seconds: number, { vessels }: Room) {
     const [grip] = this.grips.values(), carried = [...this.carries.values()].map(({ carry }) => carry).filter(({ held }) => held);
-    this.hovered = this.pointer && !grip ? this.pick(this.pointer.x, this.pointer.y, 0)?.vessel : undefined;
+    if (this.pointer) this.hovered = this.pick(this.pointer.x, this.pointer.y, 0)?.vessel;
+    this.pointer = undefined;
     for (const vessel of vessels) {
       const part = carried.find((carry) => carry.vessel === vessel || carry.over === vessel);
       // While it pours, the liquid is what matters.
