@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Color } from "three";
+import { Box3, Color, Group } from "three";
 import "./canvas.ts";
 import { Beaker, Burette, ConicalFlask, Pipette, Pour } from "../src/index.ts";
 
@@ -118,4 +118,24 @@ test("an open pipette drains completely", () => {
   run(pour, 6);
   assert.equal(pipette.volume, 0);
   near(flask.volume, 25, 1e-9);
+});
+
+test("the stream starts at the outlet inside a moved group", () => {
+  const { beaker, flask, pour } = overFlask(150), bench = new Group();
+  bench.position.x = 2;
+  bench.add(beaker, flask, pour);
+  beaker.rotation.z = 1.2;
+  pour.update(1 / 60);
+  bench.updateMatrixWorld();
+  near(new Box3().setFromObject(pour.children[0]).distanceToPoint(beaker.outlet), 0, 0.005);
+});
+
+test("an idle pour leaves the ripples of another one alone", () => {
+  const { beaker, flask, pour } = overFlask(150), idle = new Pour(new Burette(), flask);
+  let strength = 0;
+  flask.ripple = (_radius, given) => { strength = given; };
+  beaker.rotation.z = 1.2;
+  pour.update(1 / 60);
+  idle.update(1 / 60);
+  assert.ok(strength > 0);
 });

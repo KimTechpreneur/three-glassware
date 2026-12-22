@@ -53,7 +53,7 @@ Every item is a Three.js `Group` with:
 - `receive(cm3, color)`: adds liquid and mixes the colours by volume
 - `dispose()`: frees its graphics memory
 
-`Pour(from, to)` carries liquid from one item to another. It becomes a stream or single drops depending on the flow. Add it to the scene itself, not inside another object, and keep the outlet above the item below.
+`Pour(from, to)` carries liquid from one item to another. It becomes a stream or single drops depending on the flow. Add it anywhere in your scene and keep the outlet above the item below.
 
 Sizes are real, with one unit to a metre, so a beaker is 0.08 units tall. Scale the items as you like.
 

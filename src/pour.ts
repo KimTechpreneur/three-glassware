@@ -17,7 +17,7 @@ interface Falling { bead: Mesh; speed: Vector3; volume: number }
 
 /**
  * Carries liquid from one vessel to another, as a stream or as drops.
- * Add it to the scene itself, keep the outlet over the other vessel, and call `update` every frame.
+ * Add it anywhere in the scene, keep the outlet over the other vessel, and call `update` every frame.
  */
 export class Pour extends Group {
   readonly from: Vessel;
@@ -40,6 +40,12 @@ export class Pour extends Group {
     this.add(this.stream, this.hanging);
   }
 
+  // Drops and stream are placed in world space, so the parents must not move them.
+  override updateMatrixWorld() {
+    this.matrixWorld.identity();
+    for (const child of this.children) child.updateMatrixWorld(true);
+  }
+
   /** Moves everything on by `seconds`. */
   update(seconds: number) {
     // A page that was hidden should not empty the vessel in one step.
@@ -51,7 +57,7 @@ export class Pour extends Group {
     else this.drip(flow, dt, unit);
     this.fall(dt, unit);
     this.ripple.age += dt;
-    this.to.ripple(this.ripple.age * 0.09, this.ripple.strength * Math.exp(-this.ripple.age * 5));
+    if (this.ripple.age < 1) this.to.ripple(this.ripple.age * 0.09, this.ripple.strength * Math.exp(-this.ripple.age * 5));
   }
 
   override dispose() {
