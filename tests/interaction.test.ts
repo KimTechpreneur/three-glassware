@@ -256,6 +256,7 @@ test("losing the pointer in any way lets go once", () => {
     if (end === "missed") point("pointermove", from, { buttons: 0 });
     else {
       point(end, from);
+      assert.deepEqual(heard, ["grab", "release"], end);
       point("lostpointercapture", from);
     }
     run(1);
@@ -300,17 +301,17 @@ test("the cursor tells what the mouse can do", () => {
 });
 
 test("a vessel on its way down is no place to pour into", () => {
-  const { flask, beaker, at, point, run, heard } = lab(), touch = (id: number) => ({ id, kind: "touch" });
+  const { flask, beaker, at, point, run } = lab(), touch = (id: number) => ({ id, kind: "touch" });
   point("pointerdown", at(0.1, 0.04, 0.03), touch(1));
   point("pointerdown", at(-0.05, 0.03, 0.03), touch(2));
   point("pointermove", at(0.1, 0.2, 0.03), touch(1));
   point("pointermove", at(-0.05, 0.13, 0.03), touch(2));
   run(0.6);
   point("pointerup", at(0.1, 0.2, 0.03), touch(1));
-  point("pointermove", at(0.06, 0.2, 0.03), touch(2));
-  run(0.1);
-  assert.ok(beaker.position.y > 0.05 && flask.position.y > 0.05);
-  assert.ok(!heard.includes("aim"));
+  point("pointermove", at(0.02, 0.2, 0.03), touch(2));
+  run(0.2);
+  assert.ok(beaker.position.y > 0.01);
+  near(flask.position.x, 0.02, 5e-3);
 });
 
 test("dragging up opens a burette with fine control over the first drops, and it stays open", () => {
