@@ -1,0 +1,32 @@
+import { useState, type ReactNode } from "react";
+import { specimen, type Item } from "@/content/items.ts";
+import { to } from "@/lib/base.ts";
+import { cn } from "@/lib/cn.ts";
+import { useLiquidColour } from "@/lib/use-liquid-colour.ts";
+import type { Specimen } from "@/stage/acts/specimen.ts";
+import { View } from "./view.tsx";
+
+/** The items of the kit on one long shelf. */
+export const Shelf = ({ children, className }: { children: ReactNode; className?: string }) => (
+  <ul className={cn("grid gap-y-16 md:grid-cols-2", className)}>{children}</ul>
+);
+
+/** An item on a shelf, half full. It fills to its top mark when somebody looks at it. */
+export function ShelfItem({ item }: { item: Item }) {
+  const { slug, title, line, name, marked } = item, [act, setAct] = useState<Specimen>();
+  useLiquidColour(act);
+  const fill = (share: number) => () => act?.fill(share);
+  return (
+    <li className="group/item" onPointerEnter={fill(1)} onPointerLeave={fill(0.5)} onFocus={fill(1)} onBlur={fill(0.5)}>
+      <View act={() => specimen(item)} onAct={setAct} still={slug} label={`${title}, half full.`} turns className="h-64 border-b border-ink md:h-72" />
+      <div className="pt-4 pr-6">
+        <h3 className="text-heading font-semibold"><a href={to(`items/${slug}/`)} className="hover:underline hover:underline-offset-4">{title}</a></h3>
+        <p className="mt-1 text-soft">{line}</p>
+        <p className="mt-3 flex flex-wrap items-baseline justify-between gap-x-6">
+          <code className="text-code">new {name}()</code>
+          <span className="text-small text-soft">{marked}&nbsp;mL</span>
+        </p>
+      </div>
+    </li>
+  );
+}
