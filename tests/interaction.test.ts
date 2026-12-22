@@ -1,0 +1,397 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { OrthographicCamera, PerspectiveCamera, Vector3, type Camera } from "three";
+import { calm, Element } from "./page.ts";
+import { Beaker, Burette, ConicalFlask, Hands, Pipette, type HandsEvents, type Vessel } from "../src/index.ts";
+import { Outline } from "../src/interaction/outline.ts";
+import { Spring } from "../src/interaction/spring.ts";
+
+const near = (got: number, want: number, within: number) => assert.ok(Math.abs(got - want) <= within, `${got} is not ${want}`);
+
+/** A beaker with 150 cm³ to the right of a flask, seen a little from above, with a mouse and fingers to handle them. */
+function lab({ camera = new PerspectiveCamera(30, 1.6, 0.01, 10) as Camera, height = 15, others = [] as Vessel[] } = {}) {
+  const beaker = new Beaker(), flask = new ConicalFlask(), canvas = new Element();
+  beaker.name = "Beaker";
+  flask.name = "Flask";
+  beaker.position.x = 0.1;
+  beaker.volume = 150;
+  flask.position.x = -0.05;
+  canvas.box = [40, 100, 800, 500];
+  const up = (height * Math.PI) / 180, middle = new Vector3(0, 0.1, 0);
+  camera.position.set(0, Math.sin(up), Math.cos(up)).add(middle);
+  camera.lookAt(middle);
+  camera.updateMatrixWorld();
+  const vessels = [beaker, flask, ...others], hands = new Hands(camera, canvas as unknown as HTMLCanvasElement, vessels), heard: string[] = [];
+  for (const type of ["grab", "aim", "pourstart", "pourend", "release"] as const satisfies (keyof HandsEvents)[]) hands.addEventListener(type, () => heard.push(type));
+
+  const at = (x: number, y: number, z = 0): [number, number] => {
+    const p = new Vector3(x, y, z).project(camera), [left, top, width, tall] = canvas.box;
+    return [left + ((p.x + 1) / 2) * width, top + ((1 - p.y) / 2) * tall];
+  };
+  /** Sends one pointer event and says whether anything else on the canvas would see it. */
+  const point = (type: string, [clientX, clientY]: [number, number], { id = 1, kind = "mouse", buttons = 1, button = 0 } = {}) => {
+    let seen = false;
+    const other = () => { seen = true; };
+    canvas.addEventListener(type, other);
+    canvas.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { pointerId: id, pointerType: kind, clientX, clientY, button, buttons }));
+    canvas.removeEventListener(type, other);
+    return seen;
+  };
+  const run = (seconds: number) => { for (let i = 0; i < seconds * 60; i++) hands.update(1 / 60); };
+  /** Drags in small steps, one frame each. */
+  const drag = (from: [number, number], to: [number, number], options = {}) => {
+    for (let i = 1; i <= 30; i++) {
+      point("pointermove", [from[0] + ((to[0] - from[0]) * i) / 30, from[1] + ((to[1] - from[1]) * i) / 30], options);
+      hands.update(1 / 60);
+    }
+  };
+  /** Brings the beaker over the flask, ready to pour, and returns where the pointer is. */
+  const bring = (options = {}) => {
+    const from = at(0.1, 0.04, 0.03), to = at(0.02, 0.14);
+    point("pointerdown", from, options);
+    drag(from, to, options);
+    run(0.6);
+    return to;
+  };
+  return { beaker, flask, canvas, hands, heard, at, point, run, drag, bring };
+}
+
+const tiltOf = (vessel: Vessel) => new Vector3(0, 1, 0).applyQuaternion(vessel.quaternion).angleTo(new Vector3(0, 1, 0));
+const above = ([x, y]: [number, number], pixels: number): [number, number] => [x, y - pixels];
+
+test("a spring from rest arrives without going past, in steps of any length", () => {
+  const fine = new Spring(0), coarse = new Spring(0);
+  for (let i = 0; i < 120; i++) {
+    fine.toward(1, 20, 1 / 120);
+    assert.ok(fine.value <= 1);
+  }
+  for (let i = 0; i < 10; i++) coarse.toward(1, 20, 0.1);
+  near(fine.value, 1, 1e-6);
+  near(coarse.value, fine.value, 1e-9);
+});
+
+test("the outline of a flask narrows upwards and knows its mouth", () => {
+  const flask = new Outline(new ConicalFlask()), beaker = new Outline(new Beaker());
+  near(flask.width, 0.0412, 1e-3);
+  near(flask.mouth, 0.0125, 5e-4);
+  near(flask.top, 0.1435, 1e-6);
+  near(beaker.mouth, 0.0302, 5e-4);
+  const beside = beaker.spacing(flask, 0), byTheNeck = beaker.spacing(flask, 0.1);
+  assert.ok(byTheNeck < beside - 0.01, `${byTheNeck} beside the neck, ${beside} on the bench`);
+  assert.equal(beaker.spacing(flask, 0.2), 0);
+});
+
+test("a vessel that is taken lifts off the bench, follows and stands on the bench again", () => {
+  const { beaker, heard, at, point, run, drag } = lab(), from = at(0.1, 0.04, 0.03), to = at(0.2, 0.09, 0.03);
+  point("pointerdown", from);
+  run(0.5);
+  near(beaker.position.x, 0.1, 1e-3);
+  near(beaker.position.y, 0.012, 1e-3);
+  drag(from, to);
+  run(0.5);
+  near(beaker.position.x, 0.2, 5e-3);
+  near(beaker.position.y, 0.062, 5e-3);
+  point("pointerup", to, { buttons: 0 });
+  run(1);
+  assert.equal(beaker.position.y, 0);
+  near(tiltOf(beaker), 0, 1e-9);
+  near(beaker.position.x, 0.2, 5e-3);
+  assert.deepEqual(heard, ["grab", "release"]);
+});
+
+test("nothing jumps: it speeds up and slows down between frames", () => {
+  const { beaker, at, point, hands } = lab(), last = beaker.position.clone(), speeds: number[] = [];
+  point("pointerdown", at(0.1, 0.04, 0.03));
+  point("pointermove", at(0.25, 0.1, 0.03));
+  for (let i = 0; i < 60; i++) {
+    hands.update(1 / 60);
+    speeds.push(beaker.position.distanceTo(last) * 60);
+    last.copy(beaker.position);
+  }
+  assert.ok(speeds[0] < Math.max(...speeds) * 0.7, `${speeds[0]} at first, ${Math.max(...speeds)} at most`);
+  assert.ok(speeds[59] < 0.01);
+});
+
+test("one drag brings the lip over the mouth, pours, stops and pours again", () => {
+  const { beaker, flask, heard, point, run, drag, bring, hands } = lab(), here = bring();
+  assert.equal(beaker.volume, 150);
+  near(tiltOf(beaker), 0, 1e-3);
+
+  drag(here, above(here, 30));
+  run(0.5);
+  assert.ok(tiltOf(beaker) > 0.4 && beaker.volume === 150, "the liquid is at the lip and nothing has left");
+  const lip = beaker.outlet, mouth = new Outline(flask);
+  assert.ok(Math.hypot(lip.x + 0.05, lip.z) < mouth.mouth && lip.y > mouth.top && lip.y < mouth.top + 0.02, `lip at ${lip.toArray()}`);
+  drag(above(here, 30), above(here, 90));
+  run(1);
+  const poured = flask.volume;
+  assert.ok(poured > 2 && beaker.outflow > 0.4, "a stream");
+  drag(above(here, 90), above(here, 30));
+  run(0.5);
+  const stopped = flask.volume;
+  run(1);
+  assert.equal(flask.volume, stopped);
+  drag(above(here, 30), above(here, 120));
+  run(1);
+  assert.ok(flask.volume > stopped + 5);
+  point("pointerup", above(here, 120), { buttons: 0 });
+  run(1.5);
+  assert.equal(beaker.position.y, 0);
+  near(beaker.volume + flask.volume, 150, 1e-6);
+  assert.deepEqual(heard, ["grab", "aim", "pourstart", "pourend", "pourstart", "release", "pourend"]);
+  assert.ok(beaker.position.x - flask.position.x >= new Outline(beaker).spacing(mouth, 0), "it stands beside the flask");
+  assert.ok(hands.canvas.style.cursor !== "grabbing");
+});
+
+test("the further the drag, the faster it pours, and a still hand keeps the flow", () => {
+  const flows = [50, 75, 110].map((pixels) => {
+    const { beaker, run, drag, bring } = lab(), here = bring();
+    drag(here, above(here, pixels));
+    run(1);
+    const first = beaker.outflow;
+    run(0.5);
+    near(beaker.outflow, first, 0.1 * first + 0.1);
+    return first;
+  });
+  assert.ok(flows[0] < 0.4 && flows[0] > 0 && flows[1] > flows[0] * 4 && flows[2] > flows[1] * 2, `${flows}`);
+});
+
+test("it works through an orthographic camera, from above and from the left", () => {
+  const { beaker, flask, run, drag, bring } = lab({ camera: new OrthographicCamera(-0.32, 0.32, 0.2, -0.2, 0.01, 10), height: 55 }), here = bring();
+  drag(here, above(here, 100));
+  run(1);
+  assert.ok(flask.volume > 5);
+  assert.ok(beaker.outlet.y > flask.position.y + 0.1435);
+
+  const left = lab();
+  left.beaker.position.x = -0.2;
+  const from = left.at(-0.2, 0.04, 0.03), to = left.at(-0.12, 0.14);
+  left.point("pointerdown", from);
+  left.drag(from, to);
+  left.run(0.8);
+  left.drag(to, above(to, 100));
+  left.run(1);
+  assert.ok(left.flask.volume > 5 && left.beaker.position.x < -0.05, "it stays on the side it came from");
+});
+
+test("in a crowd nothing goes through the bench or other glass, and everything finds a place to stand", () => {
+  let seed = 3;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const others = [new Beaker(), new ConicalFlask()], { beaker, flask, at, point, hands } = lab({ height: 20, others });
+  const items = [beaker, flask, ...others], shapes = items.map((item) => new Outline(item));
+  items.forEach((item, i) => item.position.set(0.1 * i - 0.15, 0, (i % 2) * 0.03));
+  /** The deepest that any two of them stand in each other, in metres. */
+  const overlap = () => Math.max(...items.flatMap((a, i) => items.slice(0, i).map((b, j) =>
+    shapes[i].spacing(shapes[j], a.position.y - b.position.y) - Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z))));
+  for (let round = 0; round < 60; round++) {
+    const held = items[Math.floor(random() * 4)], { x, z } = held.position, hand = [x, 0.03, z];
+    point("pointerdown", at(x, 0.03, z));
+    for (let leg = 0; leg < 4; leg++) {
+      const to = [random() * 0.5 - 0.25, random() * 0.25, random() * 0.2 - 0.1];
+      for (let i = 0; i < 40; i++) {
+        to.forEach((goal, k) => { hand[k] += Math.max(-0.025, Math.min(0.025, goal - hand[k])); });
+        point("pointermove", at(hand[0], hand[1], hand[2]));
+        hands.update(1 / 60);
+        assert.ok(held.position.y >= 0);
+        // Outlines are those of upright vessels.
+        if (tiltOf(held) < 0.12) assert.ok(overlap() < 0.009, `round ${round}: ${overlap()}`);
+      }
+    }
+    point("pointerup", [0, 0], { buttons: 0 });
+    for (let i = 0; i < 120; i++) hands.update(1 / 60);
+    assert.ok(items.every((item) => item.position.y === 0 && tiltOf(item) < 1e-9), `round ${round} rests`);
+    assert.ok(overlap() <= 0, `round ${round}: ${overlap()} at rest`);
+  }
+  near(items.reduce((sum, item) => sum + item.volume, 0), 150, 1e-6);
+});
+
+test("a full vessel does not spill when it is carried fast", () => {
+  const { beaker, at, point, run, hands } = lab();
+  beaker.volume = 215;
+  point("pointerdown", at(0.1, 0.04, 0.03));
+  for (let i = 0; i < 60; i++) {
+    point("pointermove", at(i % 20 < 10 ? 0.25 : 0.1, 0.05, 0.03));
+    hands.update(1 / 60);
+    assert.equal(beaker.outflow, 0);
+  }
+  run(1);
+  assert.equal(beaker.volume, 215);
+});
+
+test("camera controls and other listeners see only what does not touch a vessel", () => {
+  const { at, point, heard } = lab(), empty = at(0.25, 0.25);
+  assert.equal(point("pointerdown", at(0.1, 0.04, 0.03)), false);
+  assert.equal(point("pointermove", at(0.12, 0.04, 0.03)), false);
+  assert.equal(point("pointerdown", empty, { id: 2, kind: "touch" }), true);
+  assert.equal(point("pointermove", empty, { id: 2, kind: "touch" }), true);
+  assert.equal(point("pointerup", at(0.12, 0.04, 0.03), { buttons: 0 }) && heard.length, 2);
+  assert.equal(point("pointerdown", at(0.1, 0.04, 0.03), { button: 2 }), true);
+});
+
+test("a finger may miss a little, a mouse may not", () => {
+  for (const [kind, takes] of [["touch", true], ["mouse", false]] as const) {
+    const { at, point, heard } = lab(), [x, y] = at(0.1 + 0.0322, 0.04);
+    point("pointerdown", [x + 18, y], { kind });
+    assert.equal(heard.length > 0, takes, kind);
+  }
+});
+
+test("a page scrolls under a finger unless the finger holds something", () => {
+  const { canvas, at, point } = lab(), touch = () => {
+    const event = new Event("touchstart", { cancelable: true });
+    canvas.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  assert.equal(touch(), false);
+  point("pointerdown", at(0.1, 0.04, 0.03), { kind: "touch" });
+  assert.equal(touch(), true);
+});
+
+test("losing the pointer in any way lets go once", () => {
+  for (const end of ["pointerup", "pointercancel", "lostpointercapture", "missed"]) {
+    const { beaker, at, point, run, heard } = lab(), from = at(0.1, 0.04, 0.03);
+    point("pointerdown", from);
+    run(0.2);
+    // A button that came up outside the window shows as a move with no button.
+    if (end === "missed") point("pointermove", from, { buttons: 0 });
+    else {
+      point(end, from);
+      point("lostpointercapture", from);
+    }
+    run(1);
+    assert.deepEqual(heard, ["grab", "release"], end);
+    assert.equal(beaker.position.y, 0);
+  }
+});
+
+test("two fingers hold two vessels, and a second one on the same vessel does nothing", () => {
+  const { beaker, flask, at, point, run, heard } = lab(), touch = (id: number) => ({ id, kind: "touch" });
+  point("pointerdown", at(0.1, 0.04, 0.03), touch(1));
+  assert.equal(point("pointerdown", at(0.1, 0.06, 0.03), touch(2)), false);
+  point("pointerdown", at(-0.05, 0.03, 0.03), touch(3));
+  point("pointermove", at(0.18, 0.04, 0.03), touch(1));
+  point("pointermove", at(-0.15, 0.03, 0.03), touch(3));
+  run(0.6);
+  near(beaker.position.x, 0.18, 5e-3);
+  near(flask.position.x, -0.15, 5e-3);
+  point("pointerup", at(0.1, 0.06, 0.03), touch(2));
+  assert.deepEqual(heard, ["grab", "grab"]);
+  point("pointerup", at(0.18, 0.04, 0.03), touch(1));
+  run(1);
+  assert.equal(beaker.position.y, 0);
+  assert.ok(flask.position.y > 0.01);
+});
+
+test("dragging up opens a burette with fine control over the first drops, and it stays open", () => {
+  const burette = new Burette(), { flask, at, point, run, drag } = lab({ others: [burette], camera: new PerspectiveCamera(60, 1.6, 0.01, 10) });
+  burette.position.set(-0.05, 0.165, 0);
+  burette.reading = 0;
+  const tap = at(-0.05, 0.225);
+  point("pointerdown", tap);
+  assert.equal(burette.open, 0);
+  drag(tap, above(tap, 25));
+  assert.ok(burette.outflow > 0.02 && burette.outflow < 0.1, `${burette.outflow} cm³ per second after 25 pixels`);
+  drag(above(tap, 25), above(tap, 150));
+  assert.equal(burette.open, 1);
+  drag(above(tap, 150), above(tap, 30));
+  point("pointerup", above(tap, 30), { buttons: 0 });
+  const { open } = burette, before = flask.volume;
+  run(3);
+  assert.ok(open > 0 && burette.open === open && flask.volume > before);
+  // Taking hold of it again does not move it.
+  point("pointerdown", tap);
+  run(0.1);
+  near(burette.open, open, 1e-9);
+});
+
+test("a filler drips when it is pressed, runs when it is pushed down and stops when it is let go", () => {
+  const pipette = new Pipette(), { beaker, at, point, run, drag } = lab({ others: [pipette], camera: new PerspectiveCamera(60, 1.6, 0.01, 10) });
+  pipette.position.set(0.1, 0.1, 0);
+  pipette.volume = 25;
+  const filler = at(0.1, 0.545), before = beaker.volume;
+  point("pointerdown", filler);
+  run(2);
+  assert.ok(beaker.volume > before && beaker.volume < before + 0.5);
+  drag(filler, above(filler, -100));
+  assert.ok(pipette.outflow > 1);
+  point("pointerup", above(filler, -100), { buttons: 0 });
+  assert.equal(pipette.open, 0);
+});
+
+test("a tap pours into whatever stands under it, and into nothing when nothing does", () => {
+  const burette = new Burette(), { beaker, flask, run } = lab({ others: [burette] });
+  burette.position.set(-0.05, 0.165, 0);
+  burette.reading = 0;
+  burette.open = 1;
+  run(1);
+  near(flask.volume, 3, 0.1);
+  flask.position.x = -0.2;
+  const left = burette.volume;
+  run(1);
+  assert.equal(burette.volume, left);
+  beaker.position.x = -0.05;
+  run(1);
+  assert.ok(beaker.volume > 152);
+  near(flask.volume, 3, 0.1);
+});
+
+test("the keyboard picks up, carries, pours and puts down, and says so", () => {
+  const { beaker, flask, hands, canvas, run } = lab();
+  run(0.1);
+  let layer!: Element;
+  canvas.after = (next) => { layer = next; next.previousSibling = canvas; };
+  const fresh = new Hands(hands.camera, hands.canvas, hands.vessels);
+  hands.dispose();
+  const go = (seconds: number) => { for (let i = 0; i < seconds * 60; i++) fresh.update(1 / 60); };
+  go(0.1);
+  const [speech, button] = layer.children, says = () => speech.textContent;
+  const press = (key: string, times = 1, repeat = false) => {
+    for (let i = 0; i < times; i++) {
+      layer.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { key, repeat }));
+      go(0.1);
+    }
+  };
+  assert.equal(button.getAttribute("aria-label"), "Beaker, 150 mL");
+  button.onfocus!();
+  button.onclick!();
+  assert.equal(says(), "Beaker, 150 mL, picked up");
+  // Holding the key down stops at the flask instead of going past it.
+  press("ArrowLeft", 20, true);
+  go(0.5);
+  assert.equal(says(), "Beaker over Flask. Arrow up pours");
+  press("ArrowUp", 10);
+  assert.equal(says(), "Beaker, 150 mL, pouring into Flask");
+  go(3);
+  assert.match(says(), /^Flask, \d+ mL$/);
+  press("ArrowDown", 6);
+  go(0.5);
+  assert.match(says(), /^Poured [\d.]+ mL\. Flask, \d+ mL$/);
+  button.onclick!();
+  go(1);
+  assert.equal(says(), "Beaker put down");
+  assert.equal(beaker.position.y, 0);
+  near(beaker.volume + flask.volume, 150, 1e-6);
+});
+
+test("less motion means no lean and a quicker arrival", () => {
+  calm.matches = true;
+  const { beaker, at, point, hands } = lab();
+  point("pointerdown", at(0.1, 0.04, 0.03));
+  point("pointermove", at(0.25, 0.04, 0.03));
+  for (let i = 0; i < 12; i++) {
+    hands.update(1 / 60);
+    near(tiltOf(beaker), 0, 1e-9);
+  }
+  near(beaker.position.x, 0.25, 5e-3);
+  calm.matches = false;
+});
+
+test("dispose lets go and stops listening", () => {
+  const { hands, canvas, at, point, heard } = lab();
+  point("pointerdown", at(0.1, 0.04, 0.03));
+  hands.dispose();
+  assert.equal(hands.children.length, 0);
+  assert.equal(canvas.style.cursor, "");
+  point("pointerdown", at(-0.05, 0.03, 0.03));
+  assert.deepEqual(heard, ["grab", "release"]);
+});
