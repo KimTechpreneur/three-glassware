@@ -196,7 +196,7 @@ test("the mouth catches what falls over it and nothing beside it", () => {
   const mouth = bench.worldToLocal(flask.getMouth(new Vector3()));
   assert.ok(catches(mouth.x, mouth.y + 0.2) && !catches(mouth.x + radius, mouth.y + 0.2) && !catches(mouth.x - radius, mouth.y + 0.2));
   flask.rotation.z = Math.PI;
-  assert.ok(!catches(0, 1));
+  assert.ok(!catches(0, 1) && !catches(0, -1));
 });
 
 test("liquid that misses the mouth leaves the source and does not arrive", () => {
@@ -240,6 +240,15 @@ const cases: Record<string, () => { pour: Pour; frame?: number; act?: (t: number
     const { flask, pour } = overFlask(200, 1.4);
     flask.volume = flask.capacity - 20;
     return { pour };
+  },
+  "more than a second of liquid in the air"() {
+    const { burette, pour } = overTap(1);
+    burette.position.y = 9;
+    return { pour };
+  },
+  "a fast screen, and a tap that opens and closes"() {
+    const { burette, pour } = overTap(0);
+    return { pour, frame: 1 / 250, act: (t) => { burette.open = Math.sin(9 * t) > 0 ? 1 : 0; } };
   },
   "a page that is hidden now and then": () => ({ pour: overFlask(150, 1.2).pour, frame: 1000 }),
   "scaled and moved parents"() {

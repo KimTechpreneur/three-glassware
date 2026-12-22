@@ -65,6 +65,17 @@ test("a stream has a head that falls and a tail that lets go", () => {
   assert.deepEqual([skin(pour).length, balls(pour).length], [0, 0]);
 });
 
+test("a stream that stops and starts again leaves a gap", () => {
+  const { burette, pour } = overTap(1);
+  for (const [open, seconds] of [[1, 0.2], [0, 0.05], [1, 1 / 60]]) {
+    burette.open = open;
+    run(pour, seconds);
+  }
+  const wide = skin(pour).filter(({ x }) => Math.abs(x) > 1e-6).map(({ y }) => burette.outlet.y - y);
+  assert.ok(wide.some((fallen) => fallen < 0.02) && wide.some((fallen) => fallen > 0.07));
+  assert.ok(!wide.some((fallen) => fallen > 0.025 && fallen < 0.065));
+});
+
 test("a long thin stream breaks into drops and a short one does not", () => {
   const count = (height: number) => {
     const { pour } = overTap(0.3, height);
@@ -75,15 +86,14 @@ test("a long thin stream breaks into drops and a short one does not", () => {
 });
 
 test("rings spread from where the drop landed", () => {
-  const { burette, flask, pour } = overTap(0.05), places: Vector3[] = [], { ripple } = flask;
-  flask.ripple = (radius, strength, at) => {
-    if (at) places.push(at.clone());
-    ripple.call(flask, radius, strength, at);
-  };
+  const { burette, flask, pour } = overTap(0.05), bench = new Group().add(burette, flask, pour);
   burette.position.x = 0.01;
+  bench.position.set(1, 2, 0);
+  bench.scale.setScalar(3);
   run(pour, 1);
-  assert.ok(places.length >= 1);
-  for (const { x, y } of places) assert.ok(Math.abs(x - 0.01) < 1e-9 && Math.abs(y - flask.level) < 0.001);
+  flask["settle"]();
+  const { x, y } = flask["liquid"]["uniforms"].uPoint.value;
+  assert.ok(Math.abs(x - burette.outlet.x) < 1e-6 && Math.abs(y - flask.level) < 1e-6, `${x} ${y}`);
 });
 
 test("a splash never leaves the vessel", () => {
