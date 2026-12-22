@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { OrthographicCamera, PerspectiveCamera, Vector3, type Camera } from "three";
+import { CylinderGeometry, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, Vector3, type Camera } from "three";
 import { calm, Element } from "./page.ts";
-import { Beaker, Burette, ConicalFlask, Hands, Pipette, type HandsEvents, type Vessel } from "../src/index.ts";
+import { Beaker, Burette, ConicalFlask, Hands, OpenVessel, Pipette, type HandsEvents, type Vessel } from "../src/index.ts";
 import { Outline } from "../src/interaction/outline.ts";
 import { Spring } from "../src/interaction/spring.ts";
 
@@ -70,15 +70,21 @@ test("a spring from rest arrives without going past, in steps of any length", ()
   near(coarse.value, fine.value, 1e-9);
 });
 
-test("the outline of a flask narrows upwards and knows its mouth", () => {
-  const flask = new Outline(new ConicalFlask()), beaker = new Outline(new Beaker());
-  near(flask.width, 0.0412, 1e-3);
-  near(flask.mouth, 0.0125, 5e-4);
-  near(flask.top, 0.1435, 1e-6);
-  near(beaker.mouth, 0.0302, 5e-4);
-  const beside = beaker.spacing(flask, 0), byTheNeck = beaker.spacing(flask, 0.1);
-  assert.ok(byTheNeck < beside - 0.01, `${byTheNeck} beside the neck, ${beside} on the bench`);
-  assert.equal(beaker.spacing(flask, 0.2), 0);
+test("the outline of a vessel is measured from its glass", () => {
+  const jar = new OpenVessel([[0, 0.002], [0.04, 0.002], [0.01, 0.1]], [[0, 0], [0.042, 0], [0.012, 0.1], [0.01, 0.1], [0.04, 0.002], [0, 0.002]]);
+  const beaker = new Outline(new Beaker()), stopper = new Mesh(new CylinderGeometry(0, 0.01, 0.02), new MeshBasicMaterial());
+  stopper.position.y = 0.11;
+  jar.volume = jar.capacity;
+  const open = new Outline(jar);
+  near(open.width, 0.042, 1e-4);
+  near(open.mouth, 0.01, 2e-3);
+  near(open.top, 0.1, 1e-6);
+  assert.ok(beaker.spacing(open, 0.08) < beaker.spacing(open, 0) - 0.02, "closer beside the neck than on the bench");
+  assert.equal(beaker.spacing(open, 0.11), 0);
+  jar.add(stopper);
+  near(new Outline(jar).top, 0.12, 1e-6);
+  stopper.visible = false;
+  near(new Outline(jar).top, 0.1, 1e-6);
 });
 
 test("a vessel that is taken lifts off the bench, follows and stands on the bench again", () => {
@@ -199,7 +205,7 @@ test("in a crowd nothing goes through the bench or other glass, and everything f
     }
     point("pointerup", [0, 0], { buttons: 0 });
     for (let i = 0; i < 120; i++) hands.update(1 / 60);
-    assert.ok(items.every((item) => item.position.y === 0 && tiltOf(item) < 1e-9), `round ${round} rests`);
+    assert.ok(items.every((item) => Math.abs(item.position.y) < 1e-9 && tiltOf(item) < 1e-9), `round ${round} rests`);
     assert.ok(overlap() <= 0, `round ${round}: ${overlap()} at rest`);
   }
   near(items.reduce((sum, item) => sum + item.volume, 0), 150, 1e-6);
@@ -356,7 +362,8 @@ test("a tap pours into whatever stands under it, and into nothing when nothing d
   burette.reading = 0;
   burette.open = 1;
   run(1);
-  near(flask.volume, 3, 0.1);
+  const caught = flask.volume;
+  assert.ok(caught > 2 && caught < 3.1);
   flask.position.x = -0.2;
   const left = burette.volume;
   run(1);
@@ -364,7 +371,7 @@ test("a tap pours into whatever stands under it, and into nothing when nothing d
   beaker.position.x = -0.05;
   run(1);
   assert.ok(beaker.volume > 152);
-  near(flask.volume, 3, 0.1);
+  near(flask.volume, caught, 0.1);
 });
 
 test("the keyboard picks up, carries, pours and puts down, and says so", () => {

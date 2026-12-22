@@ -1,22 +1,31 @@
 import { Mesh, Vector2, Vector3 } from "three";
+import { GLASS } from "../materials.ts";
 import type { Vessel } from "../vessel.ts";
 
 const SLICE = 0.004;
 
-/** `widest` is the largest radius at or above each slice, from the bottom up. */
-interface Shape { bottom: number; top: number; mouth: number; radii: number[]; widest: number[] }
+/** `widest` is the largest radius at or above each slice, from the bottom up. `parts` is how many were in sight. */
+interface Shape { parts: number; bottom: number; top: number; mouth: number; radii: number[]; widest: number[] }
 
 const shapes = new WeakMap<Vessel, Shape>();
 
+function countParts(vessel: Vessel) {
+  let parts = 0;
+  vessel.traverseVisible(() => { parts++; });
+  return parts;
+}
+
 function measure(vessel: Vessel): Shape {
   vessel.updateWorldMatrix(true, true);
-  const toVessel = vessel.matrixWorld.clone().invert(), corners: Vector2[] = [], at = new Vector3();
-  vessel.traverse((part) => {
+  const toVessel = vessel.matrixWorld.clone().invert(), corners: Vector2[] = [], glass: Vector2[] = [], at = new Vector3();
+  vessel.traverseVisible((part) => {
     if (!(part instanceof Mesh)) return;
     const { index, attributes: { position } } = part.geometry, place = toVessel.clone().multiply(part.matrixWorld);
     for (let i = 0; i < (index ?? position).count; i++) {
       at.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(place);
-      corners.push(new Vector2(Math.hypot(at.x, at.z), at.y));
+      const corner = new Vector2(Math.hypot(at.x, at.z), at.y);
+      corners.push(corner);
+      if (part.material === GLASS.front) glass.push(corner);
     }
   });
   const bottom = corners.reduce((low, { y }) => Math.min(low, y), Infinity), top = corners.reduce((high, { y }) => Math.max(high, y), 0);
@@ -32,8 +41,8 @@ function measure(vessel: Vessel): Shape {
   });
   const widest = radii.slice();
   for (let i = widest.length - 2; i >= 0; i--) widest[i] = Math.max(widest[i], widest[i + 1]);
-  const mouth = corners.reduce((least, { x, y }) => (y > top - 0.006 ? Math.min(least, x) : least), Infinity);
-  return { bottom, top, mouth, radii, widest };
+  const mouth = glass.reduce((least, { x, y }) => (y > top - 0.006 ? Math.min(least, x) : least), Infinity);
+  return { parts: countParts(vessel), bottom, top, mouth, radii, widest };
 }
 
 /** The outside of an upright vessel at its present scale. Heights are above its origin. */
@@ -43,7 +52,8 @@ export class Outline {
 
   constructor(vessel: Vessel) {
     this.unit = vessel.getWorldScale(new Vector3()).y;
-    if (!shapes.has(vessel)) shapes.set(vessel, measure(vessel));
+    // A stopper or lid that comes off changes the shape.
+    if (shapes.get(vessel)?.parts !== countParts(vessel)) shapes.set(vessel, measure(vessel));
     this.shape = shapes.get(vessel)!;
   }
 
@@ -51,7 +61,7 @@ export class Outline {
   get top() { return this.shape.top * this.unit; }
   /** The largest radius anywhere. */
   get width() { return this.shape.widest[0] * this.unit; }
-  /** Radius of the opening at the top. */
+  /** Radius of the opening at the top, or 0 when it is closed. */
   get mouth() { return this.shape.mouth * this.unit; }
 
   /** The largest radius at or above a height. */

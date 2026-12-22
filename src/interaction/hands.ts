@@ -1,5 +1,4 @@
 import { Color, Group, MathUtils, Raycaster, Vector2, Vector3, type Camera, type Object3D, type Object3DEventMap } from "three";
-import { Pipette } from "../pipette.ts";
 import type { Pour } from "../pour.ts";
 import { TipVessel } from "../tip-vessel.ts";
 import type { Vessel } from "../vessel.ts";
@@ -9,7 +8,7 @@ import { Labels } from "./labels.ts";
 import { Glow, Marks } from "./marks.ts";
 import { Outline } from "./outline.ts";
 import { Pours } from "./pours.ts";
-import { setTurn, turnOf } from "./tap.ts";
+import { setTurn, squeezed, turnOf } from "./tap.ts";
 
 const UP = new Vector3(0, 1, 0);
 /** Longest step that vessels are moved on by at once, in seconds. */
@@ -137,7 +136,7 @@ export class Hands extends Group<HandsEvents> {
   /** Lets go of a vessel, which then stands on the bench. A filler springs back, and a tap stays as it is. */
   release(vessel: Vessel) {
     this.carries.get(vessel)?.carry.letGo();
-    if (vessel instanceof Pipette) vessel.open = 0;
+    if (squeezed(vessel)) vessel.open = 0;
     this.dispatchEvent({ type: "release", vessel });
   }
 
@@ -195,7 +194,7 @@ export class Hands extends Group<HandsEvents> {
     if ([...this.grips.values()].some((grip) => grip.vessel === vessel)) return;
     this.canvas.setPointerCapture(pointerId);
     const origin = vessel.getWorldPosition(new Vector3()).sub(at);
-    const turn = vessel instanceof TipVessel ? Math.max(turnOf(vessel), vessel instanceof Pipette ? PRESSED : 0) : 0;
+    const turn = vessel instanceof TipVessel ? Math.max(turnOf(vessel), squeezed(vessel) ? PRESSED : 0) : 0;
     this.grips.set(pointerId, { vessel, x, y, start: y, turn, at, origin });
     if (!(vessel instanceof TipVessel)) this.hold(vessel).take(this.bench);
     this.dispatchEvent({ type: "grab", vessel });
@@ -227,7 +226,7 @@ export class Hands extends Group<HandsEvents> {
     if (vessel instanceof TipVessel) {
       // A filler is pressed down, and the key of a tap goes up as it opens.
       const drag = (grip.start - y) / DRAG;
-      setTurn(vessel, turn + (vessel instanceof Pipette ? -drag : drag));
+      setTurn(vessel, turn + (squeezed(vessel) ? -drag : drag));
       return;
     }
     const { carry } = this.carries.get(vessel)!;
@@ -291,7 +290,7 @@ export class Hands extends Group<HandsEvents> {
     for (const vessel of vessels) {
       const other = this.carries.get(vessel)?.carry;
       // One that tips itself, or that is on its way down, is no place to pour into.
-      if (vessel === carry.vessel || vessel instanceof Pipette || other?.over || other?.held === false) continue;
+      if (vessel === carry.vessel || squeezed(vessel) || other?.over || other?.held === false) continue;
       const shape = new Outline(vessel), mouth = vessel.getWorldPosition(new Vector3()), deep = Math.abs(want.clone().sub(mouth).dot(away));
       mouth.y += shape.top;
       const at = onScreen(mouth), metre = onScreen(mouth.clone().addScaledVector(right, 0.01)).distanceTo(at) * 100;
