@@ -15,6 +15,7 @@ export { Stand, type Clamp } from "./gear/stand.ts";
 export { TestTubeRack } from "./gear/test-tube-rack.ts";
 export { Tripod } from "./gear/tripod.ts";
 export { MeasuringCylinder } from "./measuring-cylinder.ts";
+export { Hands, type HandsEvents, type HandsOptions } from "./interaction/hands.ts";
 export { OpenVessel, type Lip } from "./open-vessel.ts";
 export { PetriDish } from "./petri-dish.ts";
 export { Pipette } from "./pipette.ts";

@@ -1,0 +1,364 @@
+import { Color, Group, MathUtils, Raycaster, Vector2, Vector3, type Camera, type Object3D, type Object3DEventMap } from "three";
+import { Pipette } from "../pipette.ts";
+import { Pour } from "../pour.ts";
+import { TipVessel } from "../tip-vessel.ts";
+import type { Vessel } from "../vessel.ts";
+import { Carry, type Room } from "./carry.ts";
+import { follow } from "./follow.ts";
+import { Labels } from "./labels.ts";
+import { Glow, Marks } from "./marks.ts";
+import { Outline } from "./outline.ts";
+import { setTurn, turnOf } from "./tap.ts";
+
+const UP = new Vector3(0, 1, 0);
+/** Longest step that vessels are moved on by at once, in seconds. */
+const STEP = 1 / 60;
+/** How far beside a vessel a finger may land, in pixels. */
+const FINGER = 22;
+/** Length of the drag that goes from upright to a full pour, or from a closed tap to an open one, in pixels. */
+const DRAG = 150;
+/** A filler lets out drops as soon as it is pressed. */
+const PRESSED = 0.15;
+/** How far one key opens a closed tap, for about a drop every second. */
+const DROPS = 0.18;
+/** One press of an arrow key: the share of a full drag, and the way over the bench in metres. */
+const NOTCH = 0.05;
+const PACE = 0.015;
+/** Below this flow, in cm³ per second, nothing pours. */
+const STILL = 0.01;
+
+export interface HandsEvents extends Object3DEventMap {
+  /** A vessel is picked up, or a tap or filler is taken hold of. */
+  grab: { vessel: Vessel };
+  /** The lip of a carried vessel is over `below`, so it can pour. */
+  aim: { vessel: Vessel; below: Vessel };
+  pourstart: { pour: Pour };
+  /** `volume` is what left since the start, in cm³. */
+  pourend: { pour: Pour; volume: number };
+  release: { vessel: Vessel };
+}
+
+export interface HandsOptions {
+  /** Adds the layer for the keyboard and for screen readers. It is on unless you turn it off. */
+  labels?: boolean;
+}
+
+/** A pointer that holds something. */
+interface Grip {
+  vessel: Vessel;
+  x: number;
+  y: number;
+  /** Where the drag that tips or turns it starts, in pixels from the top. */
+  start: number;
+  /** How far open a tap was then. */
+  turn: number;
+  /** The point that was taken hold of, and the way from there to the origin of the vessel. */
+  at: Vector3;
+  origin: Vector3;
+}
+
+interface Running { pour: Pour; volume: number; on: boolean; still: number }
+
+/**
+ * Lets people pick up, carry and pour with a mouse, a finger or the keyboard, and turn taps.
+ * Add it to the scene and call `update` every frame. It pours by itself, so these vessels need no `Pour` of their own.
+ */
+export class Hands extends Group<HandsEvents> {
+  readonly camera: Camera;
+  readonly canvas: HTMLCanvasElement;
+  /** The vessels that can be handled. Add or remove some at any time. */
+  readonly vessels: Vessel[];
+  /** World height of the bench that vessels stand on. */
+  bench = 0;
+  /** Colour of the highlight and the marks. Change it in place. */
+  readonly accent = new Color("#2f7bff");
+  /** The vessel that the keyboard is on. */
+  focused?: Vessel;
+
+  private readonly labels?: Labels;
+  private readonly listening = new AbortController();
+  private readonly motion = matchMedia("(prefers-reduced-motion: reduce)");
+  private readonly caster = new Raycaster();
+  private readonly grips = new Map<number, Grip>();
+  private readonly carries = new Map<Vessel, { carry: Carry; marks: Marks }>();
+  private readonly glows = new Map<Vessel, Glow>();
+  private readonly running: Running[] = [];
+  private pointer?: Vector2;
+  private hovered?: Vessel;
+  private cursor = "";
+  private readonly ownCursor: string;
+
+  constructor(camera: Camera, canvas: HTMLCanvasElement, vessels: Vessel[], { labels = true }: HandsOptions = {}) {
+    super();
+    this.camera = camera;
+    this.canvas = canvas;
+    this.vessels = vessels;
+    this.ownCursor = canvas.style.cursor;
+    if (labels) this.labels = new Labels(this);
+    // Captured, so that camera controls on the same canvas never see a touch that is meant for a vessel.
+    const options = { capture: true, signal: this.listening.signal };
+    canvas.addEventListener("pointerdown", (event) => this.down(event), options);
+    canvas.addEventListener("pointermove", (event) => this.move(event), options);
+    canvas.addEventListener("pointerleave", () => { this.pointer = undefined; }, options);
+    for (const end of ["pointerup", "pointercancel", "lostpointercapture"] as const) canvas.addEventListener(end, (event) => this.letGo(event.pointerId), options);
+    // The page may scroll from anywhere on the canvas but a vessel. Pointer events alone cannot decide that per touch.
+    canvas.addEventListener("touchstart", (event) => { if (this.grips.size) event.preventDefault(); }, { ...options, passive: false });
+  }
+
+  // Marks and streams are placed in world space, so the parents must not move them.
+  override updateMatrixWorld() {
+    this.matrixWorld.identity();
+    for (const child of this.children) child.updateMatrixWorld(true);
+  }
+
+  /** Moves everything on by `seconds`. */
+  update(seconds: number) {
+    const room = this.room();
+    for (const [id, { vessel }] of this.grips) if (!room.vessels.includes(vessel)) this.letGo(id);
+    for (const grip of this.grips.values()) this.steer(grip, room);
+    for (const [vessel, { carry, marks }] of this.carries) {
+      if (this.byKeys(vessel)) carry.aim = this.below(carry, room, true);
+      const { ready } = carry;
+      for (let left = Math.min(seconds, 0.1); left > 1e-6; left -= STEP) carry.update(Math.min(left, STEP), room);
+      if (carry.ready && !ready) this.dispatchEvent({ type: "aim", vessel, below: carry.over! });
+      marks.update(carry, seconds);
+      if (carry.landed || !room.vessels.includes(vessel)) this.forget(vessel);
+    }
+    this.pour(seconds, room);
+    this.shine(seconds, room);
+    this.labels?.update(seconds, room);
+  }
+
+  /** Picks up a vessel without a pointer, as the keyboard does. */
+  take(vessel: Vessel) {
+    if (vessel instanceof TipVessel || this.carries.get(vessel)?.carry.held) return;
+    this.hold(vessel).take(this.bench);
+    this.dispatchEvent({ type: "grab", vessel });
+  }
+
+  /** Lets go of a vessel, which then stands on the bench. A filler springs back, and a tap stays as it is. */
+  release(vessel: Vessel) {
+    this.carries.get(vessel)?.carry.letGo();
+    if (vessel instanceof Pipette) vessel.open = 0;
+    this.dispatchEvent({ type: "release", vessel });
+  }
+
+  /**
+   * One step without a pointer: `right` and `up` are 1, 0 or -1.
+   * It moves a vessel over the bench, tips one that is over another, and turns a tap.
+   */
+  nudge(vessel: Vessel, right: number, up: number) {
+    if (vessel instanceof TipVessel) {
+      setTurn(vessel, turnOf(vessel) + up * NOTCH);
+      return;
+    }
+    this.take(vessel);
+    const { carry } = this.carries.get(vessel)!, { over, ready, want, outline } = carry, across = this.room().right;
+    if (right && over && !ready) return;
+    if (over && right) {
+      const { x, z } = over.getWorldPosition(new Vector3());
+      want.set(x, want.y, z).addScaledVector(across, right * 1.5 * (outline.width + new Outline(over).width));
+    } else if (over) carry.pull = MathUtils.clamp(carry.pull + up * NOTCH, 0, 1);
+    else want.addScaledVector(across, right * PACE * outline.unit).addScaledVector(UP.clone().cross(across), up * PACE * outline.unit);
+  }
+
+  /** What Enter does: picks a vessel up or puts it down, closes a tap or opens it to single drops. */
+  toggle(vessel: Vessel) {
+    if (vessel instanceof TipVessel) setTurn(vessel, vessel.open ? 0 : DROPS);
+    else if (this.byKeys(vessel)) this.release(vessel);
+    else this.take(vessel);
+  }
+
+  /** Whether it is held without a pointer. */
+  byKeys(vessel: Vessel) {
+    return !!this.carries.get(vessel)?.carry.held && ![...this.grips.values()].some((grip) => grip.vessel === vessel);
+  }
+
+  override dispose() {
+    for (const id of this.grips.keys()) this.letGo(id);
+    this.dispatchEvent({ type: "dispose" });
+    this.listening.abort();
+    this.labels?.dispose();
+    for (const vessel of this.carries.keys()) this.forget(vessel);
+    for (const part of [...this.glows.values(), ...this.running.map(({ pour }) => pour)]) part.dispose();
+    this.clear();
+    this.canvas.style.cursor = this.ownCursor;
+  }
+
+  private down(event: PointerEvent) {
+    const { pointerId, clientX: x, clientY: y } = event;
+    if (event.button !== 0 || this.grips.has(pointerId)) return;
+    const hit = this.pick(x, y, event.pointerType === "mouse" ? 0 : FINGER);
+    if (!hit) return;
+    event.stopImmediatePropagation();
+    const { vessel, at } = hit;
+    // A second finger on the same vessel does nothing.
+    if ([...this.grips.values()].some((grip) => grip.vessel === vessel)) return;
+    this.canvas.setPointerCapture(pointerId);
+    const origin = vessel.getWorldPosition(new Vector3()).sub(at);
+    const turn = vessel instanceof TipVessel ? Math.max(turnOf(vessel), vessel instanceof Pipette ? PRESSED : 0) : 0;
+    this.grips.set(pointerId, { vessel, x, y, start: y, turn, at, origin });
+    if (!(vessel instanceof TipVessel)) this.hold(vessel).take(this.bench);
+    this.dispatchEvent({ type: "grab", vessel });
+  }
+
+  private move(event: PointerEvent) {
+    const { pointerId, clientX, clientY, buttons, pointerType } = event, grip = this.grips.get(pointerId);
+    if (!grip) {
+      this.pointer = buttons || pointerType === "touch" ? undefined : new Vector2(clientX, clientY);
+      return;
+    }
+    event.stopImmediatePropagation();
+    // The button came up where this page could not see it.
+    if (!buttons) this.letGo(pointerId);
+    else Object.assign(grip, { x: clientX, y: clientY });
+  }
+
+  private letGo(pointerId: number) {
+    const grip = this.grips.get(pointerId);
+    if (!grip) return;
+    this.grips.delete(pointerId);
+    this.release(grip.vessel);
+  }
+
+  /** Does what the pointer asks for. */
+  private steer(grip: Grip, room: Room) {
+    const { vessel, x, y, turn, at, origin } = grip;
+    if (vessel instanceof TipVessel) {
+      // A filler is pressed down, and the key of a tap goes up as it opens.
+      const drag = (grip.start - y) / DRAG;
+      setTurn(vessel, turn + (vessel instanceof Pipette ? -drag : drag));
+      return;
+    }
+    const { carry } = this.carries.get(vessel)!;
+    carry.follow(follow(this.rayAt(x, y), at, this.camera.getWorldDirection(new Vector3()), room.right).add(origin), room.bench);
+    carry.aim = this.below(carry, room, false);
+    if (!carry.ready) grip.start = y;
+    carry.pull = MathUtils.clamp((grip.start - y) / DRAG, 0, 1);
+  }
+
+  private hold(vessel: Vessel) {
+    const held = this.carries.get(vessel);
+    if (held) return held.carry;
+    const carry = new Carry(vessel, this.room()), marks = new Marks(this.accent);
+    this.carries.set(vessel, { carry, marks });
+    this.add(marks);
+    return carry;
+  }
+
+  private forget(vessel: Vessel) {
+    const { marks } = this.carries.get(vessel)!;
+    this.remove(marks);
+    marks.dispose();
+    this.carries.delete(vessel);
+  }
+
+  private room(): Room {
+    this.camera.updateMatrixWorld();
+    const right = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).setY(0).normalize();
+    return { bench: this.bench, vessels: this.vessels.filter(shown), right, calm: this.motion.matches };
+  }
+
+  private rayAt(x: number, y: number) {
+    const { left, top, width, height } = this.canvas.getBoundingClientRect();
+    const across = MathUtils.clamp((x - left) / width, 0, 1), down = MathUtils.clamp((y - top) / height, 0, 1);
+    this.caster.setFromCamera(new Vector2(across * 2 - 1, 1 - down * 2), this.camera);
+    return this.caster.ray;
+  }
+
+  /** The vessel at a point of the page, or the nearest one within `slack` pixels. */
+  private pick(x: number, y: number, slack: number) {
+    const { vessels } = this.room();
+    for (const vessel of vessels) vessel.updateWorldMatrix(true, true);
+    for (const far of slack ? [0, slack / 2, slack] : [0]) {
+      const hits = Array.from({ length: far ? 8 : 1 }, (_, i) => {
+        this.rayAt(x + far * Math.cos((i * Math.PI) / 4), y + far * Math.sin((i * Math.PI) / 4));
+        return this.caster.intersectObjects(vessels)[0];
+      }).filter(Boolean).sort((a, b) => a.distance - b.distance);
+      if (!hits.length) continue;
+      let part: Object3D | null = hits[0].object;
+      while (part && !vessels.includes(part as Vessel)) part = part.parent;
+      return { vessel: part as Vessel, at: this.rayAt(x, y).at(hits[0].distance, new Vector3()) };
+    }
+  }
+
+  /** The vessel that a carried one is brought over, judged by what the screen shows. */
+  private below(carry: Carry, { vessels, right }: Room, byKeys: boolean) {
+    const { width, height } = this.canvas.getBoundingClientRect(), steep = Math.abs(this.camera.getWorldDirection(new Vector3()).y);
+    const onScreen = (point: Vector3) => new Vector2(width / 2, height / 2).multiply(point.clone().project(this.camera) as unknown as Vector2);
+    const { want, outline } = carry, rim = onScreen(want.clone().setY(want.y + outline.top)), away = UP.clone().cross(right);
+    let best: Vessel | undefined, least = 1;
+    for (const vessel of vessels) {
+      if (vessel === carry.vessel || vessel instanceof Pipette || this.carries.get(vessel)?.carry.over) continue;
+      const shape = new Outline(vessel), mouth = vessel.getWorldPosition(new Vector3()), deep = Math.abs(want.clone().sub(mouth).dot(away));
+      mouth.y += shape.top;
+      const at = onScreen(mouth), metre = onScreen(mouth.clone().addScaledVector(right, 0.01)).distanceTo(at) * 100;
+      const there = carry.aim === vessel, rise = (rim.y - at.y) / metre / outline.unit;
+      // Beside each other, two vessels have to overlap. Held higher, it is enough that the lip gets there.
+      // Once there, it takes a larger move to leave, so that a shaky hand does not flicker in and out.
+      const near = MathUtils.lerp(0.7 + 0.4 * MathUtils.smoothstep(rise, 0.01, 0.04), 0.9, steep), reach = (outline.width + shape.width) * (there ? 1.4 : near);
+      const across = Math.abs(rim.x - at.x) / metre / reach;
+      const inside = byKeys ? deep < 0.1 * outline.unit
+        : rise > -MathUtils.lerp(there ? 0.06 : 0.03, reach, steep) && (there || rise < MathUtils.lerp(0.12, reach, steep));
+      if (inside && across < least) [best, least] = [vessel, across];
+    }
+    return best;
+  }
+
+  private pour(seconds: number, { vessels }: Room) {
+    const targets = new Map(vessels.map((from) => [from, from.outflow > 0 ? this.carries.get(from)?.carry.over ?? catcher(from, vessels) : undefined]));
+    for (const [from, to] of targets) {
+      if (!to || this.running.some(({ pour }) => pour.from === from && pour.to === to)) continue;
+      const pour = new Pour(from, to);
+      this.add(pour);
+      this.running.push({ pour, volume: 0, on: false, still: 0 });
+    }
+    for (const run of this.running) {
+      const { pour } = run, { from, to } = pour, flow = from.outflow, open = targets.get(from) === to && flow > STILL, had = from.volume;
+      if (open && !run.on) {
+        Object.assign(run, { on: true, volume: 0 });
+        this.dispatchEvent({ type: "pourstart", pour });
+      }
+      // Drops on their way still land, but a vessel may only empty into what is below it now.
+      pour.visible = !flow || targets.get(from) === to;
+      if (pour.visible) pour.update(seconds);
+      run.volume += had - from.volume;
+      run.still = open ? 0 : run.still + seconds;
+      if (run.on && run.still > 0.3) {
+        run.on = false;
+        this.dispatchEvent({ type: "pourend", pour, volume: run.volume });
+      }
+    }
+  }
+
+  /** Lights up what the pointer or the keyboard is on, and sets the cursor. */
+  private shine(seconds: number, { vessels }: Room) {
+    const [grip] = this.grips.values(), carried = [...this.carries.values()].map(({ carry }) => carry).filter(({ held }) => held);
+    this.hovered = this.pointer && !grip ? this.pick(this.pointer.x, this.pointer.y, 0)?.vessel : undefined;
+    for (const vessel of vessels) {
+      const part = carried.find((carry) => carry.vessel === vessel || carry.over === vessel);
+      // While it pours, the liquid is what matters.
+      const lit = part?.pull ? 0.25 : part?.over === vessel || vessel === this.focused ? 1 : part || vessel === this.hovered || vessel === grip?.vessel ? 0.6 : 0;
+      let glow = this.glows.get(vessel);
+      if (!glow && lit) {
+        this.glows.set(vessel, glow = new Glow(vessel, this.accent));
+        this.add(glow);
+      }
+      glow?.update(lit, seconds);
+    }
+    const on = grip?.vessel ?? this.hovered, turns = on instanceof TipVessel || this.carries.get(on!)?.carry.ready;
+    const cursor = on ? (turns ? "ns-resize" : grip ? "grabbing" : "grab") : this.ownCursor;
+    if (cursor !== this.cursor) this.canvas.style.cursor = this.cursor = cursor;
+  }
+}
+
+const shown = (object: Object3D | null): boolean => !object || (object.visible && object.scale.y !== 0 && shown(object.parent));
+
+/** The vessel whose mouth is under the outlet of `from`. */
+function catcher(from: Vessel, vessels: Vessel[]) {
+  const outlet = from.outlet;
+  return vessels.find((to) => {
+    const { x, y, z } = to.getWorldPosition(new Vector3());
+    return to !== from && outlet.y > y && Math.hypot(outlet.x - x, outlet.z - z) < new Outline(to).mouth;
+  });
+}
