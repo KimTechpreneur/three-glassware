@@ -4,7 +4,7 @@
 
 Please do not open a public issue. Use "Report a vulnerability" on the Security tab of the repository, which opens a private report. Say which version you used and how to make the problem happen.
 
-You should hear back within a week. A fix is released for the newest version.
+Fixes are released for the newest version.
 
 ## What the package does
 
