@@ -1,0 +1,144 @@
+@import "tailwindcss";
+@import "./fonts.css";
+@import "./tokens.css";
+
+@custom-variant hover (@media (hover: hover) { &:hover });
+
+@theme inline {
+  --breakpoint-*: initial;
+  --breakpoint-md: 43.75rem;
+  --breakpoint-lg: 62.5rem;
+  --color-*: initial;
+  --color-page: var(--page);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-liquid: var(--liquid);
+  --color-liquid-text: var(--liquid-text);
+  --font-sans: "National Park Variable", "National Park Fallback", system-ui, sans-serif;
+  --font-mono: "Sometype Mono Variable", ui-monospace, monospace;
+  --text-*: initial;
+  --text-ending: var(--size-ending);
+  --text-ending--line-height: 0.86;
+  --text-ending--letter-spacing: -0.04em;
+  --text-display: var(--size-display);
+  --text-display--line-height: 0.98;
+  --text-display--letter-spacing: -0.022em;
+  --text-title: var(--size-title);
+  --text-title--line-height: 1.05;
+  --text-title--letter-spacing: -0.022em;
+  --text-heading: var(--size-heading);
+  --text-heading--line-height: 1.25;
+  --text-number: var(--size-number);
+  --text-number--line-height: 1.1;
+  --text-number--letter-spacing: -0.01em;
+  --text-lead: var(--size-lead);
+  --text-lead--line-height: 1.5;
+  --text-body: var(--size-body);
+  --text-body--line-height: 1.55;
+  --text-small: var(--size-small);
+  --text-small--line-height: 1.4;
+  --text-code: var(--size-code);
+  --text-code--line-height: 1.6;
+  --radius-*: initial;
+  --radius-s: var(--corner-s);
+  --radius-m: var(--corner-m);
+  --radius-l: var(--corner-l);
+  --ease-glide: var(--glide);
+  --default-transition-duration: var(--quick);
+  --default-transition-timing-function: var(--glide);
+  --animate-enter: appear var(--calm) var(--glide);
+  --animate-leave: appear var(--quick) var(--glide) reverse;
+  --spacing-gutter: var(--gutter);
+  --spacing-section: var(--section);
+}
+
+@view-transition { navigation: auto; }
+
+@keyframes appear { from { opacity: 0; } }
+
+@layer base {
+  html {
+    background: var(--page);
+    color: var(--ink);
+    scrollbar-color: var(--line) transparent;
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    overflow-x: clip;
+    font: 400 var(--size-body) / 1.55 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  ::selection { background: var(--ink); color: var(--page); }
+  button, summary { cursor: pointer; }
+}
+
+@layer components {
+  /* A hole in a card. The card has no colour of its own, and the shadow of its window paints it, so the canvas shows through. */
+  .window {
+    --stage: var(--page);
+    border-radius: var(--corner-m);
+    box-shadow: 0 0 0 100vmax var(--raised);
+  }
+
+  .page { max-width: 90rem; margin-inline: auto; padding-inline: var(--gutter); }
+
+  /* Keeps words clear of the burette, which stands at the left on small screens and in the middle on wide ones. */
+  .beside {
+    padding-left: calc(4.75rem - var(--gutter));
+
+    @media (min-width: 43.75rem) { padding-left: calc(9.375rem - var(--gutter)); }
+    @media (min-width: 62.5rem) { padding-inline: 0 calc(50% + 6.25rem); }
+  }
+
+  /* See through on the first screen and solid once the page moves under it. */
+  .nav::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--page);
+
+    @media (min-width: 62.5rem) { mask: linear-gradient(90deg, #000 calc(50% - 60px), #0000 0 calc(50% + 60px), #000 0); }
+    @supports (animation-timeline: scroll()) {
+      animation: appear linear both;
+      animation-timeline: scroll();
+      animation-range: 0 64px;
+    }
+  }
+  /* One marker slides to whichever child is chosen. Browsers without anchors get the plain background below. */
+  .marked {
+    position: relative;
+    isolation: isolate;
+    anchor-scope: --chosen;
+
+    & > :is([data-state="active"], [data-state="on"]) { anchor-name: --chosen; }
+
+    &::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      position-anchor: --chosen;
+      left: anchor(left);
+      right: anchor(right);
+      bottom: anchor(bottom);
+      transition: left var(--calm) var(--glide), right var(--calm) var(--glide);
+    }
+  }
+
+  .marked-line::before { height: 2px; background: var(--ink); }
+  .marked-pill::before { top: anchor(top); border-radius: var(--corner-s); background: var(--ink); }
+
+  @supports not (anchor-name: --chosen) {
+    .marked::before { display: none; }
+    .marked-line > [data-state="active"] { box-shadow: inset 0 -2px var(--ink); }
+    .marked-pill > [data-state="on"] { background: var(--ink); }
+  }
+}

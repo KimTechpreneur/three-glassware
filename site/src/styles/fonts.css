@@ -1,0 +1,14 @@
+/* Latin only: the page is in English, and the numbers on the glass are drawn by the kit. */
+@font-face {
+  font-family: "National Park Variable";
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("@fontsource-variable/national-park/files/national-park-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Sometype Mono Variable";
+  font-display: swap;
+  font-weight: 400 700;
+  src: url("@fontsource-variable/sometype-mono/files/sometype-mono-latin-wght-normal.woff2") format("woff2");
+}
