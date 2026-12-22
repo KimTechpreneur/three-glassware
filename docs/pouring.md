@@ -14,25 +14,25 @@ beaker.color.set("teal");
 scene.add(beaker);
 ```
 
-`volume` is in mL. It stops at 0 and at `capacity`, so `beaker.volume = 9999` fills it to the brim, which is 219 mL.
+`volume` is in mL. It stops at 0 and at `capacity`, so `beaker.volume = 9999` fills it to the brim. A 250 mL beaker holds 322 mL to the brim, because the top mark is not the top.
 
 ## Tip it
 
 ```ts
-const lip = new Vector3(0, 0.18, 0);
-beaker.tip(1.2, lip);
+const lip = new Vector3(0, 0.16, 0);
+beaker.tip(1.3, lip);
 ```
 
 `tip` takes an angle in radians and the point where the lip should stay. You can also turn the beaker yourself with `rotation.z`. A positive angle leans it towards its lip.
 
 When it starts to pour depends on what is inside:
 
-| In the beaker | Pours from |
+| In the 250 mL beaker | Pours from |
 |---|---|
-| 200 mL | 13° |
-| 150 mL | 39° |
-| 100 mL | 54° |
-| 50 mL | 67° |
+| 200 mL | 44° |
+| 150 mL | 54° |
+| 100 mL | 62° |
+| 50 mL | 72° |
 
 It keeps what the tipped shape can still hold. To empty it, tip it past 90°.
 
@@ -47,7 +47,11 @@ scene.add(flask, pour);
 pour.update(seconds);
 ```
 
-A `Pour` joins two vessels. It moves the liquid, draws it and mixes the colours. To pour from one beaker into two flasks, make two of them.
+A `Pour` joins two vessels. It moves the liquid, draws it and mixes the colours.
+
+You can miss. The liquid falls as it would on a bench, faster and thinner on the way down, and what lands beside the flask is gone. So is what runs over when the flask is full. `pour.spilled` counts both, in mL.
+
+If your stream misses, hold the lip lower. Over the flask above, 160 mm lands every drop.
 
 `beaker.outlet` is the point where liquid leaves, and `beaker.outflow` is how fast, in mL per second. Use them to line things up or to play a sound.
 
@@ -70,23 +74,35 @@ drip.update(seconds);
 
 `reading` is the number on the scale. It counts down the tube as on a real burette, so 0 is full and 50 has let out 50 mL. `open` turns the tap, from 0 closed to 1.
 
-| `open` | What you get |
+| `open` | What you get from a full burette |
 |---|---|
 | 0.02 | About one drop a second |
 | 0.05 | Three drops a second |
-| 0.13 | Nearly eight drops a second |
-| 0.14 and more | A stream |
-| 1 | 3 mL a second |
+| 0.1 | Six drops a second |
+| 0.15 and more | A stream |
+| 1 | 2.9 mL a second |
 
-One drop is 0.05 mL, so twenty drops make 1 mL. The change to a stream comes at 0.4 mL per second.
+It slows down as it empties, because there is less liquid above the tap. Fully open, 50 mL takes 24 seconds.
+
+One drop is about 0.05 mL, so twenty drops make 1 mL. The size comes from the width of the tip. Drops join into a stream when more than eight fall in a second.
+
+To count them, listen:
+
+```ts
+let drops = 0;
+drip.addEventListener("drop", ({ volume }) => {
+  drops += 1;
+  console.log(`Drop ${drops}, ${volume.toFixed(3)} mL`);
+});
+```
 
 ## Empty a pipette
 
 ```ts
 const pipette = new Pipette();
 const cup = new Beaker();
-cup.position.x = 0.32;
-pipette.position.set(0.32, 0.09, 0);
+cup.position.x = 0.35;
+pipette.position.set(0.35, 0.11, 0);
 pipette.volume = 25;
 pipette.open = 1;
 
@@ -97,9 +113,18 @@ scene.add(pipette, cup, release);
 release.update(seconds);
 ```
 
-It lets out 5 mL a second, so 25 mL takes five seconds.
+It lets out 25 mL in about seven seconds.
 
 The origin of a burette or a pipette is its tip, so its `position` is where the liquid comes out.
+
+## Let it swing
+
+```ts
+// Every frame, for a vessel that you move:
+flask.update(seconds);
+```
+
+The surface now leans and swings when you move the flask, and then calms down. Without this line it stays level, which is right for a vessel that stands still.
 
 ## Mix colours
 

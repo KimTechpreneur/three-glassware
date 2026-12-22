@@ -2,7 +2,7 @@
 
 In a titration you find out how strong an acid is. You add a base of known strength, drop by drop, until the colour changes. Then you read the burette and do one line of maths.
 
-At the end of this page you have the whole experiment in your browser, with a real tap to turn and a real answer to find. It takes about 80 lines. If this is your first scene, do [Getting started](getting-started.md) first.
+At the end of this page you have the whole experiment in your browser, with a real tap to turn and a real answer to find. It takes about 65 lines. If this is your first scene, do [Getting started](getting-started.md) first.
 
 > This is a model for teaching with pictures. Do not use it to choose amounts, strengths or safety measures for a real laboratory.
 
@@ -53,13 +53,13 @@ The acid gets a strength that nobody knows, not even you. Three drops of phenolp
 ```ts
 const secret = 0.08 + Math.random() * 0.04;
 const acid = new Solution({ HCl: secret }, 25).drip("phenolphthalein");
-flask.volume = acid.volume;
+flask.contents = acid;
 
-const base = new Solution({ NaOH: 0.1 }, burette.capacity);
+burette.contents = new Solution({ NaOH: 0.1 }, burette.capacity);
 burette.reading = 0;
 ```
 
-The vessels show the liquid. The solutions know the chemistry. The next steps join them.
+A vessel with `contents` takes its volume and its colour from them. When the base lands in the flask, the two solutions mix and react.
 
 ## 4. A tap to turn
 
@@ -81,7 +81,7 @@ The slider stops at 0.5. Fully open, the last drops would be gone before you cou
 
 ## 5. Every frame
 
-`pour.update` moves the liquid. Whatever landed in the flask since the last frame came from the burette, so the same volume moves from `base` to `acid`.
+`pour.update` moves the liquid and what is dissolved in it. All that is left is to show the numbers.
 
 ```ts
 let last = performance.now();
@@ -89,13 +89,6 @@ renderer.setAnimationLoop((time) => {
   burette.open = tap.valueAsNumber;
   pour.update((time - last) / 1000);
   last = time;
-
-  const landed = flask.volume - acid.volume;
-  if (landed > 0) {
-    acid.add(base.take(landed));
-    // The flask is 7.7 cm wide, and more depth makes a stronger colour.
-    flask.color.setRGB(...acid.color(7.7));
-  }
 
   find("reading").textContent = `${burette.reading.toFixed(2)} mL added, pH ${acid.pH.toFixed(2)}`;
   renderer.render(scene, camera);
