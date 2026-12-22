@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { InterleavedBufferAttribute, InstancedBufferGeometry } from "three";
+import { Color, type InterleavedBufferAttribute, type InstancedBufferGeometry } from "three";
 import "./canvas.ts";
-import { Beaker, Bubbles, ConicalFlask, type Vessel } from "../src/index.ts";
+import { Beaker, Bubbles, ConicalFlask, Plume, type Vessel } from "../src/index.ts";
 
 function fizz(vessel: Vessel, rate: number, frame: number, seconds = 2) {
   const bubbles = new Bubbles(vessel, 3);
@@ -47,4 +47,45 @@ test("bubbles stop when the rate goes to nothing", () => {
   bubbles.rate = 0;
   for (let i = 0; i < 300; i++) bubbles.update(1 / 60);
   assert.equal(drawn(bubbles).length, 0);
+});
+
+function wait(plume: Plume, seconds: number) {
+  for (let i = 0; i < Math.round(seconds * 60); i++) plume.update(1 / 60);
+}
+
+/** Lets `volume` of a colour in, again and again, and gives the plumes that are drawn. */
+function drip(vessel: Vessel, color: string, volume: number, times: number, apart: number) {
+  const plume = new Plume(vessel), { aDrop, aDye } = plume.geometry.attributes;
+  for (let i = 0; i < times; i++) {
+    vessel.receive(volume, new Color(color));
+    wait(plume, apart);
+  }
+  // The last of a stream comes in a moment later.
+  wait(plume, 0.2);
+  const all = Array.from({ length: aDrop.count }, (_, i) => ({ born: aDrop.getZ(i), volume: aDrop.getW(i), color: new Color(aDye.getX(i), aDye.getY(i), aDye.getZ(i)) }));
+  return { plume, plumes: all.filter(({ born }) => born >= 0) };
+}
+
+test("a plume has the colour that came in, not the colour of the mix", () => {
+  const { plumes: [plume] } = drip(half(new Beaker()), "#c1121f", 0.5, 1, 0.2);
+  assert.equal(plume.color.getHexString(), "c1121f");
+});
+
+test("each drop makes one plume, and a stream gathers into a few", () => {
+  assert.equal(drip(half(new Beaker()), "#c1121f", 0.05, 4, 0.5).plumes.length, 4);
+  const { plumes } = drip(half(new Beaker()), "#c1121f", 0.1, 30, 1 / 60);
+  assert.ok(plumes.length >= 4 && plumes.length <= 6);
+  assert.ok(Math.abs(plumes.reduce((sum, { volume }) => sum + volume, 0) - 3) < 1e-6);
+});
+
+test("liquid of the same colour makes no plume", () => {
+  const beaker = half(new Beaker());
+  assert.equal(drip(beaker, `#${beaker.color.getHexString()}`, 1, 3, 0.2).plumes.length, 0);
+});
+
+test("a plume is not drawn once it has spread", () => {
+  const { plume } = drip(half(new Beaker()), "#c1121f", 0.05, 1, 0.5);
+  assert.ok(plume.visible);
+  wait(plume, 8);
+  assert.ok(!plume.visible);
 });
