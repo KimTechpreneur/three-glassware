@@ -1,4 +1,4 @@
-import { Mesh, Vector2, Vector3 } from "three";
+import { MathUtils, Mesh, Vector3 } from "three";
 import { GLASS } from "../materials.ts";
 import type { Vessel } from "../vessel.ts";
 
@@ -17,31 +17,34 @@ function countParts(vessel: Vessel) {
 
 function measure(vessel: Vessel): Shape {
   vessel.updateWorldMatrix(true, true);
-  const toVessel = vessel.matrixWorld.clone().invert(), corners: Vector2[] = [], glass: Vector2[] = [], at = new Vector3();
+  const toVessel = vessel.matrixWorld.clone().invert(), at = new Vector3(), found: { glass: boolean; index: ArrayLike<number>; radius: number[]; height: number[] }[] = [];
+  let bottom = Infinity, top = 0, mouth = Infinity;
   vessel.traverseVisible((part) => {
     if (!(part instanceof Mesh)) return;
-    const { index, attributes: { position } } = part.geometry, place = toVessel.clone().multiply(part.matrixWorld);
-    for (let i = 0; i < (index ?? position).count; i++) {
-      at.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(place);
-      const corner = new Vector2(Math.hypot(at.x, at.z), at.y);
-      corners.push(corner);
-      if (part.material === GLASS.front) glass.push(corner);
+    const { index, attributes: { position } } = part.geometry, place = toVessel.clone().multiply(part.matrixWorld), radius: number[] = [], height: number[] = [];
+    for (let i = 0; i < position.count; i++) {
+      at.fromBufferAttribute(position, i).applyMatrix4(place);
+      radius.push(Math.sqrt(at.x ** 2 + at.z ** 2));
+      height.push(at.y);
+      bottom = Math.min(bottom, at.y);
+      top = Math.max(top, at.y);
     }
+    found.push({ glass: part.material === GLASS.front, index: index ? index.array : height.map((_, i) => i), radius, height });
   });
-  const bottom = corners.reduce((low, { y }) => Math.min(low, y), Infinity), top = corners.reduce((high, { y }) => Math.max(high, y), 0);
   const radii: number[] = new Array(Math.floor((top - bottom) / SLICE) + 1).fill(0);
-  corners.forEach((from, i) => {
-    // Straight walls have corners only at their ends, so walk along each edge.
-    const to = corners[i % 3 === 2 ? i - 2 : i + 1], steps = Math.ceil(Math.abs(to.y - from.y) / SLICE) || 1;
-    for (let step = 0; step <= steps; step++) {
-      const { x, y } = at.set(from.x + ((to.x - from.x) * step) / steps, from.y + ((to.y - from.y) * step) / steps, 0);
-      const slice = Math.floor((y - bottom) / SLICE);
-      radii[slice] = Math.max(radii[slice], x);
+  for (const { glass, index, radius, height } of found) {
+    for (let i = 0; i < index.length; i++) {
+      // Straight walls have corners only at their ends, so walk along each edge.
+      const from = index[i], to = index[i % 3 === 2 ? i - 2 : i + 1], rise = height[to] - height[from], steps = Math.ceil(Math.abs(rise) / SLICE) || 1;
+      for (let step = 0; step <= steps; step++) {
+        const slice = MathUtils.clamp(Math.floor((height[from] + (rise * step) / steps - bottom) / SLICE), 0, radii.length - 1);
+        radii[slice] = Math.max(radii[slice], radius[from] + ((radius[to] - radius[from]) * step) / steps);
+      }
     }
-  });
+    if (glass) radius.forEach((r, i) => { if (height[i] > top - 0.006) mouth = Math.min(mouth, r); });
+  }
   const widest = radii.slice();
   for (let i = widest.length - 2; i >= 0; i--) widest[i] = Math.max(widest[i], widest[i + 1]);
-  const mouth = glass.reduce((least, { x, y }) => (y > top - 0.006 ? Math.min(least, x) : least), Infinity);
   return { parts: countParts(vessel), bottom, top, mouth, radii, widest };
 }
 
