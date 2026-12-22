@@ -202,8 +202,9 @@ export class Liquid {
     uPoints.value = outline.length;
     uWidth.value = 2 * Math.max(...inside.map(({ x }) => x));
     // Drawn with the corner cut and the top closed. Light is still traced to the true corner.
-    const [floor, corner, next] = outline, drawn = [...outline, new Vector2(0, outline[outline.length - 1].y)];
-    if (floor.y === corner.y) drawn.splice(1, 1, new Vector2(corner.x - BEVEL, corner.y), corner.clone().lerp(next, BEVEL / corner.distanceTo(next)));
+    const [floor, corner, next = corner] = outline, drawn = [...outline, new Vector2(0, outline[outline.length - 1].y)];
+    const cut = Math.min(BEVEL, corner.x - floor.x, corner.distanceTo(next));
+    if (floor.y === corner.y) drawn.splice(1, 1, new Vector2(corner.x - cut, corner.y), next.clone().sub(corner).setLength(cut).add(corner));
     return drawn;
   }
 

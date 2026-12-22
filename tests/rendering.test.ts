@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Camera, type Group, Mesh, MeshBasicMaterial, Raycaster, Scene, Vector3, type WebGLRenderer } from "three";
 import "./canvas.ts";
-import { Beaker, Burette, ConicalFlask, Pipette, Shade } from "../src/index.ts";
+import { Beaker, Burette, ConicalFlask, OpenVessel, Pipette, Shade, type Profile } from "../src/index.ts";
 import { tints } from "../src/light.ts";
 import { GLASS } from "../src/materials.ts";
 
@@ -35,6 +35,19 @@ for (const Item of [Beaker, ConicalFlask, Burette, Pipette]) test(`liquid never 
     const [hit] = new Raycaster(at, out.normalize().applyAxisAngle(up, 0.01)).intersectObjects(glass, false);
     assert.ok(hit, `no glass outside a point ${at.y} up and ${Math.hypot(at.x, at.z)} out`);
   }
+});
+
+const ODD: Record<string, Profile> = {
+  "a bore thinner than the cut corner": [[0, 0], [0.001, 0], [0.001, 0.05]],
+  "a wall that starts with a short step": [[0, 0], [0.03, 0], [0.031, 0.0005], [0.031, 0.08]],
+  "nothing but a floor": [[0, 0], [0.03, 0]],
+};
+for (const [what, inside] of Object.entries(ODD)) test(`liquid keeps to ${what}`, () => {
+  const top = inside[inside.length - 1][1], widest = Math.max(...inside.map(([radius]) => radius)) + 0.00071;
+  new OpenVessel(inside, inside).traverse((part) => {
+    if (!(part instanceof Mesh) || part.material.defines?.TRACED === undefined) return;
+    for (const { x, y } of part.geometry.parameters.points) assert.ok(x >= 0 && x <= widest && y >= 0 && y <= top, `a point ${y} up and ${x} out`);
+  });
 });
 
 test("a shade stays on the bench under its vessel and fades as the vessel is lifted", () => {
