@@ -9,3 +9,4 @@ export { Shade } from "./shade.ts";
 export { studio } from "./studio.ts";
 export type { Vessel } from "./vessel.ts";
 export type { Profile } from "./volume.ts";
+export { TestTube } from "./test-tube.ts";
