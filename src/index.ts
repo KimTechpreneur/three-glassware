@@ -8,6 +8,7 @@ export { OpenVessel, type Lip } from "./open-vessel.ts";
 export { PetriDish } from "./petri-dish.ts";
 export { Pipette } from "./pipette.ts";
 export { Pour } from "./pour.ts";
+export { ReagentBottle } from "./reagent-bottle.ts";
 export { RoundBottomFlask } from "./round-bottom-flask.ts";
 export { SeparatingFunnel } from "./separating-funnel.ts";
 export { Shade } from "./shade.ts";
