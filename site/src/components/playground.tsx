@@ -29,9 +29,9 @@ export function Playground() {
 }
 
 const Bench = ({ controls, stage }: { controls: ReactNode; stage: ReactNode }) => (
-  <div className="grid overflow-hidden rounded-l border border-line p-2 lg:grid-cols-2">
-    <div className="relative grid content-start gap-8 p-4 max-lg:order-2 md:p-8">{controls}</div>
-    <div className="window relative min-h-95 lg:min-h-130">{stage}</div>
+  <div className="card grid p-2 lg:grid-cols-2">
+    <div className="grid content-start gap-8 p-4 max-lg:order-2 md:p-8">{controls}</div>
+    <div className="window min-h-95 lg:min-h-130">{stage}</div>
   </div>
 );
 

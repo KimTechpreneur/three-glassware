@@ -31,9 +31,10 @@ export function Split({ children, className }: Props) {
   );
   const at = `${share * 100}%`;
   return (
-    <div ref={box} className={cn("relative overflow-hidden rounded-l border border-line", className)}>
+    <div ref={box} className={cn("relative overflow-hidden", className)}>
       {half("light", { left: "0%", right: `${(1 - share) * 100}%` })}
       {half("dark", { left: at, right: "0%" })}
+      <div className="pointer-events-none absolute inset-0 rounded-l border border-line shadow-[0_0_0_2rem_var(--page)]" />
       <div
         role="slider" tabIndex={0} aria-label="Move the line between light and dark" aria-valuemin={4} aria-valuemax={96} aria-valuenow={Math.round(share * 100)}
         onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)} onPointerMove={drag} onKeyDown={press}

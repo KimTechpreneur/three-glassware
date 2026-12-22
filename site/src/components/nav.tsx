@@ -11,8 +11,8 @@ const CommandMenu = lazy(() => import("./command-menu.tsx"));
 const LINKS = [["Items", to("#items")], ["Scenes", to("#scenes")], ["Guides", GUIDES]];
 const link = "rounded-s px-2 py-2.5 font-medium text-soft hover:text-ink";
 
-/** The bar at the top of every page. On wide screens it stays open in the middle, where the burette runs through. */
-export function Nav() {
+/** The bar at the top of every page. `gap` leaves it open in the middle on wide screens, for the burette. */
+export function Nav({ gap }: { gap?: boolean }) {
   const [asked, setAsked] = useState(false), [open, setOpen] = useState(false);
   const search = () => {
     setAsked(true);
@@ -30,7 +30,7 @@ export function Nav() {
   }, []);
 
   return (
-    <header className="nav fixed inset-x-0 top-0 z-40">
+    <header data-open={gap} className="nav fixed inset-x-0 top-0 z-40">
       <a href="#page" className="absolute top-2 left-2 z-10 -translate-y-20 rounded-m bg-ink px-4 py-3 font-semibold text-page focus:translate-y-0">Skip to the page</a>
       <div className="page flex h-14 items-center text-small md:h-16">
         <a href={to()} className="-ml-2 rounded-s px-2 py-2.5 font-semibold text-ink">three-glassware</a>

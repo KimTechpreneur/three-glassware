@@ -18,9 +18,9 @@ interface CellProps {
 
 /** One thing to try, with what it shows below it. */
 export const Cell = ({ title, line, stage, children, className }: CellProps) => (
-  <article className={cn("flex flex-col overflow-hidden rounded-l border border-line p-2", className)}>
-    <div className="window relative min-h-64 flex-1">{stage}</div>
-    <div className="relative grid gap-4 px-4 pt-5 pb-4 md:px-5">
+  <article className={cn("card flex flex-col p-2", className)}>
+    <div className="window min-h-64 flex-1">{stage}</div>
+    <div className="grid gap-4 px-4 pt-5 pb-4 md:px-5">
       <div>
         <h3 className="text-heading font-semibold">{title}</h3>
         <p className="mt-1 text-soft">{line}</p>

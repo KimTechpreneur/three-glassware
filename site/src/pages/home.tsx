@@ -12,7 +12,7 @@ export function Home() {
     <>
       <Rail onAct={setRail} />
       <Gauge rail={rail} />
-      <Nav />
+      <Nav gap />
       <main id="page" className="page">
         <Hero />
         <section {...stop(15)} className="beside h-[200vh]" />

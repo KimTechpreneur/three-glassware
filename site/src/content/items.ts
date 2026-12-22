@@ -18,7 +18,7 @@ export interface Item {
 
 export const ITEMS: Item[] = [
   {
-    slug: "beaker", title: "Beaker", name: "Beaker", marked: 200, height: 0.083, view: { height: 0.11, y: 0.044 }, control: "Tilt",
+    slug: "beaker", title: "Beaker", name: "Beaker", marked: 200, height: 0.083, view: { height: 0.128, y: 0.052 }, control: "Tilt",
     line: "For holding and pouring. The lip keeps the stream in one place.",
   },
   {
@@ -26,11 +26,11 @@ export const ITEMS: Item[] = [
     line: "For mixing. The narrow neck keeps the liquid in.",
   },
   {
-    slug: "burette", title: "Burette (buret)", name: "Burette", marked: 50, height: 0.612, view: { height: 0.19, y: 0.062 }, control: "Tap",
+    slug: "burette", title: "Burette (buret)", name: "Burette", marked: 50, height: 0.612, view: { height: 0.19, y: 0.082 }, control: "Tap",
     line: "For adding a little at a time. Has a tap that turns.",
   },
   {
-    slug: "pipette", title: "Pipette (pipet)", name: "Pipette", marked: 25, height: 0.498, view: { height: 0.235, y: 0.275 }, control: "Release",
+    slug: "pipette", title: "Pipette (pipet)", name: "Pipette", marked: 25, height: 0.498, view: { height: 0.31, y: 0.145 }, control: "Release",
     line: "For moving one exact volume. Comes with its rubber filler.",
   },
 ];
