@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LatheGeometry, Mesh, type BufferGeometry, type MeshStandardMaterial } from "three";
 import {
-  Beaker, Burette, ConicalFlask, Funnel, MeasuringCylinder, Pipette, RoundBottomFlask, SeparatingFunnel, TestTube, VolumetricFlask, type Profile,
+  Beaker, Burette, ConicalFlask, Dropper, Funnel, MeasuringCylinder, PetriDish, Pipette, ReagentBottle, RoundBottomFlask, SeparatingFunnel, TestTube, VolumetricFlask, WatchGlass,
+  type Profile,
 } from "../src/index.ts";
 
 const items = () => [
@@ -13,7 +14,8 @@ const items = () => [
   ...([50, 100, 250, 500, 1000] as const).map((size) => new VolumetricFlask(size)),
   ...([50, 100, 250, 500, 1000, 2000] as const).map((size) => new RoundBottomFlask(size)),
   ...([100, 250, 500] as const).map((size) => new SeparatingFunnel(size)),
-  new Burette(), new Pipette(),
+  ...([100, 250, 500] as const).map((size) => new ReagentBottle(size)),
+  new Burette(), new Pipette(), new Dropper(),
 ];
 type Item = ReturnType<typeof items>[number];
 const named = (item: Item) => `${item.constructor.name} ${item.size}`;
@@ -93,10 +95,17 @@ test("a stopper keeps the liquid in, and clones keep the stopper", () => {
   flask.closed = true;
   assert.equal(flask.outflow, 0);
   assert.equal(flask.clone().closed, true);
+  assert.equal(new ReagentBottle().closed, true);
+});
+
+test("dishes hold what their size gives", () => {
+  assert.ok(new PetriDish().capacity > 100 && new PetriDish().capacity < 125);
+  // A ball's cap 80 mm wide and 10.7 mm deep holds 27.6 mL, less the glass.
+  assert.ok(new WatchGlass().capacity > 22 && new WatchGlass().capacity < 27.6);
 });
 
 test("curves in the glass never fold back on themselves", () => {
-  for (const item of [...items(), new Funnel(35), new Funnel()]) {
+  for (const item of [...items(), new Funnel(35), new Funnel(), new PetriDish(), ...([60, 80, 100] as const).map((size) => new WatchGlass(size))]) {
     const { wall = [] } = item as unknown as { wall?: Profile };
     const turned = meshes(item).flatMap(({ geometry }) => (geometry instanceof LatheGeometry ? [geometry.parameters.points.map(({ x, y }) => [x, y])] : []));
     for (const line of [wall, ...turned]) for (let i = 2; i < line.length; i++) {
