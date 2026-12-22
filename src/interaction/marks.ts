@@ -1,4 +1,4 @@
-import { type Color, ConeGeometry, Group, Mesh, MeshBasicMaterial, RingGeometry, ShaderMaterial, TorusGeometry } from "three";
+import { type Color, ConeGeometry, Group, Mesh, MeshBasicMaterial, type Object3D, RingGeometry, ShaderMaterial, TorusGeometry } from "three";
 import { GLASS } from "../materials.ts";
 import type { Vessel } from "../vessel.ts";
 import type { Carry } from "./carry.ts";
@@ -12,6 +12,9 @@ const SHAFT = new TorusGeometry(1, 0.016, 8, 32, ARC);
 const HEAD = new ConeGeometry(0.06, 0.15, 24);
 
 const ease = (now: number, goal: number, seconds: number) => goal + (now - goal) * Math.exp(-12 * seconds);
+
+/** Whether it can be seen, as far as it and its parents say. */
+export const shown = (object: Object3D | null): boolean => !object || (object.visible && object.scale.y !== 0 && shown(object.parent));
 
 /** Light that gathers at the edges of the glass, where real glass catches it. */
 export class Glow extends Group {
@@ -56,6 +59,7 @@ export class Glow extends Group {
     this.strength = this.material.uniforms.uStrength.value = ease(this.strength, goal, seconds);
     this.visible = this.strength > 0.01;
     for (const { of, mesh } of this.copies) {
+      mesh.visible = shown(of);
       of.updateWorldMatrix(true, false);
       mesh.matrix.copy(of.matrixWorld);
     }

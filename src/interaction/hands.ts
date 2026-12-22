@@ -5,7 +5,7 @@ import type { Vessel } from "../vessel.ts";
 import { Carry, type Room } from "./carry.ts";
 import { follow } from "./follow.ts";
 import { Labels } from "./labels.ts";
-import { Glow, Marks } from "./marks.ts";
+import { Glow, Marks, shown } from "./marks.ts";
 import { Outline } from "./outline.ts";
 import { Pours } from "./pours.ts";
 import { setTurn, squeezed, turnOf } from "./tap.ts";
@@ -193,6 +193,7 @@ export class Hands extends Group<HandsEvents> {
     // A second finger on the same vessel does nothing.
     if ([...this.grips.values()].some((grip) => grip.vessel === vessel)) return;
     this.canvas.setPointerCapture(pointerId);
+    this.hovered = event.pointerType === "mouse" ? vessel : undefined;
     const origin = vessel.getWorldPosition(new Vector3()).sub(at);
     const turn = vessel instanceof TipVessel ? Math.max(turnOf(vessel), squeezed(vessel) ? PRESSED : 0) : 0;
     this.grips.set(pointerId, { vessel, x, y, start: y, turn, at, origin });
@@ -327,5 +328,3 @@ export class Hands extends Group<HandsEvents> {
     if (cursor !== this.cursor) this.canvas.style.cursor = this.cursor = cursor;
   }
 }
-
-const shown = (object: Object3D | null): boolean => !object || (object.visible && object.scale.y !== 0 && shown(object.parent));

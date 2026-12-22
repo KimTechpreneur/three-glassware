@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CylinderGeometry, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, Vector3, type Camera } from "three";
+import { CylinderGeometry, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, ShaderMaterial, Vector3, type Camera } from "three";
 import { calm, Element } from "./page.ts";
 import { Beaker, Burette, ConicalFlask, Hands, OpenVessel, Pipette, type HandsEvents, type Vessel } from "../src/index.ts";
 import { Outline } from "../src/interaction/outline.ts";
 import { Spring } from "../src/interaction/spring.ts";
+import { GLASS } from "../src/materials.ts";
 
 const near = (got: number, want: number, within: number) => assert.ok(Math.abs(got - want) <= within, `${got} is not ${want}`);
 
@@ -319,6 +320,22 @@ test("the cursor tells what the mouse can do", () => {
   point("pointerup", at(0.2, 0.05), { buttons: 0 });
   run(1);
   assert.equal(hover(at(beaker.position.x, 0.04, 0.03)), "grab");
+});
+
+test("the highlight covers only the glass that is in sight", () => {
+  const { beaker, hands, at, point, run } = lab(), stopper = beaker.children.find((part) => part instanceof Mesh && part.material === GLASS.back)!.clone();
+  beaker.add(stopper);
+  const lit = () => {
+    let count = 0;
+    hands.traverseVisible((part) => { if (part instanceof Mesh && part.material instanceof ShaderMaterial) count++; });
+    return count;
+  };
+  point("pointermove", at(0.1, 0.04, 0.03), { buttons: 0 });
+  run(0.2);
+  assert.equal(lit(), 2);
+  stopper.visible = false;
+  run(0.1);
+  assert.equal(lit(), 1);
 });
 
 test("a vessel on its way down is no place to pour into", () => {
