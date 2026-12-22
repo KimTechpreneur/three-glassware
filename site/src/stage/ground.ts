@@ -17,7 +17,7 @@ export class Ground extends Mesh<PlaneGeometry, ShaderMaterial> {
         void main() {
           float shade = 0.42 * exp(-dot(at, at) * 0.75) * smoothstep(4.0, 2.0, length(at));
           vec2 through = at - vec2(0.55, 0.0);
-          float light = share * 0.55 * exp(-dot(through, through) * 0.6) * smoothstep(4.0, 1.5, length(at));
+          float light = share * 0.55 * exp(-dot(through, through) * 0.9) * smoothstep(2.4, 1.0, length(at));
           float alpha = shade + light * (1.0 - shade);
           gl_FragColor = vec4(color * light / max(alpha, 0.001), alpha);
           #include <colorspace_fragment>

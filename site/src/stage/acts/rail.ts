@@ -131,20 +131,16 @@ export class Rail extends Act {
 
   /** Throws the shadows and the coloured light on the wall. */
   private cast(height: number) {
-    const { beaker, burette, lamp, wall: { uniforms } } = this, { x, y } = beaker.position, turn = beaker.rotation.z, level = burette.level;
+    const { beaker, burette, lamp, wall } = this, { uniforms } = wall, { level } = burette;
     const across = CAST.x - lamp.x.value * 0.02, down = CAST.y + lamp.y.value * 0.014;
     this.scene.environmentRotation.y = lamp.x.value * 0.3;
-    uniforms.beaker.value.set(x + across, y + down, Math.sin(turn), Math.cos(turn));
-    uniforms.surface.value = beaker.level + down;
-    uniforms.pool.value.set(x + across * 1.3, y + 0.02 + down * 0.3);
+    wall.shade(beaker, across, down);
     uniforms.poolGlow.value = beaker.visible ? 1 : 0;
     uniforms.tube.value.set(across * 0.5, 0.0077, ZERO + 0.045 + down, level + down * 0.4);
     uniforms.spot.value.set(0.012, level - 0.01);
     uniforms.spotGlow.value = 0.55;
     // The light ends under the top bar once the page moves.
     uniforms.ceiling.value = height + 150 - Math.min(1, this.scroll.value / 64) * 214;
-    uniforms.liquid.value.copy(beaker.color);
-    uniforms.stir.value = Math.min(1, beaker.outflow / 8);
   }
 
   /** The first fill, and after it the beaker at rest. */

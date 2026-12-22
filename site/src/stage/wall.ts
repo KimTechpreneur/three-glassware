@@ -1,4 +1,5 @@
 import { Color, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector4, type WebGLRenderer } from "three";
+import type { Beaker } from "three-glassware";
 
 /** How far the wall is behind the glass, in metres. */
 export const BEHIND = 0.09;
@@ -16,11 +17,11 @@ export class Wall extends Mesh<PlaneGeometry, ShaderMaterial> {
     lamp: { value: DARK.lamp }, share: { value: 0 }, gather: { value: 1 },
     /** Middles of the two pools of light, in metres, and how strong each is. */
     pool: { value: new Vector2() }, poolGlow: { value: 1 },
-    spot: { value: new Vector2() }, spotGlow: { value: 1 },
+    spot: { value: new Vector2() }, spotGlow: { value: 0 },
     /** The beaker on the wall: its place, the turn as sine and cosine, and the height of its surface. */
     beaker: { value: new Vector4(0, 0, 0, 1) }, surface: { value: 0 },
     /** The tube on the wall: its middle, half its width, its top and its surface. */
-    tube: { value: new Vector4() },
+    tube: { value: new Vector4(1, 1, 0, 0) },
     liquid: { value: new Color() },
     /** Where the light has to end, in pixels from the bottom of the canvas, and how sharp the canvas is. */
     ceiling: { value: 1e6 }, ratio: { value: 1 },
@@ -87,6 +88,16 @@ export class Wall extends Mesh<PlaneGeometry, ShaderMaterial> {
     this.uniforms.lamp.value = lamp;
     this.uniforms.share.value = share;
     this.uniforms.gather.value = gather;
+  }
+
+  /** Puts the shadow of a beaker on the wall, moved by so many metres, and the middle of the light behind it. */
+  shade(beaker: Beaker, across: number, down: number) {
+    const { uniforms } = this, { position: { x, y }, rotation: { z: turn } } = beaker;
+    uniforms.beaker.value.set(x + across, y + down, Math.sin(turn), Math.cos(turn));
+    uniforms.surface.value = beaker.level + down;
+    uniforms.pool.value.set(x + across * 1.3, y + 0.02 + down * 0.3);
+    uniforms.liquid.value.copy(beaker.color);
+    uniforms.stir.value = Math.min(1, beaker.outflow / 8);
   }
 
   override dispose() {

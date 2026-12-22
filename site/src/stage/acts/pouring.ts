@@ -1,9 +1,10 @@
-import { Vector3 } from "three";
+import { Vector3, type Texture } from "three";
 import { Beaker, ConicalFlask, Pour } from "three-glassware";
 import { Act } from "../act.ts";
 import { Ground } from "../ground.ts";
 import { pourAngle } from "../pour-angle.ts";
 import { Spring } from "../spring.ts";
+import { Wall } from "../wall.ts";
 
 /** Volumes in mL, and the flow that a careful hand aims for, in mL a second. */
 const FULL = 150;
@@ -21,13 +22,14 @@ export class Pouring extends Act {
   readonly beaker = new Beaker();
   readonly flask = new ConicalFlask();
   private readonly pour = new Pour(this.beaker, this.flask);
+  private readonly wall = new Wall();
   private readonly angle = new Spring(READY, 6);
   private byHand = false;
   private rested = 0;
 
   constructor() {
     super();
-    this.scene.add(new Ground(this.flask, 0.04), this.flask, this.beaker, this.pour);
+    this.scene.add(this.wall, new Ground(this.flask, 0.04), this.flask, this.beaker, this.pour);
     this.cut({ x: 0.034, y: 0.128, width: 0.2, height: 0.285 });
     this.fill();
   }
@@ -38,6 +40,11 @@ export class Pouring extends Act {
     this.byHand = true;
     this.angle.goal = radians;
     this.wake();
+  }
+
+  override light(studio: Texture, dark: boolean) {
+    super.light(studio, dark);
+    this.wall.dark = dark;
   }
 
   set colour(colour: string) {
@@ -64,6 +71,8 @@ export class Pouring extends Act {
     const turning = this.angle.step(seconds);
     this.beaker.tip(this.angle.value, LIP);
     this.pour.update(seconds);
+    this.wall.uniforms.time.value += seconds;
+    this.wall.shade(this.beaker, 0.03, -0.018);
     return turning || this.beaker.outflow > 0 || (!this.byHand && !this.calm);
   }
 
