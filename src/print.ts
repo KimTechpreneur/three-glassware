@@ -47,10 +47,10 @@ export function inked(shape: BufferGeometry, color: Color) {
         vec2 metres = mix(vec2(0.0, 1.0), vec2(${SHEET[0].toFixed(3)}, ${SHEET[1].toFixed(3)}) * vInk.z, letter);
         float pixel = max(length(dFdx(vInk.xy) * metres), length(dFdy(vInk.xy) * metres));
         float off = mix(abs(vInk.y), (1.0 - texture2D(uFont, vInk.xy).r) * ${REACH.toFixed(3)} * vInk.z, letter);
-        float inked = stroke(off, vInk.w, pixel), edge = 0.5 * stroke(off, vInk.w + 0.0001, max(pixel, 0.0005)) * (1.0 - inked);
+        float inked = stroke(off, vInk.w, pixel), edge = 0.6 * stroke(off, vInk.w + 0.0001, max(pixel, 0.0005)) * (1.0 - inked);
         diffuseColor.a = inked + edge;
         if (diffuseColor.a < 0.004) discard;
-        vec3 outline = mix(vec3(0.9), vec3(0.01, 0.015, 0.04), step(0.2, dot(diffuse, vec3(0.2126, 0.7152, 0.0722))));
+        vec3 outline = mix(vec3(0.9), vec3(0.01, 0.015, 0.04), step(0.35, dot(diffuse, vec3(0.2126, 0.7152, 0.0722))));
         outgoingLight = mix(outline, outgoingLight, inked / diffuseColor.a);
         #include <opaque_fragment>`);
   };
