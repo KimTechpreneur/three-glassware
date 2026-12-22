@@ -9,7 +9,7 @@ import { TapItem } from "./tap-item.ts";
 
 /** Pear shaped funnels of ISO 4800: height of the body, its width and glass, width of the stem and bore of the tap in metres, and the stopper. */
 const SIZES = {
-  100: [0.12, 0.066, 0.0014, 0.009, 0.0025, 19], 250: [0.16, 0.087, 0.0015, 0.01, 0.0025, 24], 500: [0.2, 0.107, 0.0016, 0.01, 0.004, 29],
+  100: [0.12, 0.066, 0.0014, 0.009, 0.0025, "19/26"], 250: [0.16, 0.087, 0.0015, 0.01, 0.0025, "24/29"], 500: [0.2, 0.107, 0.0016, 0.01, 0.004, "29/32"],
 } as const;
 /** How far from the axis of the tap the glass begins, above and below it, and where the stem ends. */
 const START = 0.0055;

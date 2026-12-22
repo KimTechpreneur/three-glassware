@@ -4,7 +4,9 @@ import { outline, type Corner } from "./outline.ts";
 import { seeThroughMesh, sixSided, solid } from "./shapes.ts";
 
 /** Ground joints of ISO 383: greatest bore and length in metres. All of them narrow by a tenth of their length. */
-const JOINTS = { 12: [0.0125, 0.021], 14: [0.0145, 0.023], 19: [0.0188, 0.026], 24: [0.024, 0.029], 29: [0.0292, 0.032] } as const;
+const JOINTS = {
+  "12/21": [0.0125, 0.021], "14/15": [0.0145, 0.015], "14/23": [0.0145, 0.023], "19/26": [0.0188, 0.026], "24/29": [0.024, 0.029], "29/32": [0.0292, 0.032],
+} as const;
 export type Joint = keyof typeof JOINTS;
 
 const GROUND = new MeshStandardMaterial({ color: "#eef2f8", roughness: 1, transparent: true, opacity: 0.3, depthWrite: false, side: DoubleSide });
