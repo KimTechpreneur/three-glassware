@@ -1,13 +1,16 @@
 import { Vector3 } from "three";
-import { Vessel } from "./vessel.ts";
+import { Vessel, type Jet } from "./vessel.ts";
 import type { Profile } from "./volume.ts";
+
+/** Glass round the opening of a tip, in metres. Drops wet it, so they hang from its outside. */
+const GLASS = 0.001;
 
 /** A vessel that empties through its tip, which is also its origin. */
 export abstract class TipVessel extends Vessel {
   private readonly fastest: number;
   private opened = 0;
 
-  /** `fastest` is the flow when fully open, in cm³ per second. */
+  /** `fastest` is the flow when full and fully open, in cm³ per second. */
   constructor(inside: Profile, fastest: number) {
     super(inside);
     this.fastest = fastest;
@@ -23,7 +26,23 @@ export abstract class TipVessel extends Vessel {
   get open() { return this.opened; }
   set open(share: number) { this.opened = Math.min(1, Math.max(0, share)); }
 
-  get outflow() { return this.volume > 0 && this.stance().up > 0 ? this.opened * this.fastest : 0; }
+  // Torricelli's law: the flow goes with the root of the height above the tip.
+  get outflow() {
+    const { up, unit, y } = this.stance(), top = this.inside[this.inside.length - 1][1];
+    if (!this.volume || up <= 0 || !unit) return 0;
+    return this.opened * this.fastest * Math.sqrt(Math.max(0, (this.level - y) / unit / top));
+  }
 
   get outlet() { return this.getWorldPosition(new Vector3()); }
+
+  override aim(jet: Jet) {
+    this.stance();
+    const e = this.matrixWorld.elements, bore = this.inside[0][0];
+    jet.lip.setFromMatrixPosition(this.matrixWorld);
+    jet.crest.copy(jet.lip);
+    jet.velocity.set(-e[4], -e[5], -e[6]).multiplyScalar((this.outflow * 1e-6) / (Math.PI * bore * bore));
+    jet.flat = 1;
+    jet.tip = bore + GLASS;
+    jet.clings = this.volume > 0;
+  }
 }

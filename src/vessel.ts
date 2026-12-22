@@ -1,28 +1,62 @@
-import { Group, Mesh, Vector3, type Color, type Object3D } from "three";
+import { Group, Mesh, Vector3, type Color, type Object3D, type Object3DEventMap } from "three";
 import { Liquid } from "./materials.ts";
 import { seeThroughMesh, turned } from "./shapes.ts";
-import { levelOf, volumeBelow, type Profile } from "./volume.ts";
+import { Slosh, STEEPEST } from "./slosh.ts";
+import { levelOf, radiusAt, sine, surfaceArea, tiltLeft, volumeBelow, type Profile } from "./volume.ts";
+
+/** Thickness of the glass, in metres, for liquid that runs down the outside. */
+const GLASS_WALL = 0.0025;
+
+export interface VesselEvents extends Object3DEventMap {
+  /** The last of the liquid has left. */
+  empty: object;
+}
+
+/** How liquid leaves a vessel right now, in world space. */
+export interface Jet {
+  /** Where it leaves the liquid inside, and where it leaves the glass. */
+  crest: Vector3;
+  lip: Vector3;
+  velocity: Vector3;
+  /** How many times wider than thick it is at the lip. */
+  flat: number;
+  /** Radius of the wet end that a drop hangs from, in metres. */
+  tip: number;
+  /** Whether a hanging drop stays when the flow stops. */
+  clings: boolean;
+}
+
+/** A surface worked out for one volume and tilt, kept until either changes. */
+const unknown = () => ({ volume: -1, up: 0, level: NaN });
+const spot = new Vector3(), axis = new Vector3();
 
 /** Glassware that holds a liquid. One unit is one metre at scale 1, and volumes are in cm³. */
-export abstract class Vessel extends Group {
+export abstract class Vessel extends Group<VesselEvents> {
   /** The most it can hold, in cm³. */
   readonly capacity: number;
   protected readonly inside: Profile;
   private readonly liquid: Liquid;
-  private readonly contents: Mesh;
+  private readonly body: Mesh;
   private readonly parts: Object3D[] = [];
+  private readonly slosh = new Slosh();
+  private readonly calm = unknown();
+  private readonly tilted = unknown();
+  private readonly pose = { up: 1, unit: 1, y: 0 };
+  /** Where rings spread from, in the vessel's own space. */
+  private readonly middle: Vector3;
   private held = 0;
-  private settled = { volume: -1, up: 0, level: 0 };
 
   constructor(inside: Profile) {
     super();
     this.inside = inside;
     this.liquid = new Liquid();
-    this.capacity = volumeBelow(inside, inside[inside.length - 1][1]);
-    this.contents = seeThroughMesh(turned(inside, 48), this.liquid.faces);
-    this.contents.onBeforeRender = () => this.settle();
-    this.contents.visible = false;
-    this.build(this.contents);
+    const top = inside[inside.length - 1][1];
+    this.capacity = volumeBelow(inside, top);
+    this.middle = new Vector3(0, top / 2, 0);
+    this.body = seeThroughMesh(turned(inside, 48), this.liquid.faces);
+    this.body.onBeforeRender = () => this.settle();
+    this.body.visible = false;
+    this.build(this.body);
   }
 
   override copy(source: this, recursive = true) {
@@ -36,18 +70,28 @@ export abstract class Vessel extends Group {
   /** Volume of liquid inside, in cm³. */
   get volume() { return this.held; }
   set volume(cm3: number) {
+    const before = this.held;
     this.held = Math.min(this.capacity, cm3 > 0 ? cm3 : 0);
-    this.contents.visible = this.held > 0;
+    this.body.visible = this.held > 0;
+    if (before && !this.held) this.dispatchEvent({ type: "empty" });
   }
 
   /** Colour of the liquid. Change it in place, for example with `color.set("teal")`. */
   get color(): Color { return this.liquid.color; }
 
-  /** World height of the liquid's surface, or of the floor when empty. */
+  /** World height of the calm surface, or of the floor when empty. */
   get level() {
-    const { up, unit, y } = this.stance(), { settled, volume } = this;
-    if (settled.volume !== volume || settled.up !== up) this.settled = { volume, up, level: levelOf(this.inside, volume, up) };
-    return y + this.settled.level * unit;
+    const { up, unit, y } = this.stance();
+    return y + this.find(this.calm, up) * unit;
+  }
+
+  /** Which way the surface faces. Straight up unless `update` finds that it swings. */
+  get normal(): Vector3 { return this.slosh.normal; }
+
+  /** World height of the lowest point of the mouth. */
+  get brim() {
+    const { up, unit, y } = this.stance(), [radius, height] = this.mouth;
+    return y + (height * up - radius * sine(up)) * unit;
   }
 
   /** World position where liquid leaves. */
@@ -55,15 +99,80 @@ export abstract class Vessel extends Group {
   /** How fast liquid leaves now, in cm³ per second. */
   abstract get outflow(): number;
 
-  /** Adds liquid and mixes the colours by volume. Whatever does not fit is lost. */
+  /** Adds liquid, mixes the colours by volume and returns what did not fit, in cm³. */
   receive(cm3: number, color: Color) {
-    if (!(cm3 > 0)) return;
+    if (!(cm3 > 0)) return 0;
+    const spare = this.capacity - this.volume;
     this.color.lerp(color, cm3 / (this.volume + cm3));
     this.volume += cm3;
+    return Math.max(0, cm3 - spare);
   }
 
-  /** Draws a ring on the surface, `radius` metres from the middle. */
-  ripple(radius: number, strength: number) {
+  /** Takes out what leaves in `seconds` and returns it, in cm³. */
+  drain(seconds: number) {
+    const leaving = Math.min(this.volume, this.outflow * seconds);
+    this.volume -= leaving;
+    return leaving;
+  }
+
+  /** Lets the surface swing when the vessel is moved. Call it every frame, or never for a calm surface. */
+  update(seconds: number) {
+    const { up, unit } = this.stance(), { inside, slosh, volume } = this;
+    if (!(seconds > 0) || !unit) return;
+    const height = this.mouth[1] / 2;
+    if (!slosh.follow(spot.set(0, height, 0).applyMatrix4(this.matrixWorld), unit, seconds) || !volume) return;
+    const area = surfaceArea(inside, this.find(this.calm, up), up);
+    slosh.step(Math.sqrt(area / Math.PI), (volume * 1e-6) / area, tiltLeft(inside, volume, Math.acos(Math.min(1, up)), STEEPEST), seconds);
+  }
+
+  /** World height of the surface above or below a point. */
+  surfaceAt(point: Vector3) {
+    const { up, unit } = this.stance(), e = this.matrixWorld.elements, n = this.normal;
+    const depth = (n.y < 1 ? this.find(this.tilted, (e[4] * n.x + e[5] * n.y + e[6] * n.z) / (unit || 1)) : this.find(this.calm, up)) * unit;
+    return e[13] + (depth - (point.x - e[12]) * n.x - (point.z - e[14]) * n.z) / n.y;
+  }
+
+  /** World position of the middle of the mouth. */
+  getMouth(target: Vector3) {
+    this.stance();
+    return target.set(0, this.mouth[1], 0).applyMatrix4(this.matrixWorld);
+  }
+
+  /** Whether a world point is over the mouth, or already inside. */
+  catches(point: Vector3) {
+    const { up, unit } = this.stance(), [radius, top] = this.mouth, height = this.split(point);
+    if (height < this.inside[0][1]) return false;
+    if (height <= top) return spot.length() <= radiusAt(this.inside, height) * unit;
+    // Straight down to the plane of the mouth, which moves the point away from the axis when the vessel leans.
+    spot.addScaledVector(axis, height - top);
+    spot.y -= ((height - top) * unit) / up;
+    return up > 0 && spot.length() <= radius * unit;
+  }
+
+  /** Moves a world point off the glass, to `gap` metres from its inside or outside. Returns whether it had to. */
+  hug(point: Vector3, within: boolean, gap: number) {
+    const height = this.split(point), [, top] = this.mouth, { unit } = this.pose;
+    if (height > top || height < 0) return false;
+    const off = spot.length(), wall = radiusAt(this.inside, height), limit = (within ? Math.max(0, wall - gap) : wall + GLASS_WALL + gap) * unit;
+    if (!off || off > limit !== within) return false;
+    point.addScaledVector(spot, limit / off - 1);
+    return true;
+  }
+
+  /** Fills in how liquid leaves now. */
+  abstract aim(jet: Jet): void;
+
+  /** Fills in how liquid runs over the rim of a full vessel. */
+  overflow(jet: Jet) {
+    this.lowest(jet.crest, this.mouth);
+    jet.lip.copy(jet.crest);
+    jet.velocity.subVectors(jet.crest, this.getMouth(spot)).setLength(0.1 * this.pose.unit);
+    jet.flat = 3;
+  }
+
+  /** Draws a ring on the surface, `radius` metres round the world point `at`, or round the last one. */
+  ripple(radius: number, strength: number, at?: Vector3) {
+    if (at) this.worldToLocal(this.middle.copy(at));
     this.liquid.ripple(radius, strength);
   }
 
@@ -84,15 +193,54 @@ export abstract class Vessel extends Group {
     this.add(...parts);
   }
 
-  /** How upright it stands, from 1 to -1, its world scale, and the world height of its origin. */
+  /** How upright it stands, from 1 to -1, its world scale, and the world height of its origin. The object is reused. */
   protected stance() {
     this.updateWorldMatrix(true, false);
-    const e = this.matrixWorld.elements, unit = Math.hypot(e[4], e[5], e[6]);
-    return { up: unit ? e[5] / unit : 1, unit, y: e[13] };
+    const { pose } = this, e = this.matrixWorld.elements;
+    // Math.hypot is slow and leaves garbage.
+    pose.unit = Math.sqrt(e[4] ** 2 + e[5] ** 2 + e[6] ** 2);
+    pose.up = pose.unit ? e[5] / pose.unit : 1;
+    pose.y = e[13];
+    return pose;
+  }
+
+  /** World position of the lowest point of a hoop round the axis. */
+  protected lowest(target: Vector3, [radius, height]: Profile[number]) {
+    const angle = this.downhill();
+    return target.set(radius * Math.cos(angle), height, radius * Math.sin(angle)).applyMatrix4(this.matrixWorld);
+  }
+
+  /** The way round the axis to the lowest side, in radians. */
+  protected downhill() {
+    this.updateWorldMatrix(true, false);
+    const e = this.matrixWorld.elements;
+    return Math.atan2(-e[9], -e[1]);
+  }
+
+  /** Height of the surface above the origin along its own normal, in metres. */
+  private find(surface: ReturnType<typeof unknown>, up: number) {
+    if (surface.volume !== this.held || surface.up !== up) {
+      surface.level = levelOf(this.inside, this.held, up, surface.level);
+      surface.volume = this.held;
+      surface.up = up;
+    }
+    return surface.level;
+  }
+
+  protected get mouth() { return this.inside[this.inside.length - 1]; }
+
+  /** Splits a world point into its height up the vessel in metres, which it returns, and its way out from the axis in `spot`. */
+  private split(point: Vector3) {
+    const { unit } = this.stance(), e = this.matrixWorld.elements;
+    axis.set(e[4], e[5], e[6]);
+    spot.set(point.x - e[12], point.y - e[13], point.z - e[14]);
+    const height = spot.dot(axis) / (unit * unit || 1);
+    spot.addScaledVector(axis, -height);
+    return height;
   }
 
   private settle() {
-    const middle = this.inside[this.inside.length - 1][1] / 2;
-    this.liquid.settle(this.level, this.localToWorld(new Vector3(0, middle, 0)), this.stance().unit);
+    const at = this.localToWorld(spot.copy(this.middle));
+    this.liquid.settle(this.surfaceAt(at), at, this.pose.unit, this.normal);
   }
 }
