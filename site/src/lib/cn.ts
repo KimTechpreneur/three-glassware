@@ -1,5 +1,8 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
 
-/** Joins class names, and lets later ones win over earlier ones. */
-export const cn = (...classes: ClassValue[]) => twMerge(clsx(classes));
+// Our text sizes have names of their own, which would pass for colours.
+const merge = extendTailwindMerge({ extend: { theme: { text: ["ending", "display", "title", "heading", "number", "lead", "body", "small", "code"] } } });
+
+/** Joins class names. Later ones win over earlier ones that set the same thing. */
+export const cn = (...names: ClassValue[]) => merge(clsx(names));
