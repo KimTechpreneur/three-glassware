@@ -65,7 +65,7 @@ export const INSIDE = /* glsl */ `
   vec2 wayOut(vec3 at, vec3 way) {
     float radius = radiusAt(at.y), flat2 = max(dot(way.xz, way.xz), 1e-4), b = dot(at.xz, way.xz), climb = dot(way, uUp);
     float wall = (sqrt(max(0.0, b * b + flat2 * (radius * radius - dot(at.xz, at.xz)))) - b) / flat2;
-    wall = min(wall, (way.y > 0.0 ? uFloor + uTall - at.y : uFloor - at.y) / (abs(way.y) < 1e-3 ? 1e-3 : way.y));
+    wall = min(wall, (way.y > 0.0 ? uFloor + uTall - at.y : at.y - uFloor) / max(abs(way.y), 1e-3));
     return vec2(min(wall, climb > 1e-3 ? max(0.0, uSurface - dot(at, uUp)) / climb : 1.0), wall);
   }`;
 
