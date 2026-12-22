@@ -1,0 +1,57 @@
+import { Slider } from "radix-ui";
+import { cn } from "@/lib/cn.ts";
+
+const THUMB = 24;
+
+interface Props {
+  label: string;
+  value: number;
+  max: number;
+  step: number;
+  onChange: (value: number) => void;
+  /** Distance between two lines, and how many lines there are to each number. */
+  line: number;
+  linesPerNumber: number;
+  /** Writes a value the way people say it, such as `39°`. */
+  format: (value: number) => string;
+  /** A point on the scale worth knowing. */
+  note?: { at: number; text: string };
+  className?: string;
+}
+
+/** A slider that reads like the scale on a burette. */
+export function ScaleSlider({ label, value, max, step, onChange, line, linesPerNumber, format, note, className }: Props) {
+  // The thumb stops at the ends of the track, so the scale has to give it the same room.
+  const at = (point: number) => ({ left: `calc(${(point / max) * 100}% + ${(0.5 - point / max) * THUMB}px)` });
+  const lines = Array.from({ length: Math.floor(max / line) + 1 }, (_, i) => i);
+  return (
+    <Slider.Root
+      value={[value]} max={max} step={step} onValueChange={([next]) => onChange(next)}
+      className={cn("relative block h-20 w-full touch-none select-none", className)}
+    >
+      {note && (
+        <span aria-hidden style={at(note.at)} className="absolute top-0 -translate-x-1/2 text-small whitespace-nowrap text-liquid-text after:mx-auto after:block after:h-3 after:w-0.5 after:bg-current">
+          {note.text}
+        </span>
+      )}
+      <Slider.Track className="absolute inset-x-0 top-9 h-0.5 bg-line">
+        <Slider.Range className="absolute -inset-y-px bg-liquid" />
+      </Slider.Track>
+      <span aria-hidden className="absolute inset-x-0 top-9 text-small text-soft">
+        {lines.map((i) => {
+          const numbered = i % linesPerNumber === 0;
+          return (
+            <span key={i} style={at(i * line)} className="absolute top-0 grid -translate-x-1/2 justify-items-center">
+              <span className={cn("w-px", numbered ? "h-3.5 bg-ink" : "h-2 bg-soft")} />
+              {numbered && <span className="pt-0.5">{format(i * line)}</span>}
+            </span>
+          );
+        })}
+      </span>
+      <Slider.Thumb
+        aria-label={label} aria-valuetext={format(value)}
+        className="relative top-6 block size-6 cursor-grab rounded-full border-[2.5px] border-ink bg-page transition-transform before:absolute before:-inset-3 hover:scale-110 active:scale-110 active:cursor-grabbing"
+      />
+    </Slider.Root>
+  );
+}
