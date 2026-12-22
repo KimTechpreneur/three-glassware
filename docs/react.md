@@ -34,11 +34,13 @@ export default function Bench() {
   return (
     <>
       <p>{volume} mL in the flask</p>
-      <Canvas camera={{ position: [0.1, 0.23, 0.55], fov: 30, near: 0.01 }}>
+      <Canvas camera={{ position: [0.1, 0.12, 0.5], fov: 30, near: 0.01 }}>
         <Room />
-        <Beaker ref={beaker} defaultVolume={150} color="royalblue" position={[0.08, 0.17, 0]} rotation-z={1.2} />
-        <ConicalFlask ref={flask} />
-        <Pour from={beaker} to={flask} />
+        <group position={[-0.03, -0.11, 0]}>
+          <Beaker ref={beaker} defaultVolume={150} color="royalblue" position={[0.08, 0.17, 0]} rotation-z={1.2} />
+          <ConicalFlask ref={flask} />
+          <Pour from={beaker} to={flask} />
+        </group>
       </Canvas>
     </>
   );
@@ -46,6 +48,8 @@ export default function Bench() {
 ```
 
 There is no `update` to call. The components do it in every frame.
+
+The camera of a `Canvas` looks at the point 0, 0, 0. The group moves the bench down, so that the glass is in the middle of the picture.
 
 ## `volume` or `defaultVolume`
 
@@ -59,9 +63,9 @@ export function Filled() {
   return (
     <>
       <input type="range" max={200} value={volume} onChange={(event) => setVolume(event.target.valueAsNumber)} />
-      <Canvas camera={{ position: [0, 0.12, 0.35], fov: 30, near: 0.01 }}>
+      <Canvas camera={{ position: [0, 0.08, 0.25], fov: 30, near: 0.01 }}>
         <Room />
-        <Beaker volume={volume} color="teal" />
+        <Beaker volume={volume} color="teal" position-y={-0.04} />
       </Canvas>
     </>
   );
@@ -86,11 +90,13 @@ export function Drips() {
   return (
     <>
       <p>{drops} drops</p>
-      <Canvas camera={{ position: [0.1, 0.23, 0.7], fov: 30, near: 0.01 }}>
+      <Canvas camera={{ position: [0.1, 0.12, 0.7], fov: 30, near: 0.01 }}>
         <Room />
-        <Burette ref={burette} reading={0} open={0.05} position-y={0.17} />
-        <ConicalFlask ref={flask} />
-        <Pour from={burette} to={flask} onDrop={() => setDrops((count) => count + 1)} />
+        <group position-y={-0.15}>
+          <Burette ref={burette} reading={0} open={0.05} color="crimson" position-y={0.17} />
+          <ConicalFlask ref={flask} />
+          <Pour from={burette} to={flask} onDrop={() => setDrops((count) => count + 1)} />
+        </group>
       </Canvas>
     </>
   );
