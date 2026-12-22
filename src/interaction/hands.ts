@@ -282,10 +282,10 @@ export class Hands extends Group<HandsEvents> {
   }
 
   /** The vessel that a carried one is brought over, judged by what the screen shows. */
-  private below(carry: Carry, { vessels, right }: Room, byKeys: boolean) {
+  private below(carry: Carry, { bench, vessels, right }: Room, byKeys: boolean) {
     const { width, height } = this.canvas.getBoundingClientRect(), steep = Math.abs(this.camera.getWorldDirection(new Vector3()).y);
     const onScreen = (point: Vector3) => new Vector2(width / 2, height / 2).multiply(point.clone().project(this.camera) as unknown as Vector2);
-    const { want, outline } = carry, rim = onScreen(want.clone().setY(want.y + outline.top)), away = UP.clone().cross(right);
+    const { want, outline } = carry, { unit } = outline, lifted = (want.y + outline.bottom - bench) / unit, rim = onScreen(want.clone().setY(want.y + outline.top)), away = UP.clone().cross(right);
     let best: Vessel | undefined, least = 1;
     for (const vessel of vessels) {
       const other = this.carries.get(vessel)?.carry;
@@ -294,13 +294,13 @@ export class Hands extends Group<HandsEvents> {
       const shape = new Outline(vessel), mouth = vessel.getWorldPosition(new Vector3()), deep = Math.abs(want.clone().sub(mouth).dot(away));
       mouth.y += shape.top;
       const at = onScreen(mouth), metre = onScreen(mouth.clone().addScaledVector(right, 0.01)).distanceTo(at) * 100;
-      const there = carry.aim === vessel, rise = (rim.y - at.y) / metre / outline.unit;
-      // Beside each other, two vessels have to overlap. Held higher, it is enough that the lip gets there.
+      const there = carry.aim === vessel, rise = (rim.y - at.y) / metre / unit;
+      // Side by side on the bench, two vessels have to overlap. Once lifted, it is enough that the lip gets there.
       // Once there, it takes a larger move to leave, so that a shaky hand does not flicker in and out.
-      const near = MathUtils.lerp(0.7 + 0.4 * MathUtils.smoothstep(rise, 0.01, 0.04), 0.9, steep), reach = (outline.width + shape.width) * (there ? 1.4 : near);
+      const near = MathUtils.lerp(0.7 + 0.4 * MathUtils.smoothstep(Math.min(rise, lifted), 0.01, 0.04), 0.9, steep), reach = (outline.width + shape.width) * (there ? 1.4 : near);
       const across = Math.abs(rim.x - at.x) / metre / reach;
-      const inside = byKeys ? deep < 0.1 * outline.unit
-        : rise > -MathUtils.lerp(there ? 0.06 : 0.03, reach, steep) && (there || rise < MathUtils.lerp(0.12, reach, steep));
+      const inside = byKeys ? deep < 0.1 * unit
+        : rise > -MathUtils.lerp(there ? 0.06 : 0.03, reach, steep) && (there || rise < MathUtils.lerp((outline.top - outline.bottom) / unit + 0.04, reach, steep));
       if (inside && across < least) [best, least] = [vessel, across];
     }
     return best;

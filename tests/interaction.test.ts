@@ -289,6 +289,21 @@ test("two fingers hold two vessels, and a second one on the same vessel does not
   assert.ok(flask.position.y > 0.01);
 });
 
+test("a tall vessel pours into a low one", () => {
+  const tall = new OpenVessel([[0, 0.003], [0.013, 0.003], [0.013, 0.25]], [[0, 0], [0.015, 0], [0.015, 0.252], [0.013, 0.252], [0.013, 0.003], [0, 0.003]]);
+  tall.position.x = 0.2;
+  tall.volume = 80;
+  const { beaker, flask, at, point, run, drag, heard } = lab({ others: [tall] }), from = at(0.2, 0.12, 0.015), to = at(0.14, 0.15);
+  flask.position.x = -0.15;
+  point("pointerdown", from);
+  drag(from, to);
+  run(0.8);
+  assert.ok(heard.includes("aim"));
+  drag(to, above(to, 100));
+  run(1.5);
+  assert.ok(beaker.volume > 155);
+});
+
 test("the cursor tells what the mouse can do", () => {
   const { beaker, canvas, at, point, run, drag, bring } = lab(), hover = (where: [number, number]) => {
     point("pointermove", where, { buttons: 0 });
