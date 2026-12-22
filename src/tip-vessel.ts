@@ -1,6 +1,7 @@
 import { Vector3 } from "three";
 import { Vessel, type Jet } from "./vessel.ts";
 import type { Profile } from "./volume.ts";
+import { GRAVITY } from "./water.ts";
 
 /** Glass round the opening of a tip, in metres. Drops wet it, so they hang from its outside. */
 const GLASS = 0.001;
@@ -36,11 +37,12 @@ export abstract class TipVessel extends Vessel {
   get outlet() { return this.getWorldPosition(new Vector3()); }
 
   override aim(jet: Jet) {
-    this.stance();
-    const e = this.matrixWorld.elements, bore = this.inside[0][0];
+    const { unit, y } = this.stance(), e = this.matrixWorld.elements, bore = this.inside[0][0];
+    // No faster than a fall from the surface, so a tip too narrow for its flow gives a wider stream.
+    const speed = Math.min((this.outflow * 1e-6) / (Math.PI * bore * bore), Math.sqrt((2 * GRAVITY * Math.max(0, this.level - y)) / (unit || 1)));
     jet.lip.setFromMatrixPosition(this.matrixWorld);
     jet.crest.copy(jet.lip);
-    jet.velocity.set(-e[4], -e[5], -e[6]).multiplyScalar((this.outflow * 1e-6) / (Math.PI * bore * bore));
+    jet.velocity.set(-e[4], -e[5], -e[6]).multiplyScalar(speed);
     jet.flat = 1;
     jet.tip = bore + GLASS;
     jet.clings = this.volume > 0;

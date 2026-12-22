@@ -5,6 +5,7 @@ import "./canvas.ts";
 import { Beaker, Burette, ConicalFlask, Pour } from "../src/index.ts";
 import { Splash } from "../src/splash.ts";
 import type { Stream } from "../src/stream.ts";
+import { TipVessel } from "../src/tip-vessel.ts";
 
 function run(pour: Pour, seconds: number, frame = 1 / 60) {
   for (let i = 0; i < Math.round(seconds / frame); i++) pour.update(frame);
@@ -48,6 +49,15 @@ test("a stream narrows as it falls faster", () => {
   const wide = (from: number, to: number) =>
     Math.max(...skin(pour).filter(({ y }) => y < burette.position.y - from && y > burette.position.y - to).map(({ x }) => Math.abs(x)));
   assert.ok(wide(0.09, 0.11) < wide(0, 0.01) * 0.9);
+});
+
+test("liquid leaves a narrow tip no faster than it falls", () => {
+  class Dropper extends TipVessel {}
+  const dropper = new Dropper([[0.0002, 0], [0.01, 0.01], [0.01, 0.05]], 5), jet = { ...new Pour(dropper, new Beaker())["jet"] };
+  dropper.volume = dropper.capacity;
+  dropper.open = 1;
+  dropper.aim(jet);
+  assert.ok(Math.abs(jet.velocity.y + Math.sqrt(2 * 9.81 * 0.05)) < 1e-9, `${jet.velocity.y} m/s`);
 });
 
 test("a stream has a head that falls and a tail that lets go", () => {
