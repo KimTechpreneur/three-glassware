@@ -8,7 +8,7 @@ import { TipVessel } from "./tip-vessel.ts";
 export interface Design extends Blown { parts?: Object3D[]; print?: BufferGeometry }
 
 /** A blue between light and dark, so that marks read on both. */
-const INK = "#3b82d6";
+const INK = "#2e70c8";
 
 /** Keeps what `make` gives for each size, so that ten equal items take little more memory than one. */
 export function remembered<Size = void, Result = unknown>(make: (size: Size) => Result) {
