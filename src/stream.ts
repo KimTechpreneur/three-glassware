@@ -325,7 +325,9 @@ export class Stream extends Group {
     if (!crest.equals(lip)) {
       // On the rim it lies wider and has only the level part of its speed. It begins as a flat tongue in the liquid inside.
       way.copy(velocity).setY(0);
-      const level = way.length(), slow = this.thread(this.flow, level), over = wide * 1.3, thick = slow / over;
+      const level = way.length(), slow = this.thread(this.flow, level), over = wide * 1.3;
+      // Half the depth of a full weir, which is 3/2 v²/g at its middle.
+      const thick = Math.min(slow / over, (0.75 * level * level) / (GRAVITY * this.unit * this.unit));
       const took = (2 * crest.distanceTo(lip)) / (level + speed);
       at.copy(crest).addScaledVector(way, (-3 * thick * this.unit) / level);
       at.y += thick * this.unit;
@@ -337,7 +339,7 @@ export class Stream extends Group {
       this.ring(slow * over, thick, 0);
       at.copy(lip);
       way.copy(velocity);
-      this.drawMiddle(took, thread * wide, thread / wide);
+      this.drawBetween(4, took, thread * wide, thread / wide);
     }
     at.copy(lip);
     way.copy(velocity);
@@ -373,7 +375,7 @@ export class Stream extends Group {
   private drawTo(slice: Slice, age: number, owner?: Slice) {
     const { last } = this, radius = this.thread(slice.flow, way.length()) * this.whole(slice, age);
     const spread = Math.sqrt(1 + (slice.flat - 1) * Math.exp(-age / ROUNDING)), wide = radius * spread, thick = radius / spread, took = age - last.age;
-    this.drawMiddle(took, wide, thick);
+    this.drawBetween(2, took, wide, thick);
     if (owner && age > BREAKING * owner.breaks) {
       const size = ballRadius(owner.flow / owner.beat);
       for (let n = Math.floor(owner.count), share; (share = (owner.count - n) / (owner.beat * took)) < 1; n--) {
@@ -387,14 +389,17 @@ export class Stream extends Group {
     this.ring(wide, thick, 0);
   }
 
-  /** Rounds the way from the last ring to the next one, which goes at `at`, with a ring in between. */
-  private drawMiddle(took: number, wide: number, thick: number) {
+  /** Rounds the way from the last ring to the next one, which goes at `at`, by cutting it into `parts`. */
+  private drawBetween(parts: number, took: number, wide: number, thick: number) {
     const { last } = this;
     now.copy(at);
     pace.copy(way);
-    this.between(0.5, took);
-    way.addVectors(last.way, pace);
-    this.ring((last.wide + wide) / 2, (last.thick + thick) / 2, 0);
+    for (let i = 1; i < parts; i++) {
+      const share = i / parts;
+      this.between(share, took);
+      way.lerpVectors(last.way, pace, share);
+      this.ring(last.wide + (wide - last.wide) * share, last.thick + (thick - last.thick) * share, 0);
+    }
   }
 
   /** Puts `at` a `share` of the way from the last ring to `now`, on the curve that fits the speed at both. */
