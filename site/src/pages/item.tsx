@@ -63,8 +63,8 @@ export function ItemPage({ item }: { item: Item }) {
               <div className="grid grid-cols-[5.5rem_1fr] items-center"><span className="text-soft">Liquid</span><LiquidPicker /></div>
             </div>
             <CodePanel
-              tabs={{ "Three.js": code }}
-              values={{ VOLUME: String(volume), READING: String(marked - volume), TILT: (turn / DEGREES).toFixed(2), OPEN: String(turn / 100), COLOUR: `"${colour}"` }}
+              tabs={code}
+              values={{ VOLUME: String(volume), READING: String(marked - volume), TILT: (turn / DEGREES).toFixed(2), OPEN: String(turn / 100), COLOUR: colour }}
             />
             <Button kind="line" size="s" className="w-fit" onClick={copy}>
               {copied ? <CopyLabel copied /> : `Copy a link to this ${short}`}

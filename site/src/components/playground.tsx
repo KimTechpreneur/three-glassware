@@ -4,6 +4,7 @@ import { useLiquidColour } from "@/lib/use-liquid-colour.ts";
 import { useLive } from "@/lib/use-live.ts";
 import own from "@/snippets/own.ts?snippet";
 import pouring from "@/snippets/pouring.ts?snippet";
+import react from "@/snippets/pouring-react.tsx?snippet";
 import type { Dripping } from "@/stage/acts/dripping.ts";
 import type { Pouring } from "@/stage/acts/pouring.ts";
 import { CodePanel } from "./code-panel.tsx";
@@ -61,7 +62,7 @@ function PourBench({ choice }: { choice: ReactNode }) {
           <Button kind="line" size="s" className="w-fit" onClick={() => act?.fill()}>Fill it again</Button>
         </>}
       />
-      <CodePanel tabs={{ "This scene": pouring, "Your own shape": own }} values={{ VOLUME: String(volume), TILT: (tilt / DEGREES).toFixed(2), COLOUR: `"${colour}"` }} />
+      <CodePanel tabs={{ "Three.js": pouring, React: react, "Your own shape": own }} values={{ VOLUME: String(volume), TILT: (tilt / DEGREES).toFixed(2), COLOUR: colour }} />
     </div>
   );
 }

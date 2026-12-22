@@ -17,6 +17,9 @@
     "paths": {
       "@/*": ["./src/*"],
       "three-glassware": ["../src/index.ts"],
+      "three-glassware/react": ["../src/react/index.ts"],
+      "react": ["./node_modules/@types/react"],
+      "@react-three/fiber": ["./node_modules/@react-three/fiber"],
       "three": ["./node_modules/@types/three"],
       "three/addons/*": ["./node_modules/@types/three/examples/jsm/*"]
     }

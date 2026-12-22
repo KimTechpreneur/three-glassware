@@ -39,7 +39,8 @@ export class Specimen extends Act {
     }
     if (view.lamp) {
       const wall = new Wall();
-      wall.uniforms.pool.value.set(view.height * 0.12, view.y + view.height * 0.08);
+      wall.uniforms.pool.value.set(Math.min(0.02, view.height * 0.12), view.y + view.height * 0.08);
+      wall.uniforms.reach.value = view.height / 0.14;
       wall.uniforms.edge.value = 0.5;
       this.scene.add(wall);
     }

@@ -15,8 +15,8 @@ export class Wall extends Mesh<PlaneGeometry, ShaderMaterial> {
   readonly uniforms = {
     page: { value: new Color() },
     lamp: { value: DARK.lamp }, share: { value: 0 }, gather: { value: 1 },
-    /** Middles of the two pools of light, in metres, and how strong each is. */
-    pool: { value: new Vector2() }, poolGlow: { value: 1 },
+    /** Middles of the two pools of light, in metres, how strong each is, and how much larger the first is than behind a beaker. */
+    pool: { value: new Vector2() }, poolGlow: { value: 1 }, reach: { value: 1 },
     spot: { value: new Vector2() }, spotGlow: { value: 0 },
     /** The beaker on the wall: its place, the turn as sine and cosine, and the height of its surface. */
     beaker: { value: new Vector4(9, 9, 0, 1) }, surface: { value: 0 },
@@ -25,7 +25,7 @@ export class Wall extends Mesh<PlaneGeometry, ShaderMaterial> {
     liquid: { value: new Color() },
     /** Where the light has to end, in pixels from the bottom of the canvas, and how sharp the canvas is. */
     ceiling: { value: 1e6 }, ratio: { value: 1 },
-    /** How far from the edges of the view the light fades, as a share of half its size. */
+    /** Over what share of the way to the edges of the view the light fades, or 0 for a view with no edges. */
     edge: { value: 0 },
     /** Moves the net of light that ripples throw. */
     time: { value: 0 }, stir: { value: 0 },
@@ -42,7 +42,7 @@ export class Wall extends Mesh<PlaneGeometry, ShaderMaterial> {
         uniform vec3 page, lamp, liquid;
         uniform vec2 pool, spot;
         uniform vec4 beaker, tube;
-        uniform float share, gather, poolGlow, spotGlow, surface, ceiling, ratio, time, stir, edge;
+        uniform float share, gather, poolGlow, reach, spotGlow, surface, ceiling, ratio, time, stir, edge;
         varying vec2 at;
         varying vec4 seen;
 
@@ -53,7 +53,7 @@ export class Wall extends Mesh<PlaneGeometry, ShaderMaterial> {
         float inside(float d, float soft) { return smoothstep(soft, -soft, d); }
 
         void main() {
-          float glow = poolGlow * light(pool, vec2(0.072, 0.066)) + spotGlow * light(spot, vec2(0.03, 0.07));
+          float glow = poolGlow * light(pool, vec2(0.072, 0.066) * reach) + spotGlow * light(spot, vec2(0.03, 0.07));
           vec3 passed = vec3(1.0), tint = pow(max(liquid, vec3(0.02)), vec3(0.8)) * gather;
 
           // The shadow is larger than the beaker and gets softer away from it.
@@ -71,8 +71,7 @@ export class Wall extends Mesh<PlaneGeometry, ShaderMaterial> {
           passed *= 1.0 - 0.4 * shaded;
           passed = mix(passed, tint * (1.2 + 3.4 * exp(-across * across * 2.5)), shaded * smoothstep(0.012, -0.012, at.y - tube.w));
 
-          vec2 rim = smoothstep(0.0, max(edge, 1e-4), 1.0 - abs(seen.xy / seen.w));
-          glow *= rim.x * rim.y;
+          glow *= edge > 0.0 ? smoothstep(0.0, edge, 1.0 - length(seen.xy / seen.w)) : 1.0;
           vec3 colour = page * (1.0 - share * min(glow, 1.0)) + lamp * glow * passed * smoothstep(0.0, 150.0, ceiling - gl_FragCoord.y / ratio);
           gl_FragColor = vec4(colour, 1.0);
           #include <colorspace_fragment>
