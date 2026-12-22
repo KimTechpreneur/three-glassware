@@ -13,6 +13,12 @@ export abstract class TipVessel extends Vessel {
     this.fastest = fastest;
   }
 
+  override copy(source: this, recursive = true) {
+    super.copy(source, recursive);
+    this.open = source.open;
+    return this;
+  }
+
   /** How far it is open, from 0 closed to 1. */
   get open() { return this.opened; }
   set open(share: number) { this.opened = Math.min(1, Math.max(0, share)); }

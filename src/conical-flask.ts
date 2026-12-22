@@ -13,6 +13,6 @@ const WALL: Profile = [
 export class ConicalFlask extends OpenVessel {
   constructor() {
     super(INSIDE, 0.08, [0.0175, 0.143]);
-    this.add(glass(WALL, 72), graduations([50, 75, 100, 125, 150], (volume) => levelOf(INSIDE, volume), [0.0194, 0.082], [0.0388, 0.011], 1.5));
+    this.build(glass(WALL, 72), graduations([50, 75, 100, 125, 150], (volume) => levelOf(INSIDE, volume), [0.0194, 0.082], [0.0388, 0.011], 1.5));
   }
 }

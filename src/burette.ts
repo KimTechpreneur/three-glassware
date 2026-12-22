@@ -39,7 +39,7 @@ export class Burette extends TipVessel {
     const barrel = glass(BARREL, 32);
     barrel.rotation.x = Math.PI / 2;
     barrel.position.y = this.tap.position.y = TAP;
-    this.add(glass(TUBE, 40), glass(JET, 20), barrel, this.tap, fineScale(MARKED, 0.0079, ZERO, ZERO - MARKED * PER_CM3),
+    this.build(glass(TUBE, 40), glass(JET, 20), barrel, this.tap, fineScale(MARKED, 0.0079, ZERO, ZERO - MARKED * PER_CM3),
       lettering(`${MARKED} cm³`, 0.008, ZERO + 0.024, 0.017, 1.5));
   }
 

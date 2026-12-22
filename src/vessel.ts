@@ -1,4 +1,4 @@
-import { Group, Mesh, Vector3, type Color } from "three";
+import { Group, Mesh, Vector3, type Color, type Object3D } from "three";
 import { Liquid } from "./materials.ts";
 import { seeThroughMesh, turned } from "./shapes.ts";
 import { levelOf, volumeBelow, type Profile } from "./volume.ts";
@@ -10,6 +10,7 @@ export abstract class Vessel extends Group {
   protected readonly inside: Profile;
   private readonly liquid: Liquid;
   private readonly contents: Mesh;
+  private readonly parts: Object3D[] = [];
   private held = 0;
   private settled = { volume: -1, up: 0, level: 0 };
 
@@ -21,7 +22,15 @@ export abstract class Vessel extends Group {
     this.contents = seeThroughMesh(turned(inside, 48), this.liquid.faces);
     this.contents.onBeforeRender = () => this.settle();
     this.contents.visible = false;
-    this.add(this.contents);
+    this.build(this.contents);
+  }
+
+  override copy(source: this, recursive = true) {
+    super.copy(source, false);
+    if (recursive) for (const child of source.children) if (!source.parts.includes(child)) this.add(child.clone());
+    this.color.copy(source.color);
+    this.volume = source.volume;
+    return this;
   }
 
   /** Volume of liquid inside, in cm³. */
@@ -61,12 +70,18 @@ export abstract class Vessel extends Group {
   /** Frees the memory this item uses on the graphics chip. */
   override dispose() {
     this.dispatchEvent({ type: "dispose" });
-    this.traverse((part) => {
+    for (const own of this.parts) own.traverse((part) => {
       if (!(part instanceof Mesh)) return;
       part.geometry.dispose();
       part.material.map?.dispose();
       part.material.dispose();
     });
+  }
+
+  /** Adds the item's own parts, which `copy` and `dispose` tell apart from what users add. */
+  protected build(...parts: Object3D[]) {
+    this.parts.push(...parts);
+    this.add(...parts);
   }
 
   /** How upright it stands, from 1 to -1, its world scale, and the world height of its origin. */

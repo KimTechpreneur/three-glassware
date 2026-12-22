@@ -36,7 +36,7 @@ function wall() {
 export class Beaker extends OpenVessel {
   constructor() {
     super(INSIDE, 0.3, [0.0335, 0.0825]);
-    this.add(wall(), graduations([50, 100, 150, 200], (volume) => levelOf(INSIDE, volume), [0.0325, 0.077], [0.0325, 0.008], 1.7));
+    this.build(wall(), graduations([50, 100, 150, 200], (volume) => levelOf(INSIDE, volume), [0.0325, 0.077], [0.0325, 0.008], 1.7));
   }
 
   protected override spout(angle: number) { return spout(angle); }

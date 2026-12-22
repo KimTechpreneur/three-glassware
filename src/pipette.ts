@@ -22,7 +22,7 @@ const FILLER: Profile = [
 export class Pipette extends TipVessel {
   constructor() {
     super(INSIDE, 0.5, 5);
-    this.add(glass(WALL, 32), hoop(0.0028, 0.00035, levelOf(INSIDE, MARKED), RUBBER), lettering(`${MARKED} cm³`, 0.0106, 0.187, 0.024, 1.9),
+    this.build(glass(WALL, 32), hoop(0.0028, 0.00035, levelOf(INSIDE, MARKED), RUBBER), lettering(`${MARKED} cm³`, 0.0106, 0.187, 0.024, 1.9),
       new Mesh(turned(FILLER, 36), RED));
   }
 }
