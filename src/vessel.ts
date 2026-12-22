@@ -57,7 +57,7 @@ export abstract class Vessel extends Group {
 
   /** Adds liquid and mixes the colours by volume. Whatever does not fit is lost. */
   receive(cm3: number, color: Color) {
-    if (cm3 <= 0) return;
+    if (!(cm3 > 0)) return;
     this.color.lerp(color, cm3 / (this.volume + cm3));
     this.volume += cm3;
   }
