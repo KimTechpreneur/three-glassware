@@ -51,6 +51,12 @@ export const sixSided = (profile: Profile, round: number, flat: number) => resha
   point.z *= stretch;
 });
 
+/** Turns an outline whose lowest points, at `end`, are cut at a slant. The low side is along -x. */
+export const slanted = (profile: Profile, end: number, slope = 0.58) => {
+  const reach = Math.max(...profile.filter(([, y]) => y < end + 0.0005).map(([r]) => r));
+  return reshaped(profile, (point) => { if (point.y < end + 0.0005) point.y += (point.x + reach) * slope; });
+};
+
 export function seeThroughMesh(shape: BufferGeometry, { front, back, fit }: Faces) {
   if (fit && shape instanceof LatheGeometry) shape = new LatheGeometry(fit(shape.parameters.points), 64);
   const far = new Mesh(shape, back), near = new Mesh(shape, front);

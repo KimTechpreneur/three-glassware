@@ -20,12 +20,15 @@ export function remembered<Size = void, Result = unknown>(make: (size: Size) => 
   };
 }
 
+/** Flow in cm³ per second through a bore under a column of liquid, both in metres. Friction and the narrow stream take 40 %. */
+export const flowThrough = (bore: number, column: number) => 0.6 * Math.PI * (bore / 2) ** 2 * Math.sqrt(2 * 9.81 * column) * 1e6;
+
 /** One item's own copies of the parts. The copies share their shapes. */
 const copies = ({ parts = [], print }: Design, marks: Color) => [...parts.map((part) => part.clone()), ...(print ? [inked(print, marks)] : [])];
 
 /** An open vessel from the catalogue. */
 export abstract class OpenItem extends OpenVessel {
-  /** What it is sold as, in mL. */
+  /** What it is sold as: in mL, or in mm across for funnels and dishes. */
   readonly size: number;
   /** Colour of the printed marks. Change it in place, like `color`. */
   readonly marks = new Color(INK);
@@ -71,7 +74,7 @@ export abstract class CoveredItem extends OpenItem {
 
 /** A vessel from the catalogue that empties through its tip. */
 export abstract class TipItem extends TipVessel {
-  /** What it is sold as, in mL. */
+  /** What it is sold as: in mL, or in mm across for funnels and dishes. */
   readonly size: number;
   /** Colour of the printed marks. Change it in place, like `color`. */
   readonly marks = new Color(INK);

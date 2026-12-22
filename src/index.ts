@@ -2,6 +2,7 @@ export { Beaker } from "./beaker.ts";
 export { Burette } from "./burette.ts";
 export * from "./chemistry/index.ts";
 export { ConicalFlask } from "./conical-flask.ts";
+export { Funnel } from "./funnel.ts";
 export { MeasuringCylinder } from "./measuring-cylinder.ts";
 export { OpenVessel, type Lip } from "./open-vessel.ts";
 export { Pipette } from "./pipette.ts";
