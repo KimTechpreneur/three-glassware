@@ -19,3 +19,4 @@ export type { Contents, Vessel, VesselEvents } from "./vessel.ts";
 export type { Profile } from "./volume.ts";
 export { VolumetricFlask } from "./volumetric-flask.ts";
 export { WatchGlass } from "./watch-glass.ts";
+export { Bubbles } from "./effects/bubbles.ts";
