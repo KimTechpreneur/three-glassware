@@ -1,0 +1,247 @@
+import { Color, FrontSide, MeshStandardMaterial, Vector2, Vector3 } from "three";
+import { ENVIRONMENT, TINT, tints } from "./light.ts";
+import type { Faces } from "./materials.ts";
+
+/** Room for an outline in the shader. Longer ones get a program of their own. */
+const POINTS = 16;
+/** Wet glass magnifies its liquid until the wall disappears, so the liquid is drawn up to this much wider, in metres. */
+const SWELL = 0.0007;
+/** How far the bottom corner is cut, so that it stays inside the rounded glass. */
+const BEVEL = 0.0022;
+const UP = new Vector3(0, 1, 0);
+
+const VERTEX = /* glsl */ `
+  #ifdef TRACED
+    vAt = position;
+    // Straight into the vessel's own space, where the outline is.
+    mat3 turn = mat3(modelMatrix);
+    vRay = (isOrthographic ? -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]) : (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition) * turn;
+    vSurface = vec4(uNormal * turn, dot(uNormal, uPoint - modelMatrix[3].xyz)) / uUnit;
+  #endif`;
+
+const CLOUD = /* glsl */ `
+  uniform float uCloud;
+
+  // Share of the light that solid grains send back before it gets through, along with the colour of the liquid.
+  float hidden(float run) { return 1.0 - pow(max(1.0 - uCloud, 0.001), run); }`;
+
+const TRACE = /* glsl */ `
+  uniform vec2 uOutline[POINTS];
+  uniform int uPoints;
+  uniform float uWidth;
+  uniform vec2 uRipple;
+  uniform float uLens;
+  uniform mat4 modelViewMatrix;
+  varying vec3 vAt, vRay;
+  varying vec4 vSurface;
+
+  // Radius of the inside at a height, and how fast it widens.
+  vec2 wall(float y) {
+    vec2 found = vec2(0.0);
+    for (int i = 1; i < uPoints; i++) {
+      vec2 a = uOutline[i - 1], b = uOutline[i];
+      if (b.y <= a.y) continue;
+      float k = (b.x - a.x) / (b.y - a.y);
+      found = vec2(a.x + k * (y - a.y), k);
+      if (y <= b.y) break;
+    }
+    return found;
+  }
+
+  // How far a ray inside runs before it leaves, and the way out there. Exact, since the inside is a stack of cones and flat rings.
+  float leave(vec3 o, vec3 d, out vec3 n) {
+    float far = ((d.y < 0.0 ? uOutline[0].y : uOutline[uPoints - 1].y) - o.y) / d.y;
+    n = vec3(0.0, sign(d.y), 0.0);
+    for (int i = 1; i < uPoints; i++) {
+      vec2 a = uOutline[i - 1], b = uOutline[i];
+      if (b.y <= a.y) {
+        float t = (a.y - o.y) / d.y, r = length(o.xz + d.xz * t);
+        if (t > 1e-6 && t < far && r > min(a.x, b.x) && r < max(a.x, b.x)) { far = t; n = vec3(0.0, sign(d.y), 0.0); }
+        continue;
+      }
+      float k = (b.x - a.x) / (b.y - a.y), r = a.x + k * (o.y - a.y);
+      float A = dot(d.xz, d.xz) - k * k * d.y * d.y, B = dot(o.xz, d.xz) - k * r * d.y, C = dot(o.xz, o.xz) - r * r;
+      float s = B * B - A * C;
+      if (s < 0.0) continue;
+      s = sqrt(s);
+      float t = B > 0.0 ? -C / (B + s) : (s - B) / A;
+      vec3 p = o + d * t;
+      if (t > 1e-6 && t < far && p.y >= a.y && p.y <= b.y) { far = t; n = normalize(vec3(p.x, -k * (r + k * d.y * t), p.z)); }
+    }
+    return far;
+  }
+
+  // The same, but stopping at the surface too.
+  float traverse(vec3 o, vec3 d, out vec3 n) {
+    float run = leave(o, d, n), rise = dot(vSurface.xyz, d), top = (vSurface.w - dot(vSurface.xyz, o)) / rise;
+    if (rise <= 0.0 || top >= run) return run;
+    n = vSurface.xyz;
+    return max(top, 0.0);
+  }
+
+  vec3 lit(vec3 way, float blur) { return environment(normalize(mat3(modelViewMatrix) * way), blur); }`;
+
+const BODY = /* glsl */ `
+  vec3 d = normalize(vRay), at = vAt, n, exit;
+  float above = dot(vSurface.xyz, at) - vSurface.w, cover = 1.0, mirror = 0.0;
+  // The liquid creeps up the glass, which draws a dark line round the front.
+  float creep = 1.0 - smoothstep(0.3, 1.0, abs(above) / max(0.0007, 1.5 * fwidth(above)));
+  if (above > 0.0) {
+    // Seen through the empty part, so carry on down to the surface.
+    float fall = above / -dot(vSurface.xyz, d);
+    float spare = leave(at, d, exit) - fall;
+    cover = fall > 0.0 ? smoothstep(0.0, max(fwidth(spare), 1e-5), spare) : 0.0;
+    if (cover + creep <= 0.0) discard;
+    at += d * max(fall, 0.0);
+    float away = length(at.xz), gap = wall(at.y).x - away, wave = away - uRipple.x;
+    // At the very edge of the glass a ray can start just outside, and miss.
+    cover *= step(0.0, gap);
+    float slope = 0.9 * exp(-max(gap, 0.0) / 0.0012) - uRipple.y * 0.35 * sin(wave * 900.0) * exp(-wave * wave * 40000.0);
+    n = normalize(vSurface.xyz - vec3(at.x, 0.0, at.z) / max(away, 1e-5) * slope);
+    mirror = 0.02 + 0.98 * pow(1.0 - clamp(-dot(d, n), 0.0, 1.0), 5.0);
+  } else {
+    vec2 w = wall(at.y);
+    n = at.y < uOutline[0].y + 1e-5 ? vec3(0.0, -1.0, 0.0) : normalize(vec3(at.x, -w.y * w.x, at.z));
+  }
+
+  vec3 way = refract(d, n, 1.0 / 1.33);
+  float run = traverse(at, way, exit);
+  at += way * run;
+  vec3 off = refract(way, -exit, 1.33);
+  if (dot(off, off) < 0.5) {
+    // Too shallow to get out, so it is mirrored back in and crosses once more.
+    way = reflect(way, exit);
+    float again = traverse(at, way, exit);
+    run += again;
+    at += way * again;
+    off = refract(way, -exit, 1.33);
+    // Still trapped, so it wanders on until it finds a side.
+    if (dot(off, off) < 0.5) { off = normalize(vec3(way.x, 0.2, way.z)); run *= 1.4; }
+  }
+  vec3 through = pow(max(diffuse, vec3(0.002)), vec3(run / uWidth));
+  through = mix(through, 0.55 * pow(max(diffuse, vec3(0.002)), vec3(0.6)), creep);
+  cover = max(cover, creep);
+  mirror *= 1.0 - creep;
+  // A full vessel is a strong lens. Light that leaves near the floor comes more from right behind, off the bench.
+  float lens = max(uLens, 0.5 - 0.5 * min(through.r, min(through.g, through.b)));
+  float bend = (1.0 - creep) * mix(lens, 0.95, smoothstep(0.03, 0.75, 1.0 - dot(off, d))) * smoothstep(-0.3, 1.0, (at.y - uOutline[0].y) / (0.15 * uWidth));
+
+  #ifdef TINTS
+    gl_FragColor = vec4(mix(vec3(1.0), through, cover), 1.0);
+  #else
+    float part = mirror + (1.0 - mirror) * bend;
+    vec3 light = vec3(0.0);
+    // Lookups cost the most here, so skip the ones that would not show.
+    if (mirror > 0.0) light += mirror * lit(reflect(d, n), 0.12);
+    if (bend > 0.0) light += (1.0 - mirror) * bend * through * mix(1.5, 1.0, uLens) * lit(off, 0.15);
+    if (uCloud > 0.0) {
+      float share = hidden(run / uWidth) * (1.0 - mirror) * (1.0 - creep);
+      light = mix(light, diffuse * lit(n, 1.0), share);
+      part = mix(part, 1.0, share);
+    }
+    gl_FragColor = vec4(light / max(part, 1e-4), part * cover);
+  #endif`;
+
+/** A thread or a bead in the air. It is solid liquid, so it bends the light round it. */
+const FLOWING = /* glsl */ `
+  vec3 n = normalize(vNormal), d = isOrthographic ? vec3(0.0, 0.0, -1.0) : -normalize(vViewPosition);
+  float facing = abs(dot(d, n)), mirror = 0.02 + 0.98 * pow(1.0 - facing, 5.0), bend = mix(0.95, 0.3, facing * facing);
+  float run = 0.1 + 0.32 * facing;
+  vec3 through = pow(max(diffuse, vec3(0.002)), vec3(run));
+  vec3 light = through * mix(vec3(1.0), environment(normalize(d - n * 0.9), 0.1), bend);
+  float part = max(1.0 - min(through.r, min(through.g, through.b)), bend);
+  if (uCloud > 0.0) {
+    float share = hidden(run);
+    light = mix(light, diffuse * environment(n, 1.0), share);
+    part = mix(part, 1.0, share);
+  }
+  gl_FragColor = vec4(mix(light, environment(reflect(d, n), 0.03), mirror), part);`;
+
+/** Fills its shape up to a level surface. In a vessel it tints what is behind it, then adds the light it bends and mirrors. */
+export class Liquid {
+  readonly faces: Faces;
+  readonly color = new Color("#f4f7fc");
+  private readonly uniforms = {
+    uOutline: { value: [] as Vector2[] }, uPoints: { value: 0 }, uWidth: { value: 1 }, uRipple: { value: new Vector2() },
+    uPoint: { value: new Vector3() }, uNormal: { value: new Vector3(0, 1, 0) }, uUnit: { value: 1 }, uLens: { value: 0 }, uCloud: { value: 0 },
+  };
+
+  constructor() {
+    this.faces = { back: this.face(), front: this.face(), fit: (outline) => this.fit(outline) };
+  }
+
+  /** Sets the surface as the plane that faces `normal` and crosses the upright line through `middle` at world height `level`. `unit` is the world size of a metre. */
+  settle(level: number, middle: Vector3, unit: number, normal = UP) {
+    this.uniforms.uPoint.value.copy(middle).setY(level);
+    this.uniforms.uNormal.value.copy(normal);
+    this.uniforms.uUnit.value = unit;
+  }
+
+  /** How cloudy solids make it, from 0 for clear to 1 for milky. This is the share they hide across the widest part. */
+  get cloud() { return this.uniforms.uCloud.value; }
+  set cloud(share: number) { this.uniforms.uCloud.value = share; }
+
+  /** Draws a ring on the surface, `radius` metres from the middle. */
+  ripple(radius: number, strength: number) {
+    this.uniforms.uRipple.value.set(radius, strength);
+  }
+
+  /** Takes the inside of a vessel, and gives back the closed outline to draw. */
+  private fit(inside: Vector2[]) {
+    const { uOutline, uPoints, uWidth } = this.uniforms, outline = inside.map(({ x, y }) => new Vector2(x + Math.min(SWELL, x * 0.15), y));
+    const size = Math.max(POINTS, outline.length);
+    for (const material of [this.faces.back, this.faces.front]) Object.assign(material.defines!, { TRACED: "", POINTS: size });
+    this.faces.back.defines!.TINTS = "";
+    tints(this.faces.back, (scene) => {
+      // A picture that lights the scene can be seen bent all the way. Anything else is only partly known to the shader.
+      this.uniforms.uLens.value = scene.background && scene.background === scene.environment ? 1 : 0;
+    });
+    // Hides the scales and near walls of vessels further back, which are drawn later.
+    this.faces.front.depthWrite = true;
+    uOutline.value = Array.from({ length: size }, (_, i) => outline[i] ?? new Vector2());
+    uPoints.value = outline.length;
+    uWidth.value = 2 * Math.max(...inside.map(({ x }) => x));
+    // Drawn with the corner cut and the top closed. Light is still traced to the true corner.
+    const [floor, corner, next] = outline, drawn = [...outline, new Vector2(0, outline[outline.length - 1].y)];
+    if (floor.y === corner.y) drawn.splice(1, 1, new Vector2(corner.x - BEVEL, corner.y), corner.clone().lerp(next, BEVEL / corner.distanceTo(next)));
+    return drawn;
+  }
+
+  private face() {
+    const material = new MeshStandardMaterial({ transparent: true, depthWrite: false, side: FrontSide });
+    material.color = this.color;
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, this.uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace("void main() {", `
+          uniform vec3 uPoint, uNormal;
+          uniform float uUnit;
+          varying vec3 vAt, vRay;
+          varying vec4 vSurface;
+          void main() {`)
+        .replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERTEX}`);
+      shader.fragmentShader = `${shader.fragmentShader.split("void main() {")[0]}${ENVIRONMENT}${CLOUD}
+        #ifdef TRACED
+          ${TRACE}
+        #endif
+        void main() {
+          #include <clipping_planes_fragment>
+          #include <logdepthbuf_fragment>
+          #ifdef TRACED
+            ${BODY}
+          #else
+            ${FLOWING}
+          #endif
+          #ifdef TINTS
+            ${TINT}
+          #else
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+            #include <fog_fragment>
+          #endif
+        }`;
+    };
+    material.customProgramCacheKey = () => "glassware-liquid";
+    return material;
+  }
+}
