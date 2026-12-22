@@ -6,7 +6,7 @@ import { gzipSync } from "node:zlib";
 import { build } from "vite";
 
 /** Largest size of each entry, minified and gzipped, in kB. A new entry needs a line here. */
-const BUDGETS = { ".": 20 };
+const BUDGETS = { ".": 20, "./react": 22 };
 const FORBIDDEN = /\beval\s*\(|new Function\b|\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts|\bimport\s*\(|Loader\b|https?:\/\//;
 
 const root = new URL("../", import.meta.url);
@@ -30,7 +30,7 @@ for (const [entry, target] of Object.entries(exported)) {
     configFile: false, logLevel: "silent",
     build: {
       write: false, minify: true, modulePreload: false,
-      rollupOptions: { input: fileURLToPath(new URL(file, root)), external: /^(three|react)(\/|$)/, preserveEntrySignatures: "strict" },
+      rollupOptions: { input: fileURLToPath(new URL(file, root)), external: /^(three|react|@react-three\/fiber)(\/|$)/, preserveEntrySignatures: "strict" },
     },
   });
   const code = output.map((part) => part.code ?? "").join("");

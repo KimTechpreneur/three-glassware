@@ -1,0 +1,55 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "three-glassware",
+  "homepage": "https://kimtechpreneur.github.io/three-glassware/",
+  "items": [
+    {
+      "name": "pouring-beaker",
+      "type": "registry:block",
+      "title": "Pouring beaker",
+      "description": "A beaker pours into a conical flask, in your primary colour. Not a millilitre is lost on the way.",
+      "dependencies": [
+        "three-glassware",
+        "three",
+        "@react-three/fiber"
+      ],
+      "devDependencies": [
+        "@types/three"
+      ],
+      "files": [
+        {
+          "path": "pouring-beaker.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "glass-stage.tsx",
+          "type": "registry:component"
+        }
+      ]
+    },
+    {
+      "name": "glassware-shelf",
+      "type": "registry:block",
+      "title": "Glassware shelf",
+      "description": "Beakers and conical flasks on a shelf, filled with your chart colours.",
+      "dependencies": [
+        "three-glassware",
+        "three",
+        "@react-three/fiber"
+      ],
+      "devDependencies": [
+        "@types/three"
+      ],
+      "files": [
+        {
+          "path": "glassware-shelf.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "glass-stage.tsx",
+          "type": "registry:component"
+        }
+      ]
+    }
+  ]
+}
