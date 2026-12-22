@@ -46,6 +46,29 @@ export abstract class OpenItem extends OpenVessel {
   }
 }
 
+/** An open item with a stopper or a lid. Nothing leaves while it is closed. */
+export abstract class CoveredItem extends OpenItem {
+  private readonly cover: Object3D;
+
+  constructor(size: number, design: Design & { cover: Object3D }, closed: boolean) {
+    super(size, design);
+    this.cover = design.cover.clone();
+    this.build(this.cover);
+    this.closed = closed;
+  }
+
+  override copy(source: this, recursive = true) {
+    this.closed = source.closed;
+    return super.copy(source, recursive);
+  }
+
+  /** Whether the stopper or lid is on. */
+  get closed() { return this.cover.visible; }
+  set closed(on: boolean) { this.cover.visible = on; }
+
+  override get outflow() { return this.closed ? 0 : super.outflow; }
+}
+
 /** A vessel from the catalogue that empties through its tip. */
 export abstract class TipItem extends TipVessel {
   /** What it is sold as, in mL. */

@@ -43,6 +43,14 @@ export function reshaped(profile: Profile, move: (point: Vector3) => void, way: 
   });
 }
 
+/** Turns an outline whose part beyond `round` metres from the axis becomes a hexagon with soft corners, `flat` metres wide to each side. */
+export const sixSided = (profile: Profile, round: number, flat: number) => reshaped(profile, (point) => {
+  const turn = Math.atan2(point.z, point.x), out = Math.max(0, (Math.hypot(point.x, point.z) - round) / (flat - round));
+  const sides = [0, 1, 2].reduce((sum, i) => sum + Math.abs(Math.cos(turn - (i * Math.PI) / 3)) ** 14, 0), stretch = 1 + (sides ** (-1 / 14) - 1) * out;
+  point.x *= stretch;
+  point.z *= stretch;
+});
+
 export function seeThroughMesh(shape: BufferGeometry, { front, back, fit }: Faces) {
   if (fit && shape instanceof LatheGeometry) shape = new LatheGeometry(fit(shape.parameters.points), 64);
   const far = new Mesh(shape, back), near = new Mesh(shape, front);

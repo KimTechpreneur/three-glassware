@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Mesh, type BufferGeometry, type MeshStandardMaterial } from "three";
-import { Beaker, Burette, ConicalFlask, MeasuringCylinder, Pipette, TestTube, type Profile } from "../src/index.ts";
+import { Beaker, Burette, ConicalFlask, MeasuringCylinder, Pipette, RoundBottomFlask, TestTube, VolumetricFlask, type Profile } from "../src/index.ts";
 
 const items = () => [
   ...([50, 100, 150, 250, 400, 600, 1000] as const).map((size) => new Beaker(size)),
   ...([50, 100, 250, 500, 1000] as const).map((size) => new ConicalFlask(size)),
   ...([20, 70, 100] as const).map((size) => new TestTube(size)),
   ...([25, 50, 100, 250, 500, 1000] as const).map((size) => new MeasuringCylinder(size)),
+  ...([50, 100, 250, 500, 1000] as const).map((size) => new VolumetricFlask(size)),
+  ...([50, 100, 250, 500, 1000, 2000] as const).map((size) => new RoundBottomFlask(size)),
   new Burette(), new Pipette(),
 ];
 type Item = ReturnType<typeof items>[number];
@@ -68,6 +70,26 @@ test("measuring cylinders keep to the sizes of ISO 4788", () => {
     const item = new MeasuringCylinder(Number(size) as 100), floor = item.level, top = lines(item).at(-1)!, rim = item.outlet.y;
     assert.ok((top - floor) * 1000 >= scale && rim * 1000 <= height && (rim - top) * 1000 >= gap, named(item));
   }
+});
+
+test("a volumetric flask holds its size at the ring, well inside the neck", () => {
+  for (const size of [50, 100, 250, 500, 1000] as const) {
+    const flask = new VolumetricFlask(size), { inside } = flask as unknown as { inside: Profile };
+    agrees(flask, [size]);
+    // ISO 1042 keeps the ring 10 mm, or 15 mm from 500 mL on, away from where the neck changes.
+    const [ring] = lines(flask), neck = Math.min(...inside.filter(([, y]) => Math.abs(y - ring) < 0.05).map(([r]) => r)), room = size < 500 ? 0.01 : 0.015;
+    for (const [r, y] of inside) if (Math.abs(y - ring) < room) assert.ok(Math.abs(r - neck) < 1e-5, named(flask));
+  }
+});
+
+test("a stopper keeps the liquid in, and clones keep the stopper", () => {
+  const flask = new VolumetricFlask();
+  flask.volume = 100;
+  flask.rotation.z = Math.PI / 2;
+  assert.ok(flask.outflow > 0);
+  flask.closed = true;
+  assert.equal(flask.outflow, 0);
+  assert.equal(flask.clone().closed, true);
 });
 
 test("curves in the glass never fold back on themselves", () => {
