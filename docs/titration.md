@@ -2,7 +2,7 @@
 
 In a titration you find out how strong an acid is. You add a base of known strength, drop by drop, until the colour changes. Then you read the burette and do one line of maths.
 
-At the end of this page you have the whole experiment in your browser, with a real tap to turn and a real answer to find. It takes about 65 lines. If this is your first scene, do [Getting started](getting-started.md) first.
+At the end of this page you have the whole experiment in your browser, with a real tap to turn and a real answer to find. It takes about 50 lines of code. If this is your first scene, do [Getting started](getting-started.md) first.
 
 > This is a model for teaching with pictures. Do not use it to choose amounts, strengths or safety measures for a real laboratory.
 
