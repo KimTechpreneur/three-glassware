@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>three-glassware</title>
+    <meta name="description" content="Lab glassware for Three.js that fills, pours and drips by real volume.">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <main>
+      <canvas id="view" role="img" aria-label="3D lab glassware. Drag to turn, pinch or scroll to zoom."></canvas>
+      <section class="panel">
+        <header>
+          <h1>three-glassware</h1>
+          <p>Lab glassware for Three.js that fills, pours and drips by real volume.</p>
+        </header>
+        <nav id="stations" aria-label="Glassware"></nav>
+        <div class="controls">
+          <output id="reading" for="slider"></output>
+          <label for="slider" id="slider-name"></label>
+          <input id="slider" type="range" min="0" max="1" step="0.005">
+          <div class="row">
+            <div id="colours" role="group" aria-label="Liquid colour"></div>
+            <button id="refill" type="button">Reset</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
