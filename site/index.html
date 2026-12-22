@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <!--head-->
+    <script>
+      {
+        const { dataset } = document.documentElement, { theme, liquid } = localStorage;
+        dataset.theme = theme ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        dataset.liquid = liquid ?? "pink";
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"><!--page--></div>
+    <script type="module" src="/src/entry-client.tsx"></script>
+  </body>
+</html>
