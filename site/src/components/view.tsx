@@ -1,0 +1,91 @@
+import { useContext, useEffect, useRef, type HTMLAttributes, type KeyboardEvent, type PointerEvent } from "react";
+import { to } from "@/lib/base.ts";
+import { cn } from "@/lib/cn.ts";
+import type { Act } from "@/stage/act.ts";
+import { StageContext } from "@/stage/open-stage.ts";
+
+/** How far the mouse alone looks round the items, and a drag over the height of the view, in radians. */
+const GLANCE = 0.22;
+const DRAG = 3.2;
+const KEYS: Record<string, [yaw: number, pitch: number]> = { ArrowLeft: [0.2, 0], ArrowRight: [-0.2, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] };
+
+interface Props<A extends Act> {
+  /** Loads the act. It runs once, when the view comes near the screen. */
+  act: () => Promise<A>;
+  /** Name of the picture in `public/stills` that shows until the act plays, and always without WebGL. */
+  still: string;
+  /** What the picture shows, for people who cannot see it. */
+  label: string;
+  /** Lets people turn the items with a drag or the arrow keys, instead of a glance with the mouse. */
+  turns?: boolean;
+  className?: string;
+  onAct?: (act: A) => void;
+}
+
+/** A window onto the stage. Its size and place on the page decide where the act is drawn. */
+export function View<A extends Act>({ act: load, still, label, turns, className, onAct }: Props<A>) {
+  const box = useRef<HTMLDivElement>(null), act = useRef<A>(null), stage = useContext(StageContext);
+
+  useEffect(() => {
+    let stop: (() => void) | undefined, gone = false;
+    stage?.then((open) => {
+      if (!open || gone) return;
+      stop = open.show(box.current!, async () => {
+        act.current = await load();
+        onAct?.(act.current);
+        return act.current;
+      });
+    });
+    return () => {
+      gone = true;
+      stop?.();
+    };
+    // `act` and `onAct` are written inline by every page and never change what they do.
+  }, [stage]);
+
+  return (
+    <div
+      ref={box} aria-label={turns ? `${label} Turn it with the arrow keys.` : label}
+      className={cn("group/view relative", className)}
+      {...(turns ? turning(act) : glancing(act))}
+    >
+      <img
+        src={to(`stills/${still}.webp`)} alt="" loading="lazy" decoding="async"
+        className="absolute inset-0 size-full object-contain transition-opacity duration-500 group-data-live/view:opacity-0"
+      />
+    </div>
+  );
+}
+
+type Holder = { readonly current: Act | null };
+
+const glancing = (act: Holder): HTMLAttributes<HTMLElement> => ({
+  role: "img",
+  onPointerMove: ({ currentTarget, clientX, clientY }) => {
+    const { left, top, width, height } = currentTarget.getBoundingClientRect();
+    act.current?.look((0.5 - (clientX - left) / width) * GLANCE, ((clientY - top) / height - 0.5) * GLANCE);
+  },
+  onPointerLeave: () => act.current?.look(0, 0),
+});
+
+function turning(act: Holder): HTMLAttributes<HTMLElement> & { "data-turns": "" } {
+  const by = (yaw: number, pitch: number) => {
+    const { yaw: from, pitch: tilt } = act.current?.looking ?? { yaw: 0, pitch: 0 };
+    act.current?.look(from + yaw, Math.min(1.2, Math.max(-0.1, tilt + pitch)));
+  };
+  return {
+    role: "application",
+    tabIndex: 0,
+    "data-turns": "",
+    onPointerDown: (event: PointerEvent) => event.currentTarget.setPointerCapture(event.pointerId),
+    onPointerMove: ({ buttons, movementX, movementY, currentTarget: { clientHeight } }: PointerEvent) => {
+      if (buttons) by((-movementX / clientHeight) * DRAG, (movementY / clientHeight) * DRAG);
+    },
+    onKeyDown: (event: KeyboardEvent) => {
+      const step = KEYS[event.key];
+      if (!step) return;
+      event.preventDefault();
+      by(...step);
+    },
+  };
+}

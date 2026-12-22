@@ -1,0 +1,88 @@
+import { EventDispatcher, MathUtils, PerspectiveCamera, Scene, Vector3, type Texture } from "three";
+import { inkMarks } from "./marks.ts";
+import { Spring } from "./spring.ts";
+
+/** What the camera sees: a box of `width` by `height` metres round a middle, from angles in radians, and how strong the light is. */
+export interface Shot { x: number; y: number; z: number; width: number; height: number; yaw: number; pitch: number; light: number }
+
+const FIRST: Shot = { x: 0, y: 0, z: 0, width: 0.02, height: 0.2, yaw: 0.12, pitch: 0.1, light: 1 };
+/** A long lens, so tall glass does not lean. In radians. */
+export const LENS = (16 * Math.PI) / 180;
+
+/** A scene that the stage plays inside one element of the page. */
+export abstract class Act extends EventDispatcher<{ frame: object; wake: object }> {
+  readonly scene = new Scene();
+  readonly camera = new PerspectiveCamera(16, 1, 0.01, 30);
+  /** True while nothing may move by itself. */
+  protected calm = false;
+  private readonly shot = Object.fromEntries(Object.entries(FIRST).map(([key, value]) => [key, new Spring(value, 5)])) as Record<keyof Shot, Spring>;
+  private readonly glance = { yaw: new Spring(0, 7), pitch: new Spring(0, 7) };
+
+  /** Moves the items on and says whether they want another frame. */
+  protected abstract play(seconds: number): boolean;
+
+  /** Takes the pose for still pictures. */
+  protected rest() {}
+
+  /** Holds everything still, for people who turned motion off, or lets it play. */
+  hold(calm: boolean) {
+    this.calm = calm;
+    if (calm) this.rest();
+    this.wake();
+  }
+
+  /** Puts the act in a studio and prints the marks on its glass so that they can be read there. */
+  light(studio: Texture, dark: boolean) {
+    this.scene.environment = studio;
+    inkMarks(this.scene, dark ? "#f2f7f5" : "#0b1640");
+    this.wake();
+  }
+
+  /** Glides the camera and the light to a new shot. */
+  direct(shot: Partial<Shot>) {
+    for (const [key, value] of Object.entries(shot)) this.shot[key as keyof Shot].goal = value;
+    this.wake();
+  }
+
+  /** Goes to a new shot at once. */
+  cut(shot: Partial<Shot>) {
+    for (const [key, value] of Object.entries(shot)) this.shot[key as keyof Shot].jump(value);
+    this.wake();
+  }
+
+  /** Looks round the items, on top of the shot. */
+  look(yaw: number, pitch: number) {
+    this.glance.yaw.goal = yaw;
+    this.glance.pitch.goal = pitch;
+    this.wake();
+  }
+
+  /** Where `look` is heading. */
+  get looking() { return { yaw: this.glance.yaw.goal, pitch: this.glance.pitch.goal }; }
+
+  /** Asks the stage for a new frame. */
+  wake() {
+    this.dispatchEvent({ type: "wake" });
+  }
+
+  dispose() {
+    for (const item of this.scene.children) (item as { dispose?: () => void }).dispose?.();
+  }
+
+  update(seconds: number) {
+    const gliding = [...Object.values(this.shot), ...Object.values(this.glance)].filter((spring) => spring.step(seconds)).length > 0;
+    return this.play(seconds) || gliding;
+  }
+
+  /** Points the camera for a view of this many pixels. */
+  frame(width: number, height: number) {
+    const { shot, glance, camera } = this, aspect = width / height;
+    const tall = Math.max(shot.height.value, shot.width.value / aspect), away = tall / 2 / Math.tan(LENS / 2);
+    const pitch = MathUtils.clamp(shot.pitch.value + glance.pitch.value, 0, 1.4), middle = new Vector3(shot.x.value, shot.y.value, shot.z.value);
+    camera.position.setFromSphericalCoords(away, Math.PI / 2 - pitch, shot.yaw.value + glance.yaw.value).add(middle);
+    camera.lookAt(middle);
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+    this.scene.environmentIntensity = shot.light.value;
+  }
+}
