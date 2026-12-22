@@ -16,6 +16,7 @@
     "build:demo": "vite build demo",
     "typecheck": "tsc",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:property": "node --experimental-strip-types --test tests/property/*.test.ts",
     "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "peerDependencies": {
