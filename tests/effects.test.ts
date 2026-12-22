@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Color, type InterleavedBufferAttribute, type InstancedBufferGeometry } from "three";
 import "./canvas.ts";
-import { Beaker, Bubbles, ConicalFlask, Plume, type Vessel } from "../src/index.ts";
+import { Beaker, Bubbles, ConicalFlask, Plume, Precipitate, type Vessel } from "../src/index.ts";
+import { levelOf } from "../src/volume.ts";
 
 function fizz(vessel: Vessel, rate: number, frame: number, seconds = 2) {
   const bubbles = new Bubbles(vessel, 3);
@@ -88,4 +89,43 @@ test("a plume is not drawn once it has spread", () => {
   assert.ok(plume.visible);
   wait(plume, 8);
   assert.ok(!plume.visible);
+});
+
+/** Makes `cm3` of solid and gives it `seconds` to sink. */
+function sink(vessel: Vessel, cm3: number, seconds: number, frame = 1 / 60) {
+  const solid = new Precipitate(vessel);
+  solid.form(cm3);
+  for (let i = 0; i < Math.round(seconds / frame); i++) solid.update(frame);
+  return solid;
+}
+
+const bed = (solid: Precipitate) => solid["uniforms"].uBed.value as number;
+
+test("solid settles into a bed as high as its volume fills the vessel", () => {
+  for (const vessel of [half(new Beaker()), half(new ConicalFlask())]) {
+    const solid = sink(vessel, 10, 120);
+    assert.ok(Math.abs(bed(solid) - levelOf(vessel["inside"], 10)) < 2e-5);
+    assert.ok(Math.abs(solid.amount - 10) < 1e-3);
+  }
+});
+
+test("no solid is lost while it sinks, and little has landed at the start", () => {
+  const early = sink(half(new Beaker()), 10, 2), floor = levelOf(early.vessel["inside"], 0);
+  assert.ok(Math.abs(early.amount - 10) < 1e-3);
+  assert.ok(bed(early) - floor < (bed(sink(half(new Beaker()), 10, 120)) - floor) / 3);
+});
+
+test("solid sinks alike at any frame rate", () => {
+  assert.ok(Math.abs(bed(sink(half(new Beaker()), 10, 10, 1 / 30)) - bed(sink(half(new Beaker()), 10, 10, 1 / 120))) < 1e-6);
+});
+
+test("liquid that comes in makes its share of solid", () => {
+  const beaker = half(new Beaker()), solid = new Precipitate(beaker);
+  beaker.receive(10, new Color("white"));
+  solid.update(1 / 60);
+  assert.ok(!solid.visible);
+  solid.share = 0.2;
+  beaker.receive(10, new Color("white"));
+  solid.update(1 / 60);
+  assert.ok(solid.visible && Math.abs(solid.amount - 2) < 1e-6);
 });

@@ -36,9 +36,9 @@ export const CLOUD = /* glsl */ `
   uniform vec3 uTint;
   float cloudOf(vec3 tint) { return clamp((0.9 - min(tint.r, min(tint.g, tint.b))) * 4.0, 0.0, 1.0); }`;
 
-/** GLSL that lights a haze: evenly from every side and without shine, which is also much cheaper than a solid. */
+/** GLSL that lights a haze: softly, round to its far side and without shine, which is also much cheaper than a solid. */
 export const HAZE = /* glsl */ `
   #undef RE_IndirectSpecular
   #undef RE_Direct
-  #define RE_Direct(from, position, face, eyeward, coat, material, sum) sum.directDiffuse += from.color * diffuseColor.rgb * 0.16
+  #define RE_Direct(from, position, face, eyeward, coat, material, sum) sum.directDiffuse += from.color * diffuseColor.rgb * (0.16 + 0.16 * dot(face, from.direction))
 `;
