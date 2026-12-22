@@ -47,7 +47,7 @@ export function Drops({ className }: { className?: string }) {
   );
 }
 
-const beaker = () => specimen(ITEMS[0]);
+const beaker = () => specimen(ITEMS[0], ITEMS[0].view);
 
 /** A beaker to tip. */
 export function Level({ className }: { className?: string }) {

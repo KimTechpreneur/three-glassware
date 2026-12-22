@@ -38,13 +38,14 @@
 
   --size-ending: clamp(4.875rem, 2.65rem + 9.5vw, 10.25rem);
   --size-display: clamp(2.625rem, 1.78rem + 3.6vw, 5rem);
+  --size-item: clamp(2.625rem, 2.2rem + 1.7vw, 3.75rem);
   --size-title: clamp(2.0625rem, 1.64rem + 1.79vw, 3.25rem);
   --size-heading: 1.25rem;
   --size-number: clamp(1.5rem, 1.28rem + 0.94vw, 2.125rem);
   --size-lead: clamp(1.0625rem, 1rem + 0.28vw, 1.25rem);
   --size-body: clamp(1.0625rem, 1.04rem + 0.1vw, 1.125rem);
   --size-small: 1rem;
-  --size-code: 0.9375rem;
+  --size-code: clamp(0.8125rem, 0.75rem + 0.27vw, 0.9375rem);
 
   --gutter: 1.25rem;
   --section: 7.5rem;

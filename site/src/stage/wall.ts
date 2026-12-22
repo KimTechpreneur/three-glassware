@@ -19,12 +19,14 @@ export class Wall extends Mesh<PlaneGeometry, ShaderMaterial> {
     pool: { value: new Vector2() }, poolGlow: { value: 1 },
     spot: { value: new Vector2() }, spotGlow: { value: 0 },
     /** The beaker on the wall: its place, the turn as sine and cosine, and the height of its surface. */
-    beaker: { value: new Vector4(0, 0, 0, 1) }, surface: { value: 0 },
+    beaker: { value: new Vector4(9, 9, 0, 1) }, surface: { value: 0 },
     /** The tube on the wall: its middle, half its width, its top and its surface. */
     tube: { value: new Vector4(1, 1, 0, 0) },
     liquid: { value: new Color() },
     /** Where the light has to end, in pixels from the bottom of the canvas, and how sharp the canvas is. */
     ceiling: { value: 1e6 }, ratio: { value: 1 },
+    /** How far from the edges of the view the light fades, as a share of half its size. */
+    edge: { value: 0 },
     /** Moves the net of light that ripples throw. */
     time: { value: 0 }, stir: { value: 0 },
   };
@@ -35,13 +37,14 @@ export class Wall extends Mesh<PlaneGeometry, ShaderMaterial> {
       uniforms: this.uniforms,
       depthWrite: false,
       toneMapped: false,
-      vertexShader: "varying vec2 at; void main() { vec4 p = modelMatrix * vec4(position, 1.0); at = p.xy; gl_Position = projectionMatrix * viewMatrix * p; }",
+      vertexShader: "varying vec2 at; varying vec4 seen; void main() { vec4 p = modelMatrix * vec4(position, 1.0); at = p.xy; seen = gl_Position = projectionMatrix * viewMatrix * p; }",
       fragmentShader: `
         uniform vec3 page, lamp, liquid;
         uniform vec2 pool, spot;
         uniform vec4 beaker, tube;
-        uniform float share, gather, poolGlow, spotGlow, surface, ceiling, ratio, time, stir;
+        uniform float share, gather, poolGlow, spotGlow, surface, ceiling, ratio, time, stir, edge;
         varying vec2 at;
+        varying vec4 seen;
 
         // Light of a large lamp on a wall: flat in the middle, then falling with the square of the distance.
         float light(vec2 from, vec2 size) { vec2 d = (at - from) / size; float k = 1.0 / (1.0 + dot(d, d)); return k * k; }
@@ -68,6 +71,8 @@ export class Wall extends Mesh<PlaneGeometry, ShaderMaterial> {
           passed *= 1.0 - 0.4 * shaded;
           passed = mix(passed, tint * (1.6 + 5.0 * exp(-across * across * 6.0)), shaded * smoothstep(0.006, -0.006, at.y - tube.w));
 
+          vec2 rim = smoothstep(0.0, max(edge, 1e-4), 1.0 - abs(seen.xy / seen.w));
+          glow *= rim.x * rim.y;
           vec3 colour = page * (1.0 - share * min(glow, 1.0)) + lamp * glow * passed * smoothstep(0.0, 150.0, ceiling - gl_FragCoord.y / ratio);
           gl_FragColor = vec4(colour, 1.0);
           #include <colorspace_fragment>

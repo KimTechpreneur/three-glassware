@@ -13,7 +13,7 @@ const ABOUT = "Beakers, flasks, burettes and pipettes for Three.js. Set a volume
 export const ROUTES: Route[] = [
   { path: "", title: "three-glassware: lab glassware for Three.js", description: ABOUT, page: <Home /> },
   ...ITEMS.map((item) => ({
-    path: `items/${item.slug}/`, title: `${item.title} for Three.js · three-glassware`, description: item.line, page: <ItemPage item={item} />,
+    path: `items/${item.slug}/`, title: `${item.title} · three-glassware`, description: item.description, page: <ItemPage item={item} />,
   })),
   { path: "kit/", title: "Components · three-glassware", description: "Every part of this site in all its states.", page: <Kit />, hidden: true },
   { path: "404.html", title: "Not found · three-glassware", description: ABOUT, page: <Missing />, hidden: true },

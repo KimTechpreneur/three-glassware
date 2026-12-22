@@ -25,6 +25,9 @@
   --text-display: var(--size-display);
   --text-display--line-height: 0.98;
   --text-display--letter-spacing: -0.022em;
+  --text-item: var(--size-item);
+  --text-item--line-height: 1;
+  --text-item--letter-spacing: -0.022em;
   --text-title: var(--size-title);
   --text-title--line-height: 1.05;
   --text-title--letter-spacing: -0.022em;

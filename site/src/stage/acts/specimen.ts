@@ -1,8 +1,13 @@
-import { Vector3 } from "three";
+import { Vector3, type Texture } from "three";
 import { Beaker, OpenVessel, Pour, type Burette, type Pipette, type Vessel } from "three-glassware";
 import { Act } from "../act.ts";
 import { Ground } from "../ground.ts";
+import { pourAngle } from "../pour-angle.ts";
 import { Spring } from "../spring.ts";
+import { Wall } from "../wall.ts";
+
+/** The part of an item to show, in metres, and whether there is a lit wall behind it. */
+export interface SpecimenView { height: number; y: number; lamp?: boolean }
 
 const Z = new Vector3(0, 0, 1);
 
@@ -15,9 +20,10 @@ export class Specimen extends Act {
   private readonly middle: Vector3;
   /** Catches what falls, out of sight, so a drop has somewhere to go. */
   private readonly pour?: Pour;
+  private readonly wall?: Wall;
 
-  /** `marked` is what the item is marked to, in mL, and `height` and `y` are the part of it to show, in metres. */
-  constructor(vessel: Vessel, marked: number, view: { height: number; y: number }) {
+  /** `marked` is what the item is marked to, in mL. */
+  constructor(vessel: Vessel, marked: number, view: SpecimenView) {
     super();
     this.vessel = vessel;
     this.marked = marked;
@@ -32,11 +38,25 @@ export class Specimen extends Act {
       this.pour = new Pour(vessel, below);
       this.scene.add(this.pour);
     }
+    if (view.lamp) {
+      this.wall = new Wall();
+      this.wall.uniforms.pool.value.set(view.height * 0.12, view.y + view.height * 0.08);
+      this.wall.uniforms.edge.value = 0.5;
+      this.scene.add(this.wall);
+    }
     this.level();
+  }
+
+  override light(studio: Texture, dark: boolean) {
+    super.light(studio, dark);
+    if (this.wall) this.wall.dark = dark;
   }
 
   /** What the marks say it holds, in mL. */
   get volume() { return "reading" in this.vessel ? this.marked - (this.vessel as Burette).reading : this.vessel.volume; }
+
+  /** The furthest it can be tipped without pouring, in radians. */
+  get steepest() { return this.vessel instanceof OpenVessel ? pourAngle(this.vessel) : 0; }
 
   /** Glides to a share of what it is marked to, from 0 to 1. */
   fill(share: number) {
@@ -46,7 +66,7 @@ export class Specimen extends Act {
     this.wake();
   }
 
-  /** Tips it, in radians, round the middle of the view. */
+  /** Tips it, in radians, and lifts it off the bench. */
   tip(radians: number) {
     this.tilt.goal = radians;
     this.wake();
@@ -75,6 +95,7 @@ export class Specimen extends Act {
     this.pour?.update(seconds);
     vessel.rotation.z = this.tilt.value;
     vessel.position.copy(middle).applyAxisAngle(Z, this.tilt.value).negate().add(middle);
+    vessel.position.y += Math.sin(this.tilt.value) * 0.03;
     return filling || turning || (!!this.pour && vessel.outflow > 0);
   }
 
