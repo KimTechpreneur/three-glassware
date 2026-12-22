@@ -15,6 +15,7 @@
     "dev": "vite demo",
     "build": "tsc -p tsconfig.build.json",
     "build:demo": "vite build demo",
+    "build:site": "vite build site --base=./",
     "typecheck": "tsc",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "test:property": "node --experimental-strip-types --test tests/property/*.test.ts",
