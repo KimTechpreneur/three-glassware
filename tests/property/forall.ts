@@ -20,10 +20,10 @@ function* simpler(value: unknown): Generator<unknown> {
       if (String(next).length < String(value).length) yield next;
     return;
   }
-  if (Array.isArray(value)) for (let i = 0; i < value.length; i++) yield value.toSpliced(i, 1);
+  if (Array.isArray(value)) for (let i = 0; i < value.length; i++) yield value.filter((_, at) => at !== i);
   if (typeof value !== "object" || value === null) return;
   for (const [key, part] of Object.entries(value))
-    for (const next of simpler(part)) yield Array.isArray(value) ? value.with(Number(key), next) : { ...value, [key]: next };
+    for (const next of simpler(part)) yield Array.isArray(value) ? value.map((own, at) => (at === Number(key) ? next : own)) : { ...value, [key]: next };
 }
 
 function failure<T>(example: T, check: (example: T) => void) {
