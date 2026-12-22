@@ -17,7 +17,7 @@ export abstract class TipVessel extends Vessel {
   get open() { return this.opened; }
   set open(share: number) { this.opened = Math.min(1, Math.max(0, share)); }
 
-  get outflow() { return this.volume > 0 ? this.opened * this.fastest : 0; }
+  get outflow() { return this.volume > 0 && this.stance().up > 0 ? this.opened * this.fastest : 0; }
 
   get outlet() { return this.getWorldPosition(new Vector3()); }
 }

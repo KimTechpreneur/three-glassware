@@ -27,7 +27,7 @@ export abstract class Vessel extends Group {
   /** Volume of liquid inside, in cm³. */
   get volume() { return this.held; }
   set volume(cm3: number) {
-    this.held = Math.min(this.capacity, Math.max(0, cm3));
+    this.held = Math.min(this.capacity, cm3 > 0 ? cm3 : 0);
     this.contents.visible = this.held > 0;
   }
 
@@ -73,7 +73,7 @@ export abstract class Vessel extends Group {
   protected stance() {
     this.updateWorldMatrix(true, false);
     const e = this.matrixWorld.elements, unit = Math.hypot(e[4], e[5], e[6]);
-    return { up: e[5] / unit, unit, y: e[13] };
+    return { up: unit ? e[5] / unit : 1, unit, y: e[13] };
   }
 
   private settle() {

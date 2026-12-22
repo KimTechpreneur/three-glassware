@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Color } from "three";
+import "./canvas.ts";
 import { Beaker, Burette, ConicalFlask, Pipette, Pour } from "../src/index.ts";
-
-// Printed scales need a canvas, which Node does not have.
-const pen = new Proxy({}, { get: () => () => {}, set: () => true });
-Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => pen }) } });
 
 const near = (got: number, want: number, within: number) => assert.ok(Math.abs(got - want) <= within, `${got} is not ${want}`);
 
