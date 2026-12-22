@@ -13,7 +13,16 @@
   "bugs": "https://github.com/KimTechpreneur/three-glassware/issues",
   "type": "module",
   "sideEffects": false,
-  "exports": "./dist/index.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "default": "./dist/react/index.js"
+    }
+  },
   "types": "./dist/index.d.ts",
   "files": ["dist"],
   "scripts": {
@@ -25,11 +34,25 @@
     "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "peerDependencies": {
+    "@react-three/fiber": "^8.0.0 || ^9.0.0",
+    "react": ">=18.0.0",
     "three": ">=0.160.0"
   },
+  "peerDependenciesMeta": {
+    "@react-three/fiber": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/test-renderer": "^9.1.1",
     "@types/node": "^22.0.0",
+    "@types/react": "^19.3.4",
     "@types/three": "^0.188.0",
+    "react": "^19.3.1",
     "three": "^0.188.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5"
