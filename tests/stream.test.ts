@@ -21,6 +21,12 @@ function overTap(open: number, height = 0.2) {
   return { burette, flask, pour: new Pour(burette, flask) };
 }
 
+/** Radius of a tap's tip in metres, and the speed of the liquid in it. */
+function tipOf(burette: Burette) {
+  const bore = burette["inside"][0][0];
+  return { bore, speed: (burette.outflow * 1e-6) / (Math.PI * bore ** 2) };
+}
+
 /** The points that are drawn of a stream's skin, in world space. */
 function skin(pour: Object3D) {
   const mesh = pour.children[0].children[0] as Mesh, { index, attributes: { position }, drawRange } = mesh.geometry;
@@ -44,11 +50,11 @@ test("a stream goes from the outlet to the surface inside a moved group", () => 
 });
 
 test("a stream narrows as it falls faster", () => {
-  const { burette, pour } = overTap(0.5);
+  const { burette, pour } = overTap(0.5), { bore, speed } = tipOf(burette);
   run(pour, 1);
-  const wide = (from: number, to: number) =>
-    Math.max(...skin(pour).filter(({ y }) => y < burette.position.y - from && y > burette.position.y - to).map(({ x }) => Math.abs(x)));
-  assert.ok(wide(0.09, 0.11) < wide(0, 0.01) * 0.9);
+  const wide = Math.max(...skin(pour).filter(({ y }) => Math.abs(burette.position.y - y - 0.05) < 0.005).map(({ x }) => Math.abs(x)));
+  const want = bore * Math.sqrt(speed / Math.sqrt(speed ** 2 + 19.62 * 0.05));
+  assert.ok(Math.abs(wide / want - 1) < 0.05, `${wide} is not ${want}`);
 });
 
 test("liquid leaves a narrow tip no faster than it falls", () => {
@@ -76,16 +82,16 @@ test("a stream has a head that falls and a tail that lets go", () => {
 });
 
 test("a stream that stops and starts again leaves a gap", () => {
-  const { burette, pour } = overTap(0.5), speed = (burette.outflow * 1e-6) / (Math.PI * burette["inside"][0][0] ** 2);
+  const { burette, pour } = overTap(0.5), { speed } = tipOf(burette);
   const fallenIn = (seconds: number) => speed * seconds + 4.905 * seconds ** 2;
-  for (const [open, seconds] of [[0.5, 0.2], [0, 0.05], [0.5, 1 / 60]]) {
+  for (const [open, seconds] of [[0.5, 0.2], [0, 1 / 30], [0.5, 1 / 60]]) {
     burette.open = open;
     run(pour, seconds);
   }
-  const wide = skin(pour).filter(({ x }) => Math.abs(x) > 1e-6).map(({ y }) => burette.outlet.y - y);
-  const [low, high] = [fallenIn(1 / 60) + 0.002, fallenIn(0.05) - 0.002];
-  assert.ok(wide.some((fallen) => fallen < low) && wide.some((fallen) => fallen > high));
-  assert.ok(!wide.some((fallen) => fallen > low && fallen < high));
+  const drawn = [...skin(pour).filter(({ x }) => Math.abs(x) > 1e-6), ...balls(pour)].map(({ y }) => burette.outlet.y - y);
+  const [low, high] = [fallenIn(1 / 60) + 0.002, fallenIn(1 / 30) - 0.002];
+  assert.ok(drawn.some((fallen) => fallen < low) && drawn.some((fallen) => fallen > high));
+  assert.ok(!drawn.some((fallen) => fallen > low && fallen < high));
 });
 
 test("a long thin stream breaks into drops and a short one does not", () => {
