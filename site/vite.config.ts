@@ -9,7 +9,7 @@ const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 export default defineConfig({
   base: "/three-glassware/",
-  plugins: [react(), tailwind(), snippets(), registry(at("../registry"))],
+  plugins: [react(), tailwind(), snippets(), registry(at("../registry/dist/r"))],
   resolve: {
     alias: { "@": at("src"), "three-glassware": at("../src/index.ts") },
     // The kit sits outside this folder and must share our copy.
