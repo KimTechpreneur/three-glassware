@@ -1,0 +1,71 @@
+import { Color, type BufferGeometry, type Object3D } from "three";
+import { OpenVessel } from "./open-vessel.ts";
+import type { Blown } from "./outline.ts";
+import { inked } from "./print.ts";
+import { TipVessel } from "./tip-vessel.ts";
+
+/** What equal items share: outlines, shapes of the parts, and the print. */
+export interface Design extends Blown { parts?: Object3D[]; print?: BufferGeometry }
+
+/** A blue between light and dark, so that marks read on both. */
+const INK = "#3b82d6";
+
+/** Keeps what `make` gives for each size, so that ten equal items take little more memory than one. */
+export function remembered<Size = void, Result = unknown>(make: (size: Size) => Result) {
+  const known = new Map<Size, Result>();
+  return (size: Size) => {
+    const result = known.get(size) ?? make(size);
+    known.set(size, result);
+    return result;
+  };
+}
+
+/** One item's own copies of the parts. The copies share their shapes. */
+const copies = ({ parts = [], print }: Design, marks: Color) => [...parts.map((part) => part.clone()), ...(print ? [inked(print, marks)] : [])];
+
+/** An open vessel from the catalogue. */
+export abstract class OpenItem extends OpenVessel {
+  /** What it is sold as, in mL. */
+  readonly size: number;
+  /** Colour of the printed marks. Change it in place, like `color`. */
+  readonly marks = new Color(INK);
+
+  constructor(size: number, design: Design) {
+    super(design.inside, design.wall, design.lip);
+    this.size = size;
+    for (const part of copies(design, this.marks)) this.build(part);
+  }
+
+  override copy(source: this, recursive = true) {
+    this.marks.copy(source.marks);
+    return super.copy(source, recursive);
+  }
+
+  override clone(recursive = true) {
+    return new (this.constructor as new (size: number) => this)(this.size).copy(this, recursive);
+  }
+}
+
+/** A vessel from the catalogue that empties through its tip. */
+export abstract class TipItem extends TipVessel {
+  /** What it is sold as, in mL. */
+  readonly size: number;
+  /** Colour of the printed marks. Change it in place, like `color`. */
+  readonly marks = new Color(INK);
+
+  /** `fastest` is the flow when fully open, in cm³ per second. */
+  constructor(size: number, design: Design, fastest: number) {
+    super(design.inside, fastest);
+    this.size = size;
+    for (const part of copies(design, this.marks)) this.build(part);
+  }
+
+  override copy(source: this, recursive = true) {
+    this.marks.copy(source.marks);
+    return super.copy(source, recursive);
+  }
+
+  override clone(recursive = true) {
+    return new (this.constructor as new (size: number) => this)(this.size).copy(this, recursive);
+  }
+}

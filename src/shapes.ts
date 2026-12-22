@@ -1,19 +1,47 @@
-import {
-  CylinderGeometry, DoubleSide, LatheGeometry, Mesh, MeshBasicMaterial, TorusGeometry, Vector2, type BufferGeometry,
-  type Material, type Texture,
-} from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { GLASS, drawn, type Faces } from "./materials.ts";
+import { LatheGeometry, Mesh, Vector2, Vector3, type BufferGeometry, type Material } from "three";
+import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { GLASS, type Faces } from "./materials.ts";
+import { outline, stepsFor, type Corner } from "./outline.ts";
 import type { Profile } from "./volume.ts";
-
-const INK = "#0b1640";
-const PRINT = "#f7f9ff";
-const FONT = "system-ui, sans-serif";
 
 /** What is further inside is drawn first. */
 const ORDER = { farGlass: 0, liquid: 1, nearGlass: 2, print: 3 };
 
-export const turned = (profile: Profile, sides: number) => new LatheGeometry(profile.map(([r, h]) => new Vector2(r, h)), sides);
+/** Shapes by outline and by how they were made from it. Freeing one only frees the graphics chip, and what still uses it uploads it again. */
+const made = new WeakMap<Profile, Map<unknown, BufferGeometry>>();
+
+function once<Shape extends BufferGeometry>(profile: Profile, way: unknown, make: () => Shape) {
+  const shapes = made.get(profile) ?? new Map<unknown, BufferGeometry>(), shape = (shapes.get(way) as Shape | undefined) ?? make();
+  made.set(profile, shapes.set(way, shape));
+  return shape;
+}
+
+function lathe(profile: Profile, sides: number) {
+  const shape = new LatheGeometry(profile.map(([r, h]) => new Vector2(r, h)), sides), { normal } = shape.attributes;
+  // All sides meet on the axis, and a tip looks pinched unless they agree there.
+  for (let i = 0; i < normal.count; i++) if (profile[i % profile.length][0] < 1e-9) normal.setXYZ(i, 0, Math.sign(normal.getY(i)), 0);
+  return shape;
+}
+
+const roundEnough = (profile: Profile) => stepsFor(Math.max(...profile.map(([r]) => r)));
+
+/** Turns an outline round the y axis, with as many sides as its size needs. The same outline gives the same shape. */
+export const turned = (profile: Profile, sides = roundEnough(profile)) => once(profile, sides, () => lathe(profile, sides));
+
+/** Turns an outline and then moves its points, for glass that is not quite round. `way` stands for the move when shapes are shared. */
+export function reshaped(profile: Profile, move: (point: Vector3) => void, way: unknown = move) {
+  return once(profile, way, () => {
+    // Without these, the two ends of the turned shape join into one smooth surface.
+    const round = lathe(profile, Math.max(96, roundEnough(profile))).deleteAttribute("uv").deleteAttribute("normal");
+    const whole = mergeVertices(round, 1e-7), points = whole.getAttribute("position"), point = new Vector3();
+    for (let i = 0; i < points.count; i++) {
+      move(point.fromBufferAttribute(points, i));
+      points.setXYZ(i, point.x, point.y, point.z);
+    }
+    whole.computeVertexNormals();
+    return whole;
+  });
+}
 
 export function seeThroughMesh(shape: BufferGeometry, { front, back, fit }: Faces) {
   if (fit && shape instanceof LatheGeometry) shape = new LatheGeometry(fit(shape.parameters.points), 64);
@@ -24,82 +52,25 @@ export function seeThroughMesh(shape: BufferGeometry, { front, back, fit }: Face
   return far;
 }
 
-export const glass = (profile: Profile, sides: number) => seeThroughMesh(turned(profile, sides), GLASS);
-
-/** A solid cylinder that points along z, like the parts of a tap. */
-export function peg(radius: number, length: number, z: number, material: Material, sides = 24) {
-  const mesh = new Mesh(new CylinderGeometry(radius, radius, length, sides), material);
-  mesh.rotation.x = Math.PI / 2;
-  mesh.position.z = z;
-  return mesh;
+/** Ink lies outside the glass, so the far side of it is drawn first of all and the near side last. */
+export function printMesh(shape: BufferGeometry, { front, back }: Faces) {
+  const far = new Mesh(shape, back), near = new Mesh(shape, front);
+  far.renderOrder = ORDER.farGlass;
+  near.renderOrder = ORDER.print;
+  far.add(near);
+  return far;
 }
 
-export const block = (width: number, height: number, depth: number, round: number, material: Material) =>
-  new Mesh(new RoundedBoxGeometry(width, height, depth, 3, round), material);
+export const glass = (profile: Profile) => seeThroughMesh(turned(profile), GLASS);
 
-export function hoop(radius: number, thickness: number, y: number, material: Material) {
-  const mesh = new Mesh(new TorusGeometry(radius, thickness, 10, 40), material);
-  mesh.rotation.x = Math.PI / 2;
-  mesh.position.y = y;
-  return mesh;
-}
+/** A solid part turned from its corners, such as a stopper or a nut. */
+export const solid = (corners: readonly Corner[], material: Material) => new Mesh(turned(outline(corners)), material);
 
-/** Ink on the front of round glass between two heights, with the radius of the glass at each. */
-function print([topRadius, top]: Profile[number], [bottomRadius, bottom]: Profile[number], arc: number, map: Texture) {
-  const mesh = new Mesh(new CylinderGeometry(topRadius, bottomRadius, top - bottom, 24, 1, true, -arc / 2, arc),
-    new MeshBasicMaterial({ map, transparent: true, toneMapped: false, depthWrite: false, side: DoubleSide, forceSinglePass: true }));
-  mesh.position.y = (top + bottom) / 2;
-  mesh.renderOrder = ORDER.print;
-  return mesh;
-}
-
-/** Volume lines, each at the height that `level` gives. */
-export function graduations(marks: number[], level: (volume: number) => number, top: Profile[number], bottom: Profile[number], arc: number) {
-  return print(top, bottom, arc, drawn(512, 512, (g) => {
-    g.strokeStyle = g.fillStyle = PRINT;
-    g.shadowColor = "rgba(11,22,64,.75)";
-    g.shadowBlur = 6;
-    g.lineWidth = 7;
-    g.font = `600 40px ${FONT}`;
-    g.textBaseline = "middle";
-    for (const volume of marks) {
-      const y = (512 * (top[1] - level(volume))) / (top[1] - bottom[1]);
-      g.beginPath();
-      g.moveTo(150, y);
-      g.lineTo(270, y);
-      g.stroke();
-      g.fillText(volume === marks.at(-1) ? `${volume} cm³` : String(volume), 290, y);
-    }
-  }));
-}
-
-/** A burette scale with a line every 0.1 cm³ and a number every 1 cm³, read downwards from 0. */
-export function fineScale(capacity: number, radius: number, top: number, bottom: number) {
-  const height = 4096, inside = (y: number, edge: number) => Math.min(height - edge, Math.max(edge, y));
-  return print([radius, top], [radius, bottom], 2.1, drawn(192, height, (g) => {
-    g.strokeStyle = g.fillStyle = INK;
-    g.font = `600 36px ${FONT}`;
-    g.textAlign = "right";
-    g.textBaseline = "middle";
-    for (let i = 0; i <= capacity * 10; i++) {
-      const y = (i * height) / (capacity * 10), whole = i % 10 === 0;
-      g.lineWidth = whole ? 5 : 2.2;
-      g.beginPath();
-      g.moveTo(192, inside(y, 3));
-      g.lineTo(whole ? 96 : i % 5 ? 146 : 122, inside(y, 3));
-      g.stroke();
-      if (whole) g.fillText(String(i / 10), 86, inside(y, 20));
-    }
-  }));
-}
-
-/** Small lettering, such as the capacity on a pipette. */
-export function lettering(text: string, radius: number, y: number, height: number, arc: number) {
-  return print([radius, y + height / 2], [radius, y - height / 2], arc, drawn(256, 128, (g) => {
-    g.fillStyle = INK;
-    g.font = `600 62px ${FONT}`;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText(text, 128, 64, 250);
-  }));
+/** Joins parts of one material into a single mesh, which is quicker to draw. */
+export function fused(...parts: Mesh[]) {
+  const shapes = parts.map((part) => {
+    part.updateMatrix();
+    return part.geometry.clone().applyMatrix4(part.matrix);
+  });
+  return new Mesh(mergeGeometries(shapes), parts[0].material);
 }

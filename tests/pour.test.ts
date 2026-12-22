@@ -92,8 +92,8 @@ test("equal volumes take equal lengths of the burette scale", () => {
     burette.reading = reading;
     return burette.level;
   };
-  near(at(0) - at(10), 0.092, 1e-5);
-  near(at(40) - at(50), 0.092, 1e-5);
+  near(at(0) - at(10), 0.102, 1e-5);
+  near(at(40) - at(50), 0.102, 1e-5);
 });
 
 test("a tap that is barely open lets out whole drops", () => {
