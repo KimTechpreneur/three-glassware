@@ -10,14 +10,16 @@ const INK = "#0b1640";
 const PRINT = "#f7f9ff";
 const FONT = "system-ui, sans-serif";
 
-/** Contents are drawn first, then glass, then the print on the glass. */
-const ORDER = { liquid: 1, glass: 2, print: 3 };
+/** What is further inside is drawn first. */
+const ORDER = { farGlass: 0, liquid: 1, nearGlass: 2, print: 3 };
 
 export const turned = (profile: Profile, sides: number) => new LatheGeometry(profile.map(([r, h]) => new Vector2(r, h)), sides);
 
 export function seeThroughMesh(shape: BufferGeometry, { front, back }: Faces) {
   const far = new Mesh(shape, back), near = new Mesh(shape, front);
-  far.renderOrder = near.renderOrder = front === GLASS.front ? ORDER.glass : ORDER.liquid;
+  const glass = front === GLASS.front;
+  far.renderOrder = glass ? ORDER.farGlass : ORDER.liquid;
+  near.renderOrder = glass ? ORDER.nearGlass : ORDER.liquid;
   far.add(near);
   return far;
 }

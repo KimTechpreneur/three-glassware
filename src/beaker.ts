@@ -1,12 +1,14 @@
 import { Vector3 } from "three";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { GLASS } from "./materials.ts";
 import { OpenVessel } from "./open-vessel.ts";
-import { glass, graduations } from "./shapes.ts";
+import { graduations, seeThroughMesh, turned } from "./shapes.ts";
 import { levelOf, type Profile } from "./volume.ts";
 
 const INSIDE: Profile = [[0, 0.0035], [0.0302, 0.0035], [0.0302, 0.08]];
 const WALL: Profile = [
   [0, 0.0012], [0.028, 0.001], [0.0305, 0], [0.0322, 0.004], [0.0322, 0.077], [0.0345, 0.0805], [0.0348, 0.082], [0.0335, 0.0828],
-  [0.0305, 0.0785], [0.0304, 0.0055], [0.028, 0.0034], [0, 0.0034],
+  [0.0305, 0.0785], [0.0304, 0.0055], [0.028, 0.0034],
 ];
 const SPOUT = { length: 0.0085, halfWidth: 0.42 };
 
@@ -17,14 +19,17 @@ function spout(angle: number) {
 }
 
 function wall() {
-  const mesh = glass(WALL, 72), points = mesh.geometry.getAttribute("position"), p = new Vector3();
+  const round = turned(WALL, 72);
+  // Without these, the two ends of the turned shape join into one smooth surface.
+  round.deleteAttribute("uv").deleteAttribute("normal");
+  const shape = mergeVertices(round), points = shape.getAttribute("position"), p = new Vector3();
   for (let i = 0; i < points.count; i++) {
     p.fromBufferAttribute(points, i);
     const flare = Math.max(0, (p.y - 0.066) / 0.017);
     points.setX(i, p.x - spout(Math.atan2(p.z, p.x)) * flare ** 2);
   }
-  mesh.geometry.computeVertexNormals();
-  return mesh;
+  shape.computeVertexNormals();
+  return seeThroughMesh(shape, GLASS);
 }
 
 /** A 200 cm³ beaker. Its pouring lip points along -x, so a positive `rotation.z` tips it forward. */

@@ -68,7 +68,7 @@ export class Liquid {
           vec3 ray = normalize(at - cameraPosition), surface = cameraPosition + ray * ((uLevel - cameraPosition.y) / ray.y);
           float wave = length(surface.xz - uMiddle.xz) / uUnit - uRipple.x;
           float ring = exp(-wave * wave * 90000.0) * uRipple.y;
-          outgoingLight = diffuseColor.rgb * 0.94 + ring * 0.5;
+          outgoingLight = diffuse * 1.6 + 0.06 + ring * 0.5;
           diffuseColor.a = 0.3 + ring * 0.4;
         #endif
         // Coloured liquid is cloudier than water.
