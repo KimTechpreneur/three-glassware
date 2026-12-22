@@ -14,5 +14,6 @@ export { Shade } from "./shade.ts";
 export { studio } from "./studio.ts";
 export { TestTube } from "./test-tube.ts";
 export { VolumetricFlask } from "./volumetric-flask.ts";
+export { WatchGlass } from "./watch-glass.ts";
 export type { Vessel } from "./vessel.ts";
 export type { Profile } from "./volume.ts";
