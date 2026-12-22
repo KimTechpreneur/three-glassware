@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Box3, Color, Group } from "three";
+import { Color, Group, Vector3 } from "three";
 import "./canvas.ts";
 import { Beaker, Burette, ConicalFlask, Pipette, Pour } from "../src/index.ts";
 
@@ -10,13 +10,28 @@ function run(pour: Pour, seconds: number) {
   for (let t = 0; t < seconds; t += 1 / 60) pour.update(1 / 60);
 }
 
-/** A beaker held over a flask. */
-function overFlask(volume: number) {
+/** Just inside the near edge of a flask's mouth. */
+const LIP = new Vector3(0.008, 0.16, 0);
+
+/** A beaker whose lip is held over the mouth of a flask, tipped by `tilt` radians. */
+function overFlask(volume: number, tilt = 0) {
   const beaker = new Beaker(), flask = new ConicalFlask();
-  beaker.position.set(0.05, 0.2, 0);
   beaker.volume = volume;
+  beaker.tip(tilt, LIP);
   return { beaker, flask, pour: new Pour(beaker, flask) };
 }
+
+/** A tap held over a flask. */
+function overTap(open: number) {
+  const burette = new Burette(), flask = new ConicalFlask();
+  burette.position.y = 0.2;
+  burette.reading = 0;
+  burette.open = open;
+  return { burette, flask, pour: new Pour(burette, flask) };
+}
+
+/** All the liquid there is. */
+const total = ({ from, to, inFlight, spilled }: Pour) => from.volume + to.volume + inFlight + spilled;
 
 test("a vessel cannot hold less than nothing or more than its capacity", () => {
   const beaker = new Beaker();
@@ -44,19 +59,18 @@ test("an upright beaker keeps its liquid", () => {
   assert.equal(flask.volume, 0);
 });
 
-test("a tipped beaker pours over its lip and nothing is lost", () => {
-  const { beaker, flask, pour } = overFlask(150);
-  beaker.rotation.z = 1.2;
-  assert.ok(beaker.outlet.x < beaker.position.x);
+test("a tipped beaker pours over its lip into the flask", () => {
+  const { beaker, flask, pour } = overFlask(150, 1.2);
   run(pour, 10);
   assert.ok(beaker.volume > 1 && beaker.volume < 100);
-  near(beaker.volume + flask.volume, 150, 1e-6);
+  assert.equal(pour.spilled, 0);
+  near(total(pour), 150, 1e-9);
+  assert.ok(flask.volume > 50);
 });
 
 test("a time that is negative or not a number moves nothing", () => {
   for (const seconds of [NaN, -0.05]) {
-    const { beaker, flask, pour } = overFlask(150);
-    beaker.rotation.z = 1.2;
+    const { beaker, flask, pour } = overFlask(150, 1.2);
     pour.update(seconds);
     assert.deepEqual([beaker.volume, flask.volume], [150, 0]);
   }
@@ -64,8 +78,7 @@ test("a time that is negative or not a number moves nothing", () => {
 
 test("the further it tips, the less it keeps", () => {
   const left = [0.9, 1.2, 1.5].map((tilt) => {
-    const { beaker, pour } = overFlask(150);
-    beaker.rotation.z = tilt;
+    const { beaker, pour } = overFlask(150, tilt);
     run(pour, 10);
     return beaker.volume;
   });
@@ -105,46 +118,156 @@ test("equal volumes take equal lengths of the burette scale", () => {
   near(at(40) - at(50), 0.092, 1e-5);
 });
 
-test("a tap that is barely open lets out whole drops", () => {
-  const burette = new Burette(), flask = new ConicalFlask(), pour = new Pour(burette, flask);
-  burette.position.y = 0.2;
-  burette.reading = 10;
-  burette.open = 0.05;
+test("a tap that is barely open lets out whole drops of about 0.05 cm³", () => {
+  const { burette, flask, pour } = overTap(0.05), drops: number[] = [];
+  pour.addEventListener("drop", ({ volume }) => drops.push(volume));
   run(pour, 3);
   burette.open = 0;
   run(pour, 1);
-  const drops = flask.volume / 0.05;
-  near(drops, Math.round(drops), 1e-6);
-  assert.ok(drops >= 7 && drops <= 9, `${drops} drops`);
-  near(burette.reading, 10 + flask.volume, 1e-9);
+  assert.ok(drops.length >= 5 && drops.length <= 9, `${drops.length} drops`);
+  assert.ok(drops.every((volume) => volume === drops[0] && volume > 0.04 && volume < 0.07), `${drops}`);
+  near(flask.volume, drops.length * drops[0], 1e-9);
+  near(burette.reading, flask.volume, 1e-9);
 });
 
-test("an open pipette drains completely", () => {
+test("an open pipette drains completely and says so once", () => {
   const pipette = new Pipette(), flask = new ConicalFlask(), pour = new Pour(pipette, flask);
-  pipette.position.y = 0.1;
+  let empties = 0;
+  pipette.addEventListener("empty", () => empties++);
+  pipette.position.y = 0.16;
   pipette.volume = 25;
   pipette.open = 1;
-  run(pour, 6);
+  run(pour, 12);
   assert.equal(pipette.volume, 0);
+  assert.equal(empties, 1);
   near(flask.volume, 25, 1e-9);
 });
 
-test("the stream starts at the outlet inside a moved group", () => {
-  const { beaker, flask, pour } = overFlask(150), bench = new Group();
-  bench.position.x = 2;
-  bench.add(beaker, flask, pour);
-  beaker.rotation.z = 1.2;
-  pour.update(1 / 60);
-  bench.updateMatrixWorld();
-  near(new Box3().setFromObject(pour.children[0]).distanceToPoint(beaker.outlet), 0, 0.005);
+test("a tap runs with the root of the height above it", () => {
+  const { burette } = overTap(1);
+  const flow = [0, 25, 50].map((reading) => {
+    burette.reading = reading;
+    return [burette.outflow, Math.sqrt(burette.level - burette.position.y)];
+  });
+  assert.ok(flow[0][0] > 2.8 && flow[0][0] <= 3);
+  for (const [out, root] of flow) near(out / root, flow[0][0] / flow[0][1], 1e-9);
+});
+
+test("over a rim the flow grows from nothing with the head", () => {
+  const beaker = new Beaker();
+  beaker.rotation.z = 1;
+  const flows = Array.from({ length: 60 }, (_, i) => {
+    beaker.volume = 60 + i;
+    return [beaker.level - beaker.brim, beaker.outflow];
+  }).filter(([head]) => head > 0.0004);
+  assert.ok(flows.length > 20);
+  for (let i = 1; i < flows.length; i++) assert.ok(flows[i][1] > flows[i - 1][1]);
+  // A rim is wider where the head is higher, so the flow grows faster than over a straight weir, with its power of 1.5.
+  const [low, high] = [flows[0], flows[flows.length - 1]], power = Math.log(high[1] / low[1]) / Math.log(high[0] / low[0]);
+  assert.ok(power > 1.5 && power < 2.1, `power ${power}`);
+});
+
+test("the frame rate does not change how much is poured", () => {
+  const poured = [10, 30, 60, 144].map((rate) => {
+    const { beaker, pour } = overFlask(150, 1.2);
+    for (let i = 0; i < rate; i++) pour.update(1 / rate);
+    return 150 - beaker.volume;
+  });
+  for (const volume of poured) near(volume, poured[3], poured[3] * 0.03);
+});
+
+test("a vessel held upside down empties", () => {
+  const { beaker, flask, pour } = overFlask(100, Math.PI);
+  beaker.position.set(0, 0.4, 0);
+  run(pour, 10);
+  assert.equal(beaker.volume, 0);
+  near(flask.volume + pour.spilled, 100, 1e-9);
+});
+
+test("the mouth catches what falls over it and nothing beside it", () => {
+  const flask = new ConicalFlask(), bench = new Group().add(flask), [radius, top] = flask["mouth"];
+  bench.position.set(1, 2, 3);
+  bench.scale.setScalar(4);
+  const catches = (x: number, y: number, z = 0) => flask.catches(bench.localToWorld(new Vector3(x, y, z)));
+  assert.ok(catches(0, top) && catches(radius * 0.98, top + 0.1) && catches(0, 0.02));
+  assert.ok(!catches(radius * 1.02, top) && !catches(0, top + 0.1, -radius * 1.02) && !catches(0, -0.01) && !catches(0.06, 0.05));
+  // Leaning, it still catches what falls straight down onto its mouth.
+  flask.rotation.z = 0.5;
+  const mouth = bench.worldToLocal(flask.getMouth(new Vector3()));
+  assert.ok(catches(mouth.x, mouth.y + 0.2) && !catches(mouth.x + radius, mouth.y + 0.2) && !catches(mouth.x - radius, mouth.y + 0.2));
+  flask.rotation.z = Math.PI;
+  assert.ok(!catches(0, 1));
+});
+
+test("liquid that misses the mouth leaves the source and does not arrive", () => {
+  const { burette, flask, pour } = overTap(1);
+  burette.position.x = 0.05;
+  run(pour, 2);
+  burette.open = 0;
+  run(pour, 1);
+  assert.equal(flask.volume, 0);
+  assert.ok(pour.spilled > 5);
+  near(pour.spilled, burette.reading, 1e-9);
+});
+
+test("what does not fit is handed back and runs over", () => {
+  const { burette, flask, pour } = overTap(1);
+  flask.volume = flask.capacity - 1;
+  assert.equal(flask.receive(0.25, flask.color), 0);
+  near(flask.receive(1, flask.color), 0.25, 1e-9);
+  run(pour, 2);
+  assert.equal(flask.volume, flask.capacity);
+  near(pour.spilled + pour.inFlight, burette.reading, 1e-9);
+  assert.ok(pour.spilled > 4);
+});
+
+/** Ways to use a pour. Each changes the scene as time goes on. */
+const cases: Record<string, () => { pour: Pour; frame?: number; act?: (t: number) => void }> = {
+  tipping() {
+    const { beaker, pour } = overFlask(150);
+    return { pour, act: (t) => beaker.tip(1.3 * Math.sin(t) ** 2, LIP) };
+  },
+  dripping: () => ({ pour: overTap(0.05).pour }),
+  "turning a tap"() {
+    const { burette, pour } = overTap(0);
+    return { pour, act: (t) => { burette.open = Math.sin(5 * t) ** 4; } };
+  },
+  missing() {
+    const { beaker, pour } = overFlask(150, 1.2);
+    return { pour, act: (t) => { beaker.position.z = 0.1 * Math.sin(2 * t); } };
+  },
+  overflowing() {
+    const { flask, pour } = overFlask(200, 1.4);
+    flask.volume = flask.capacity - 20;
+    return { pour };
+  },
+  "a page that is hidden now and then": () => ({ pour: overFlask(150, 1.2).pour, frame: 1000 }),
+  "scaled and moved parents"() {
+    const { beaker, flask, pour } = overFlask(150, 1.2), bench = new Group().add(beaker, flask, pour);
+    bench.scale.setScalar(7);
+    return { pour, act: (t) => { bench.position.set(Math.sin(t), t, 0); bench.rotation.y = t; } };
+  },
+};
+for (const [name, make] of Object.entries(cases)) test(`no liquid is made or lost: ${name}`, () => {
+  const { pour, frame = 1 / 60, act } = make(), before = total(pour);
+  let moved = 0;
+  for (let i = 0; i < 400; i++) {
+    const had = pour.from.volume;
+    act?.(i / 60);
+    pour.update(frame);
+    moved += had - pour.from.volume;
+    near(total(pour), before, 1e-9);
+  }
+  assert.ok(moved > 0.3);
 });
 
 test("an idle pour leaves the ripples of another one alone", () => {
-  const { beaker, flask, pour } = overFlask(150), idle = new Pour(new Burette(), flask);
+  const { flask, pour } = overFlask(150, 1.2), idle = new Pour(new Burette(), flask);
   let strength = 0;
   flask.ripple = (_radius, given) => { strength = given; };
-  beaker.rotation.z = 1.2;
-  pour.update(1 / 60);
-  idle.update(1 / 60);
+  for (let i = 0; i < 30; i++) {
+    pour.update(1 / 60);
+    idle.update(1 / 60);
+  }
   assert.ok(strength > 0);
 });

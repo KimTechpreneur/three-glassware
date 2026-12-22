@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Group, InstancedMesh, Mesh, Vector3, type Object3D } from "three";
+import "./canvas.ts";
+import { Beaker, Burette, ConicalFlask, Pour } from "../src/index.ts";
+import { Splash } from "../src/splash.ts";
+import type { Stream } from "../src/stream.ts";
+
+function run(pour: Pour, seconds: number, frame = 1 / 60) {
+  for (let i = 0; i < Math.round(seconds / frame); i++) pour.update(frame);
+}
+
+/** A tap held `height` metres over the foot of a flask. */
+function overTap(open: number, height = 0.2) {
+  const burette = new Burette(), flask = new ConicalFlask();
+  burette.position.y = height;
+  burette.reading = 0;
+  burette.open = open;
+  flask.volume = 40;
+  return { burette, flask, pour: new Pour(burette, flask) };
+}
+
+/** The points that are drawn of a stream's skin, in world space. */
+function skin(pour: Object3D) {
+  const mesh = pour.children[0].children[0] as Mesh, { index, attributes: { position }, drawRange } = mesh.geometry;
+  pour.updateMatrixWorld();
+  return Array.from({ length: drawRange.count }, (_, i) => new Vector3().fromBufferAttribute(position, index!.getX(i)).applyMatrix4(mesh.matrixWorld));
+}
+
+/** The places of the balls that are drawn. */
+function balls(pour: Object3D) {
+  const { count, instanceMatrix: { array } } = pour.children[0].children[1] as InstancedMesh;
+  return Array.from({ length: count }, (_, i) => new Vector3(array[i * 16 + 12], array[i * 16 + 13], array[i * 16 + 14]));
+}
+
+test("a stream goes from the outlet to the surface inside a moved group", () => {
+  const { burette, flask, pour } = overTap(1), bench = new Group().add(burette, flask, pour);
+  bench.position.set(2, 1, 0);
+  run(pour, 1);
+  const heights = skin(pour).map(({ y }) => y);
+  assert.ok(Math.abs(Math.max(...heights) - burette.outlet.y) < 0.002);
+  assert.ok(Math.abs(Math.min(...heights) - flask.level) < 0.002);
+});
+
+test("a stream narrows as it falls faster", () => {
+  const { burette, pour } = overTap(1);
+  run(pour, 1);
+  const wide = (from: number, to: number) =>
+    Math.max(...skin(pour).filter(({ y }) => y < burette.position.y - from && y > burette.position.y - to).map(({ x }) => Math.abs(x)));
+  assert.ok(wide(0.09, 0.11) < wide(0, 0.01) * 0.9);
+});
+
+test("a stream has a head that falls and a tail that lets go", () => {
+  const { burette, flask, pour } = overTap(1), top = burette.outlet.y;
+  run(pour, 0.05);
+  const head = Math.min(...skin(pour).map(({ y }) => y));
+  assert.ok(head < top - 0.01 && head > flask.level + 0.05, `head at ${head}`);
+  run(pour, 1);
+  burette.open = 0;
+  run(pour, 0.05);
+  assert.ok(Math.max(...skin(pour).map(({ y }) => y)) < top - 0.01);
+  assert.ok(pour.inFlight > 0);
+  run(pour, 1);
+  assert.equal(pour.inFlight, 0);
+  assert.deepEqual([skin(pour).length, balls(pour).length], [0, 0]);
+});
+
+test("a long thin stream breaks into drops and a short one does not", () => {
+  const count = (height: number) => {
+    const { pour } = overTap(0.3, height);
+    run(pour, 1.5);
+    return balls(pour).length;
+  };
+  assert.ok(count(0.9) > count(0.16) + 5, `${count(0.9)} and ${count(0.16)}`);
+});
+
+test("rings spread from where the drop landed", () => {
+  const { burette, flask, pour } = overTap(0.05), places: Vector3[] = [], { ripple } = flask;
+  flask.ripple = (radius, strength, at) => {
+    if (at) places.push(at.clone());
+    ripple.call(flask, radius, strength, at);
+  };
+  burette.position.x = 0.01;
+  run(pour, 1);
+  assert.ok(places.length >= 1);
+  for (const { x, y } of places) assert.ok(Math.abs(x - 0.01) < 1e-9 && Math.abs(y - flask.level) < 0.001);
+});
+
+test("a splash never leaves the vessel", () => {
+  for (const [volume, x] of [[20, 0], [120, 0.028], [218.5, 0.01]]) {
+    const beaker = new Beaker(), splash = new Splash(), seen: Vector3[] = [];
+    beaker.volume = volume;
+    splash.burst(new Vector3(x, beaker.level, 0), 3, 1, beaker);
+    const canvas = { bead: (point: Vector3) => seen.push(point.clone()) } as unknown as Stream;
+    for (let i = 0; i < 300; i++) splash.draw(canvas, beaker, 1 / 1000, 1);
+    assert.ok(seen.length > 20);
+    for (const point of seen) assert.ok(beaker.catches(point) && point.y < beaker.brim, `${point.toArray()} at ${volume} cm³`);
+  }
+});
