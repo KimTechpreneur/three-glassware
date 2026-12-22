@@ -5,6 +5,7 @@ export { ConicalFlask } from "./conical-flask.ts";
 export { Funnel } from "./funnel.ts";
 export { MeasuringCylinder } from "./measuring-cylinder.ts";
 export { OpenVessel, type Lip } from "./open-vessel.ts";
+export { PetriDish } from "./petri-dish.ts";
 export { Pipette } from "./pipette.ts";
 export { Pour } from "./pour.ts";
 export { RoundBottomFlask } from "./round-bottom-flask.ts";
