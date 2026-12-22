@@ -16,7 +16,7 @@ const UPRIGHT = 0.12;
 /** Fastest flow that a hand asks for, in cm³ per second. */
 const FULL = 40;
 /** Share of the pull that brings the liquid up to the lip. The rest sets the flow. */
-export const READY = 0.25;
+const READY = 0.25;
 
 const UP = new Vector3(0, 1, 0);
 

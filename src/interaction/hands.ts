@@ -1,6 +1,6 @@
 import { Color, Group, MathUtils, Raycaster, Vector2, Vector3, type Camera, type Object3D, type Object3DEventMap } from "three";
 import { Pipette } from "../pipette.ts";
-import { Pour } from "../pour.ts";
+import type { Pour } from "../pour.ts";
 import { TipVessel } from "../tip-vessel.ts";
 import type { Vessel } from "../vessel.ts";
 import { Carry, type Room } from "./carry.ts";
@@ -8,6 +8,7 @@ import { follow } from "./follow.ts";
 import { Labels } from "./labels.ts";
 import { Glow, Marks } from "./marks.ts";
 import { Outline } from "./outline.ts";
+import { Pours } from "./pours.ts";
 import { setTurn, turnOf } from "./tap.ts";
 
 const UP = new Vector3(0, 1, 0);
@@ -24,8 +25,6 @@ const DROPS = 0.18;
 /** One press of an arrow key: the share of a full drag, and the way over the bench in metres. */
 const NOTCH = 0.05;
 const PACE = 0.015;
-/** Below this flow, in cm³ per second, nothing pours. */
-const STILL = 0.01;
 
 export interface HandsEvents extends Object3DEventMap {
   /** A vessel is picked up, or a tap or filler is taken hold of. */
@@ -57,8 +56,6 @@ interface Grip {
   origin: Vector3;
 }
 
-interface Running { pour: Pour; volume: number; on: boolean; still: number }
-
 /**
  * Lets people pick up, carry and pour with a mouse, a finger or the keyboard, and turn taps.
  * Add it to the scene and call `update` every frame. It pours by itself, so these vessels need no `Pour` of their own.
@@ -82,7 +79,7 @@ export class Hands extends Group<HandsEvents> {
   private readonly grips = new Map<number, Grip>();
   private readonly carries = new Map<Vessel, { carry: Carry; marks: Marks }>();
   private readonly glows = new Map<Vessel, Glow>();
-  private readonly running: Running[] = [];
+  private readonly pours = new Pours(this);
   /** Where a mouse went since the last frame. Looking for glass under it takes too long to do without need. */
   private pointer?: Vector2;
   private hovered?: Vessel;
@@ -125,7 +122,7 @@ export class Hands extends Group<HandsEvents> {
       marks.update(carry, seconds);
       if (carry.landed || !room.vessels.includes(vessel)) this.forget(vessel);
     }
-    this.pour(seconds, room);
+    this.pours.update(seconds, room.vessels, (vessel) => this.carries.get(vessel)?.carry.over);
     this.shine(seconds, room);
     this.labels?.update(seconds, room);
   }
@@ -181,7 +178,8 @@ export class Hands extends Group<HandsEvents> {
     this.listening.abort();
     this.labels?.dispose();
     for (const vessel of this.carries.keys()) this.forget(vessel);
-    for (const part of [...this.glows.values(), ...this.running.map(({ pour }) => pour)]) part.dispose();
+    for (const glow of this.glows.values()) glow.dispose();
+    this.pours.dispose();
     this.clear();
     this.canvas.style.cursor = this.ownCursor;
   }
@@ -309,32 +307,6 @@ export class Hands extends Group<HandsEvents> {
     return best;
   }
 
-  private pour(seconds: number, { vessels }: Room) {
-    const targets = new Map(vessels.map((from) => [from, from.outflow > 0 ? this.carries.get(from)?.carry.over ?? catcher(from, vessels) : undefined]));
-    for (const [from, to] of targets) {
-      if (!to || this.running.some(({ pour }) => pour.from === from && pour.to === to)) continue;
-      const pour = new Pour(from, to);
-      this.add(pour);
-      this.running.push({ pour, volume: 0, on: false, still: 0 });
-    }
-    for (const run of this.running) {
-      const { pour } = run, { from, to } = pour, flow = from.outflow, open = targets.get(from) === to && flow > STILL, had = from.volume;
-      if (open && !run.on) {
-        Object.assign(run, { on: true, volume: 0 });
-        this.dispatchEvent({ type: "pourstart", pour });
-      }
-      // Drops on their way still land, but a vessel may only empty into what is below it now.
-      pour.visible = !flow || targets.get(from) === to;
-      if (pour.visible) pour.update(seconds);
-      run.volume += had - from.volume;
-      run.still = open ? 0 : run.still + seconds;
-      if (run.on && run.still > 0.3) {
-        run.on = false;
-        this.dispatchEvent({ type: "pourend", pour, volume: run.volume });
-      }
-    }
-  }
-
   /** Lights up what the pointer or the keyboard is on, and sets the cursor. */
   private shine(seconds: number, { vessels }: Room) {
     const [grip] = this.grips.values(), carried = [...this.carries.values()].map(({ carry }) => carry).filter(({ held }) => held);
@@ -358,12 +330,3 @@ export class Hands extends Group<HandsEvents> {
 }
 
 const shown = (object: Object3D | null): boolean => !object || (object.visible && object.scale.y !== 0 && shown(object.parent));
-
-/** The vessel whose mouth is under the outlet of `from`. */
-function catcher(from: Vessel, vessels: Vessel[]) {
-  const outlet = from.outlet;
-  return vessels.find((to) => {
-    const { x, y, z } = to.getWorldPosition(new Vector3());
-    return to !== from && outlet.y > y && Math.hypot(outlet.x - x, outlet.z - z) < new Outline(to).mouth;
-  });
-}

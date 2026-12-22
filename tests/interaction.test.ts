@@ -282,6 +282,37 @@ test("two fingers hold two vessels, and a second one on the same vessel does not
   assert.ok(flask.position.y > 0.01);
 });
 
+test("the cursor tells what the mouse can do", () => {
+  const { beaker, canvas, at, point, run, drag, bring } = lab(), hover = (where: [number, number]) => {
+    point("pointermove", where, { buttons: 0 });
+    run(0.05);
+    return canvas.style.cursor;
+  };
+  assert.equal(hover(at(0.25, 0.25)), "");
+  assert.equal(hover(at(0.1, 0.04, 0.03)), "grab");
+  const here = bring();
+  assert.equal(canvas.style.cursor, "ns-resize");
+  drag(here, at(0.2, 0.05));
+  assert.equal(canvas.style.cursor, "grabbing");
+  point("pointerup", at(0.2, 0.05), { buttons: 0 });
+  run(1);
+  assert.equal(hover(at(beaker.position.x, 0.04, 0.03)), "grab");
+});
+
+test("a vessel on its way down is no place to pour into", () => {
+  const { flask, beaker, at, point, run, heard } = lab(), touch = (id: number) => ({ id, kind: "touch" });
+  point("pointerdown", at(0.1, 0.04, 0.03), touch(1));
+  point("pointerdown", at(-0.05, 0.03, 0.03), touch(2));
+  point("pointermove", at(0.1, 0.2, 0.03), touch(1));
+  point("pointermove", at(-0.05, 0.13, 0.03), touch(2));
+  run(0.6);
+  point("pointerup", at(0.1, 0.2, 0.03), touch(1));
+  point("pointermove", at(0.06, 0.2, 0.03), touch(2));
+  run(0.1);
+  assert.ok(beaker.position.y > 0.05 && flask.position.y > 0.05);
+  assert.ok(!heard.includes("aim"));
+});
+
 test("dragging up opens a burette with fine control over the first drops, and it stays open", () => {
   const burette = new Burette(), { flask, at, point, run, drag } = lab({ others: [burette], camera: new PerspectiveCamera(60, 1.6, 0.01, 10) });
   burette.position.set(-0.05, 0.165, 0);
