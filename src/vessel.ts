@@ -23,6 +23,8 @@ export interface Contents {
   clone(): Contents;
   /** Linear red, green and blue of white light after `cm` of it. */
   color(cm: number): [number, number, number];
+  /** Share of what is behind `cm` of it that solids hide, from 0 for clear to 1. */
+  cloudiness(cm: number): number;
 }
 
 /** How liquid leaves a vessel right now, in world space. */
@@ -77,6 +79,7 @@ export abstract class Vessel extends Group<VesselEvents> {
     super.copy(source, false);
     if (recursive) for (const child of source.children) if (!source.parts.includes(child)) this.add(child.clone());
     this.color.copy(source.color);
+    this.liquid.cloud = source.cloud;
     this.made = source.made?.clone();
     this.volume = source.volume;
     return this;
@@ -96,6 +99,7 @@ export abstract class Vessel extends Group<VesselEvents> {
   get contents() { return this.made; }
   set contents(contents: Contents | undefined) {
     this.made = contents;
+    this.liquid.cloud = 0;
     if (!contents) return;
     this.volume = contents.volume;
     this.tint(contents);
@@ -103,6 +107,9 @@ export abstract class Vessel extends Group<VesselEvents> {
 
   /** Colour of the liquid. Change it in place, for example with `color.set("teal")`. */
   get color(): Color { return this.liquid.color; }
+
+  /** How cloudy solids in its contents make it, from 0 for clear to 1 for milky. */
+  get cloud() { return this.liquid.cloud; }
 
   /** World height of the calm surface, or of the floor when empty. */
   get level() {
@@ -266,9 +273,11 @@ export abstract class Vessel extends Group<VesselEvents> {
     return height;
   }
 
-  /** Takes the colour of light that has gone straight through the widest part. */
+  /** Takes the look of light that has gone straight through the widest part. */
   private tint(contents: Contents) {
-    this.color.setRGB(...contents.color(200 * Math.max(...this.inside.map(([radius]) => radius))));
+    const cm = 200 * Math.max(...this.inside.map(([radius]) => radius));
+    this.color.setRGB(...contents.color(cm));
+    this.liquid.cloud = contents.cloudiness(cm);
   }
 
   private settle() {

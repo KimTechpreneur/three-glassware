@@ -74,7 +74,7 @@ export class Pour extends Group<PourEvents> {
     this.carry(dt);
     falling.pass(dt, this.unit);
     const flow = from.outflow, full = dropVolume(jet.tip);
-    if (flow > 0) falling.color.copy(from.color);
+    if (flow > 0) falling.match(from);
     if (flow > FASTEST_DRIP * full) {
       this.hanging = 0;
       falling.feed(jet, this.carryOff(from.drain(dt)), dt);
@@ -148,7 +148,7 @@ export class Pour extends Group<PourEvents> {
     to.overflow(over);
     running.pass(dt, this.unit);
     if (this.surplus) {
-      running.color.copy(to.color);
+      running.match(to);
       running.feed(over, this.surplus, dt, false);
     } else running.stop(over);
     this.surplus = 0;

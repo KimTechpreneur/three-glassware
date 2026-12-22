@@ -104,6 +104,12 @@ export class Stream extends Group {
 
   get color() { return this.liquid.color; }
 
+  /** Takes the look of the liquid in a vessel. */
+  match({ color, cloud }: Vessel) {
+    this.liquid.color.copy(color);
+    this.liquid.cloud = cloud;
+  }
+
   /** Volume in the air, in cm³. */
   get volume() {
     let sum = this.pending;

@@ -80,7 +80,7 @@ let light: DataTexture | undefined;
 export class Shade extends Mesh<PlaneGeometry, ShaderMaterial> {
   constructor(vessel: Vessel) {
     light ??= trace();
-    const uniforms = { uLight: { value: light }, uColor: { value: vessel.color }, uFull: { value: 0 }, uNear: { value: 1 }, uTurn: { value: new Vector2(0.86, 0.51) } };
+    const uniforms = { uLight: { value: light }, uColor: { value: vessel.color }, uFull: { value: 0 }, uClear: { value: 1 }, uNear: { value: 1 }, uTurn: { value: new Vector2(0.86, 0.51) } };
     super(new PlaneGeometry(2 * REACH, 2 * REACH).rotateX(-Math.PI / 2), new ShaderMaterial({
       uniforms, toneMapped: false,
       vertexShader: `
@@ -89,7 +89,7 @@ export class Shade extends Mesh<PlaneGeometry, ShaderMaterial> {
       fragmentShader: `
         uniform sampler2D uLight;
         uniform vec3 uColor;
-        uniform float uFull, uNear;
+        uniform float uFull, uClear, uNear;
         uniform vec2 uTurn;
         varying vec2 vAt;
         void main() {
@@ -97,7 +97,7 @@ export class Shade extends Mesh<PlaneGeometry, ShaderMaterial> {
           vec2 light = texture2D(uLight, along / ${(2 * REACH).toFixed(1)} + 0.5).rg * vec2(1.275, 5.1);
           float away = length(vAt), contact = 0.55 * exp(-3.0 * max(away - 0.96, 0.0)) * smoothstep(3.0, 1.0, away);
           vec3 tint = pow(max(uColor, vec3(0.002)), vec3(0.5));
-          vec3 lamp = mix(vec3(-0.12 * light.r), light.g * tint - light.r, uFull), room = mix(vec3(0.5), 1.0 - 0.6 * tint, uFull);
+          vec3 lamp = mix(vec3(-0.12 * light.r), light.g * tint * uClear - light.r, uFull), room = mix(vec3(0.5), 1.0 - 0.6 * tint, uFull);
           gl_FragColor = vec4(clamp((1.0 + 0.62 * uNear * lamp) * (1.0 - contact * uNear * room), 0.0, 2.0), 1.0);
           ${TINT}
         }`,
@@ -117,6 +117,7 @@ export class Shade extends Mesh<PlaneGeometry, ShaderMaterial> {
       const bench = to[13];
       this.matrixWorld.makeScale(unit * radius, 1, unit * radius).setPosition(from[12], bench, from[14]);
       uniforms.uNear.value = Math.exp(-Math.max(0, from[13] - bench) / (LIFT * unit));
+      uniforms.uClear.value = 1 - vessel.cloud;
       uniforms.uFull.value = Math.min(1, (vessel.volume / vessel.capacity) * 3);
     };
   }

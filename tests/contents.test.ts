@@ -30,6 +30,7 @@ class Brine implements Contents {
     const light = Math.exp(-this.strength * cm);
     return [1, light, light];
   }
+  cloudiness(cm: number) { return 1 - this.color(cm)[1]; }
 }
 const salt = ({ contents }: Vessel) => (contents ? contents.volume * (contents as Brine).strength : 0);
 
@@ -37,8 +38,11 @@ test("contents set the volume and the colour, and a change of volume keeps their
   const beaker = new Beaker(), brine = beaker.contents = new Brine(100, 0.2);
   assert.equal(beaker.volume, 100);
   assert.ok(beaker.color.r === 1 && beaker.color.g < 0.5);
+  near(beaker.cloud, 1 - beaker.color.g);
   beaker.volume = 50;
   assert.deepEqual([brine.volume, brine.strength], [50, 0.2]);
+  beaker.contents = undefined;
+  assert.deepEqual([beaker.volume, beaker.cloud], [50, 0]);
 });
 
 test("plain coloured liquid has no contents and mixes by colour", () => {
@@ -75,7 +79,7 @@ test("a full vessel keeps the mixture it has room for", () => {
 test("a clone has contents of its own", () => {
   const beaker = new Beaker(), brine = beaker.contents = new Brine(50, 0.2), copy = beaker.clone();
   copy.receive(50, new Color());
-  assert.deepEqual([brine.volume, brine.strength], [50, 0.2]);
+  assert.deepEqual([brine.volume, brine.strength, beaker.clone().cloud], [50, 0.2, beaker.cloud]);
   near(copy.contents!.volume, 100);
 });
 
@@ -93,6 +97,20 @@ test("a pour carries what the liquid is made of, also when it changes on the way
   near(flask.contents!.volume, flask.volume);
 });
 
+test("a pour forgets what it carried once all of it has landed", () => {
+  const { beaker, flask, pour } = overFlask(), run = () => { for (let i = 0; i < 60; i++) pour.update(1 / 60); };
+  beaker.contents = new Brine(150, 0.2);
+  run();
+  beaker.tip(0, LIP);
+  run();
+  beaker.contents = flask.contents = undefined;
+  beaker.volume = 150;
+  beaker.tip(1.2, LIP);
+  run();
+  assert.ok(pour.inFlight > 0);
+  assert.equal(flask.contents, undefined);
+});
+
 test("drops carry what they are made of", () => {
   const burette = new Burette(), beaker = new Beaker(), pour = new Pour(burette, beaker), water = beaker.contents = new Brine(50, 0);
   burette.contents = new Brine(50, 0.2);
@@ -105,10 +123,12 @@ test("drops carry what they are made of", () => {
   assert.equal(beaker.contents, water);
 });
 
+const LIP = new Vector3(0.008, 0.16, 0);
+
 /** A tipped beaker of 150 cm³ whose lip is over the mouth of a flask. */
 function overFlask() {
   const beaker = new Beaker(), flask = new ConicalFlask();
   beaker.volume = 150;
-  beaker.tip(1.2, new Vector3(0.008, 0.16, 0));
+  beaker.tip(1.2, LIP);
   return { beaker, flask, pour: new Pour(beaker, flask) };
 }
