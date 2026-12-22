@@ -1,7 +1,7 @@
 import { Group, Vector3, type Object3DEventMap } from "three";
 import { Splash } from "./splash.ts";
 import { Stream } from "./stream.ts";
-import type { Jet, Vessel } from "./vessel.ts";
+import type { Contents, Jet, Vessel } from "./vessel.ts";
 import { dropVolume } from "./water.ts";
 
 /** Drops that follow each other faster than this, per second, run together into a stream. */
@@ -35,6 +35,8 @@ export class Pour extends Group<PourEvents> {
   private readonly splash = new Splash();
   /** The part of the next drop that hangs from the lip. It still counts as liquid in the vessel. */
   private hanging = 0;
+  /** What the falling liquid is made of, if that is known. */
+  private load?: Contents;
   /** What ran over in this step. */
   private surplus = 0;
   private unit = 1;
@@ -75,12 +77,13 @@ export class Pour extends Group<PourEvents> {
     if (flow > 0) falling.color.copy(from.color);
     if (flow > FASTEST_DRIP * full) {
       this.hanging = 0;
-      falling.feed(jet, from.drain(dt), dt);
+      falling.feed(jet, this.carryOff(from.drain(dt)), dt);
     } else {
       falling.stop(jet);
       this.drip(flow, full, dt);
     }
     falling.land(to);
+    if (!falling.volume) this.load = undefined;
     falling.draw(jet, to, this.hanging, full);
     this.splash.draw(falling, to, dt, this.unit);
     falling.drawn();
@@ -110,12 +113,20 @@ export class Pour extends Group<PourEvents> {
     this.hanging -= volume;
     from.volume -= volume;
     jet.velocity.copy(this.carried);
-    this.falling.drop(jet, volume, Math.min(dt, this.hanging / flow));
+    this.falling.drop(jet, this.carryOff(volume), Math.min(dt, this.hanging / flow));
+  }
+
+  /** Notes what `volume` that just left is made of, and returns it. */
+  private carryOff(volume: number) {
+    const part = this.from.contents?.clone();
+    if (part) part.volume = volume;
+    this.load = this.load?.add(part ?? volume) ?? part;
+    return volume;
   }
 
   private land(volume: number, whole: boolean, caught: boolean, at: Vector3, speed: number) {
-    const { to, ring } = this;
-    const lost = caught ? to.receive(volume, this.falling.color) : volume;
+    const { to, ring } = this, part = this.load?.take(volume);
+    const lost = caught ? to.receive(volume, this.falling.color, part) : volume;
     this.spilled += lost;
     if (caught) this.surplus += lost;
     if (whole || this.quiet > SPLASH_GAP) {

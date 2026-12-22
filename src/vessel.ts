@@ -12,6 +12,19 @@ export interface VesselEvents extends Object3DEventMap {
   empty: object;
 }
 
+/** What a liquid is made of, for when its colour is not enough. */
+export interface Contents {
+  /** In cm³. Changing it keeps the strength. */
+  volume: number;
+  /** Mixes in another, or that many cm³ of water, and returns itself. */
+  add(more: Contents | number): Contents;
+  /** Takes `cm3` out and hands it over. */
+  take(cm3: number): Contents;
+  clone(): Contents;
+  /** Linear red, green and blue of white light after `cm` of it. */
+  color(cm: number): [number, number, number];
+}
+
 /** How liquid leaves a vessel right now, in world space. */
 export interface Jet {
   /** Where it leaves the liquid inside, and where it leaves the glass. */
@@ -45,6 +58,7 @@ export abstract class Vessel extends Group<VesselEvents> {
   /** Where rings spread from, in the vessel's own space. */
   private readonly middle: Vector3;
   private held = 0;
+  private made?: Contents;
 
   constructor(inside: Profile) {
     super();
@@ -63,6 +77,7 @@ export abstract class Vessel extends Group<VesselEvents> {
     super.copy(source, false);
     if (recursive) for (const child of source.children) if (!source.parts.includes(child)) this.add(child.clone());
     this.color.copy(source.color);
+    this.made = source.made?.clone();
     this.volume = source.volume;
     return this;
   }
@@ -72,8 +87,18 @@ export abstract class Vessel extends Group<VesselEvents> {
   set volume(cm3: number) {
     const before = this.held;
     this.held = Math.min(this.capacity, cm3 > 0 ? cm3 : 0);
+    if (this.made) this.made.volume = this.held;
     this.body.visible = this.held > 0;
     if (before && !this.held) this.dispatchEvent({ type: "empty" });
+  }
+
+  /** What the liquid is made of. Setting it sets the volume and the colour too. Most liquids are a volume and a colour, and have none. */
+  get contents() { return this.made; }
+  set contents(contents: Contents | undefined) {
+    this.made = contents;
+    if (!contents) return;
+    this.volume = contents.volume;
+    this.tint(contents);
   }
 
   /** Colour of the liquid. Change it in place, for example with `color.set("teal")`. */
@@ -99,11 +124,13 @@ export abstract class Vessel extends Group<VesselEvents> {
   /** How fast liquid leaves now, in cm³ per second. */
   abstract get outflow(): number;
 
-  /** Adds liquid, mixes the colours by volume and returns what did not fit, in cm³. */
-  receive(cm3: number, color: Color) {
+  /** Adds liquid and returns what did not fit, in cm³. Contents mix, with plain liquid as water. Without any, colours mix by volume. */
+  receive(cm3: number, color: Color, contents?: Contents) {
     if (!(cm3 > 0)) return 0;
     const spare = this.capacity - this.volume;
-    this.color.lerp(color, cm3 / (this.volume + cm3));
+    this.made = this.made ? this.made.add(contents ?? cm3) : contents?.clone().add(this.volume);
+    if (this.made) this.tint(this.made);
+    else this.color.lerp(color, cm3 / (this.volume + cm3));
     this.volume += cm3;
     return Math.max(0, cm3 - spare);
   }
@@ -237,6 +264,11 @@ export abstract class Vessel extends Group<VesselEvents> {
     const height = spot.dot(axis) / (unit * unit || 1);
     spot.addScaledVector(axis, -height);
     return height;
+  }
+
+  /** Takes the colour of light that has gone straight through the widest part. */
+  private tint(contents: Contents) {
+    this.color.setRGB(...contents.color(200 * Math.max(...this.inside.map(([radius]) => radius))));
   }
 
   private settle() {

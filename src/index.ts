@@ -7,5 +7,5 @@ export { Pipette } from "./pipette.ts";
 export { Pour, type PourEvents } from "./pour.ts";
 export { Shade } from "./shade.ts";
 export { studio } from "./studio.ts";
-export type { Vessel, VesselEvents } from "./vessel.ts";
+export type { Contents, Vessel, VesselEvents } from "./vessel.ts";
 export type { Profile } from "./volume.ts";
