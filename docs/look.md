@@ -1,0 +1,86 @@
+# How glass and liquid look
+
+Glass has almost no colour of its own. You see it because of what it reflects and bends. So the light around it matters more than anything else on this page.
+
+The samples use the `renderer` and `scene` from [Getting started](getting-started.md).
+
+## Light
+
+```ts
+import { ACESFilmicToneMapping, Color, NeutralToneMapping } from "three";
+import { Beaker, Shade, studio } from "three-glassware";
+
+scene.environment = studio(renderer);
+```
+
+`studio` is a small photo studio, built in code. It is pale all round, with dark cards that draw the outlines and tall lamps that make the highlights. There is no image to load.
+
+Any other environment works too, such as an HDR photo or the `RoomEnvironment` from Three.js. With no environment, glass looks flat and grey.
+
+If a highlight covers something that you want to see, turn the light. If it is too strong, turn it down. Both need Three.js 0.163 or newer:
+
+```ts
+scene.environmentRotation.y = 0.4;
+scene.environmentIntensity = 0.9;
+```
+
+## Shade
+
+```ts
+const beaker = new Beaker();
+beaker.volume = 120;
+beaker.color.set("orange");
+scene.add(beaker, new Shade(beaker));
+```
+
+`Shade` is the shadow on the bench. Liquid in a round glass works like a lens, so the shadow has a bright, coloured patch in it. It follows the beaker when you move it.
+
+Its own `position.y` is the height of the bench. `beaker.dispose()` removes it as well.
+
+## Colour
+
+```ts
+beaker.color.set("#e08a00");
+```
+
+The colour is what you see when light goes straight through the widest part. The liquid is paler where it is thin and deeper where the path is long, as in a real glass. If a liquid looks too dark, start with a lighter colour.
+
+Water is the default colour, `#f4f7fc`.
+
+## Tone mapping
+
+Tone mapping turns the light in the scene into colours for the screen.
+
+```ts
+renderer.toneMapping = NeutralToneMapping;
+```
+
+`NeutralToneMapping` keeps the colour of the liquid close to the one you set, so use it when the colour means something, as with an indicator. It needs Three.js 0.162 or newer.
+
+```ts
+renderer.toneMapping = ACESFilmicToneMapping;
+```
+
+`ACESFilmicToneMapping` looks more like film. It has more contrast and changes some colours.
+
+## Backgrounds
+
+**Light.** White or a very pale grey is the clearest for reading a level. The liquid takes its colour from the light behind it.
+
+```ts
+renderer.setClearColor("white");
+```
+
+**Dark.** The edges of the glass shine, and the liquid gets darker because there is less light behind it. Choose brighter colours for the liquids here.
+
+```ts
+scene.background = new Color("#10131a");
+```
+
+**The page behind.** Make the renderer with `new WebGLRenderer({ alpha: true })` and set no background. The glass then stands on your web page. The canvas cannot see the page, so the liquid is drawn as if a light stood behind it.
+
+## Things to know
+
+- Glass bends the environment, but not the objects in your scene. A ruler behind a beaker is coloured by the liquid and stays straight.
+- Something clear inside the liquid, such as a bubble of your own, needs a `renderOrder` below 1.
+- It uses no transmission pass. That is the usual way to make glass in Three.js, and it draws every solid object a second time in each frame.

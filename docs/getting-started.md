@@ -18,9 +18,8 @@ If the first command asks whether to start the page now, say no.
 Replace everything in `src/main.ts` with this:
 
 ```ts
-import { NeutralToneMapping, PerspectiveCamera, PMREMGenerator, Scene, Vector3, WebGLRenderer } from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { Beaker, ConicalFlask, Pour } from "three-glassware";
+import { NeutralToneMapping, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
+import { Beaker, ConicalFlask, Pour, Shade, studio } from "three-glassware";
 
 const renderer = new WebGLRenderer({ antialias: true });
 renderer.toneMapping = NeutralToneMapping;
@@ -32,7 +31,7 @@ document.body.replaceChildren(renderer.domElement);
 
 // Glass needs something to reflect.
 const scene = new Scene();
-scene.environment = new PMREMGenerator(renderer).fromScene(new RoomEnvironment()).texture;
+scene.environment = studio(renderer);
 
 const camera = new PerspectiveCamera(30, innerWidth / innerHeight, 0.01, 10);
 camera.position.set(0.1, 0.23, 0.55);
@@ -45,7 +44,7 @@ beaker.color.set("royalblue");
 const lip = new Vector3(0, 0.18, 0);
 
 const pour = new Pour(beaker, flask);
-scene.add(flask, beaker, pour);
+scene.add(flask, beaker, pour, new Shade(flask));
 
 let angle = 0.3;
 let last = performance.now();
@@ -76,6 +75,7 @@ Open the address that it prints. The beaker tips, waits until the liquid reaches
 - **`volume`** is what the vessel holds, in mL. 1 mL is the same as 1 cm³.
 - **`color`** is a Three.js `Color`. Change it in place, with `color.set(...)`.
 - **`tip(angle, at)`** leans the beaker over its lip. The lip stays at the point you give, so the stream does not wander.
+- **`studio`** is a small photo studio for the glass to reflect, and **`Shade`** is the shadow on the bench.
 - **`Pour`** moves the liquid. It asks the beaker how fast it is pouring, draws the stream and fills the flask. It works when you call `update` with the seconds since the last frame.
 
 Sizes are real. One unit is one metre, so the beaker is 0.08 units tall. If your scene uses another scale, scale the glass: `beaker.scale.setScalar(10)`.
@@ -94,4 +94,5 @@ Sizes are real. One unit is one metre, so the beaker is 0.08 units tall. If your
 
 - [Pouring and dripping](pouring.md): burettes, pipettes and single drops
 - [Your own glassware](your-own-glassware.md): draw a shape and fill it
+- [How glass and liquid look](look.md): light, colour and backgrounds
 - [Build a titration](titration.md): the whole experiment

@@ -13,9 +13,8 @@ Put each block below the last one, in `src/main.ts`.
 The same as in Getting started, with the camera on the tap and the flask.
 
 ```ts
-import { NeutralToneMapping, PerspectiveCamera, PMREMGenerator, Scene, WebGLRenderer } from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { Burette, ConicalFlask, Pour, Solution } from "three-glassware";
+import { NeutralToneMapping, PerspectiveCamera, Scene, WebGLRenderer } from "three";
+import { Burette, ConicalFlask, Pour, Shade, Solution, studio } from "three-glassware";
 
 const renderer = new WebGLRenderer({ antialias: true });
 renderer.toneMapping = NeutralToneMapping;
@@ -26,7 +25,7 @@ document.body.style.margin = "0";
 document.body.replaceChildren(renderer.domElement);
 
 const scene = new Scene();
-scene.environment = new PMREMGenerator(renderer).fromScene(new RoomEnvironment()).texture;
+scene.environment = studio(renderer);
 
 const camera = new PerspectiveCamera(30, innerWidth / innerHeight, 0.01, 10);
 camera.position.set(0, 0.25, 0.75);
@@ -42,7 +41,7 @@ const burette = new Burette();
 const flask = new ConicalFlask();
 const pour = new Pour(burette, flask);
 burette.position.y = 0.16;
-scene.add(burette, flask, pour);
+scene.add(burette, flask, pour, new Shade(flask));
 ```
 
 ## 3. What is in it

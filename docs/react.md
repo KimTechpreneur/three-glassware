@@ -13,15 +13,14 @@ It works with React 18 and React Three Fiber 8, or React 19 and React Three Fibe
 ```tsx
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
-import { PMREMGenerator } from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { studio } from "three-glassware";
 import { Beaker, Burette, ConicalFlask, Pour, useVessel } from "three-glassware/react";
 
 /** Glass needs something to reflect. */
-function Room() {
+function Studio() {
   const { gl, scene } = useThree();
   useEffect(() => {
-    scene.environment = new PMREMGenerator(gl).fromScene(new RoomEnvironment()).texture;
+    scene.environment = studio(gl);
   }, [gl, scene]);
   return null;
 }
@@ -35,7 +34,7 @@ export default function Bench() {
     <>
       <p>{volume} mL in the flask</p>
       <Canvas camera={{ position: [0.1, 0.12, 0.5], fov: 30, near: 0.01 }}>
-        <Room />
+        <Studio />
         <group position={[-0.03, -0.11, 0]}>
           <Beaker ref={beaker} defaultVolume={150} color="royalblue" position={[0.08, 0.17, 0]} rotation-z={1.2} />
           <ConicalFlask ref={flask} />
@@ -64,7 +63,7 @@ export function Filled() {
     <>
       <input type="range" max={200} value={volume} onChange={(event) => setVolume(event.target.valueAsNumber)} />
       <Canvas camera={{ position: [0, 0.08, 0.25], fov: 30, near: 0.01 }}>
-        <Room />
+        <Studio />
         <Beaker volume={volume} color="teal" position-y={-0.04} />
       </Canvas>
     </>
@@ -91,7 +90,7 @@ export function Drips() {
     <>
       <p>{drops} drops</p>
       <Canvas camera={{ position: [0.1, 0.12, 0.7], fov: 30, near: 0.01 }}>
-        <Room />
+        <Studio />
         <group position-y={-0.15}>
           <Burette ref={burette} reading={0} open={0.05} color="crimson" position-y={0.17} />
           <ConicalFlask ref={flask} />

@@ -18,7 +18,10 @@ It needs Three.js 0.160 or newer and its `WebGLRenderer`.
 
 ```ts
 import { Vector3 } from "three";
-import { Beaker, ConicalFlask, Pour } from "three-glassware";
+import { Beaker, ConicalFlask, Pour, studio } from "three-glassware";
+
+// Glass needs something to reflect.
+scene.environment = studio(renderer);
 
 const flask = new ConicalFlask();
 const beaker = new Beaker();
