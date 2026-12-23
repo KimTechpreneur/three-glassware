@@ -36,7 +36,7 @@ function rig() {
   const scene = (pouring = true, source = true) => h(Fragment, null,
     // Ahead of both vessels, so their refs are empty when it first renders.
     pouring && h(Pour, { key: "pour", from: beaker, to: flask, ref: stream }),
-    source && h(Beaker, { key: "beaker", ref: beaker, defaultVolume: 150, color: "royalblue", position: [0.095, 0.18, 0], rotation: [0, 0, 1.2] }),
+    source && h(Beaker, { key: "beaker", ref: beaker, defaultVolume: 150, color: "royalblue", position: [0.1, 0.174, 0], rotation: [0, 0, 1.2] }),
     h(ConicalFlask, { key: "flask", ref: flask }));
   return { beaker, flask, stream, scene };
 }
@@ -97,7 +97,7 @@ test("Pour waits for both refs, then moves liquid and loses none", async () => {
   await frames(renderer, 2);
   assert.ok(stream.current instanceof Stream);
   assert.ok(flask.current!.volume > 20, `flask got ${flask.current!.volume}`);
-  assert.ok(Math.abs(beaker.current!.volume + flask.current!.volume - 150) < 0.5);
+  assert.ok(Math.abs(beaker.current!.volume + flask.current!.volume + stream.current.inFlight - 150) < 1e-6);
 });
 
 test("taking the Pour away mid pour stops it and frees it", async () => {
@@ -154,7 +154,7 @@ test("a vessel that suspends arrives later and still gets poured into", async ()
     return h(ConicalFlask, { ref: flask });
   };
   const renderer = await render(h(Fragment, null,
-    h(Beaker, { ref: beaker, defaultVolume: 150, rotation: [0, 0, 1.2] }),
+    h(Beaker, { ref: beaker, defaultVolume: 150, position: [0.1, 0.174, 0], rotation: [0, 0, 1.2] }),
     h(Suspense, { fallback: null }, h(Late)),
     h(Pour, { from: beaker, to: flask, ref: stream })));
   await frames(renderer, 0.5);

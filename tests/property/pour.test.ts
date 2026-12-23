@@ -58,8 +58,8 @@ test("pouring keeps every cm³ and never gives a value that is not a number", ()
     // Stop pouring and let the last drops land.
     from.rotation.z = 0;
     if ("open" in from) from.open = 0;
-    for (let i = 0; i < 400 && pour.children.length > 2; i++) pour.update(0.1);
-    assert.ok(Math.abs(from.volume + to.volume - start) < 1e-6, `${start} cm³ became ${from.volume} + ${to.volume}`);
+    for (let i = 0; i < 400 && pour.inFlight > 0; i++) pour.update(0.1);
+    assert.ok(Math.abs(from.volume + to.volume + pour.spilled - start) < 1e-6, `${start} cm³ became ${from.volume} + ${to.volume} + ${pour.spilled} lost`);
   }, valid);
 });
 
@@ -91,7 +91,7 @@ test("received liquid is all accounted for", () => {
   });
 });
 
-test("an amount that is not a number changes nothing", { todo: "bug: Vessel.receive(NaN) empties the vessel and spoils its colour" }, () => {
+test("an amount that is not a number changes nothing", () => {
   const flask = new ConicalFlask();
   flask.volume = 50;
   flask.receive(NaN, new Color("teal"));
@@ -100,7 +100,7 @@ test("an amount that is not a number changes nothing", { todo: "bug: Vessel.rece
 });
 
 for (const seconds of [NaN, -0.05])
-  test(`a time step of ${seconds} moves no liquid`, { todo: `bug: Pour.update(${seconds}) changes volumes` }, () => {
+  test(`a time step of ${seconds} moves no liquid`, () => {
     const from = new Beaker(), to = new ConicalFlask(), pour = new Pour(from, to);
     from.volume = 150;
     from.rotation.z = 1.2;
