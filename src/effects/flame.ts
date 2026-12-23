@@ -1,5 +1,7 @@
-import { BackSide, CylinderGeometry, ShaderMaterial, Sphere, Vector2, Vector3 } from "three";
+import { BackSide, CylinderGeometry, ShaderMaterial, Sphere, Vector3 } from "three";
+import type { Vessel } from "../vessel.ts";
 import { Effect } from "./effect.ts";
+import { Inside } from "./inside.ts";
 import { noise } from "./noise.ts";
 import { SHELL } from "./shader.ts";
 
@@ -10,16 +12,16 @@ const TALL = 28;
 /** How fast a change of `air` or `gas` shows, per second. */
 const TURNS = 6;
 
-const at = new Vector3();
+const at = new Vector3(), from = new Vector3();
 
 const VERTEX = /* glsl */ `
   #include <common>
   #include <logdepthbuf_pars_vertex>
   uniform float uRadius;
-  uniform vec2 uRoom;
+  uniform vec3 uRoom;
   varying vec3 vFar, vAlong;
   void main() {
-    vFar = position * uRoom.xyx;
+    vFar = position * vec3(uRoom.x, uRoom.y + uRoom.z * uRoom.x * uRoom.x, uRoom.x);
     vec4 mvPosition = modelViewMatrix * vec4(vFar * uRadius, 1.0);
     // From the eye to here. An eye without perspective is far away.
     float unit = length(modelMatrix[1].xyz) * uRadius;
@@ -32,7 +34,7 @@ const FRAGMENT = /* glsl */ `
   #include <common>
   #include <logdepthbuf_pars_fragment>
   uniform float uTime, uAir, uGas, uSeed, uLively;
-  uniform vec2 uRoom;
+  uniform vec3 uRoom;
   uniform mediump sampler3D uNoise;
   varying vec3 vFar, vAlong;
 
@@ -45,7 +47,7 @@ const FRAGMENT = /* glsl */ `
 
   Spot spotAt(vec3 at) {
     // Gas that is stopped by something above turns outwards below it.
-    float turn = 1.0 - pow(clamp((uRoom.y - at.y) / 3.0, 0.0, 1.0), 0.7), out0 = length(at.xz);
+    float out0 = length(at.xz), below = uRoom.y + uRoom.z * out0 * out0 - at.y, turn = 1.0 - pow(clamp(below / 3.0, 0.0, 1.0), 0.7);
     at = vec3(at.xz * (1.0 - turn), at.y + 1.6 * out0 * turn).xzy;
     float up = max(at.y / tall, 0.0), beat = uTime * mix(8.0, 14.0, uAir), wild = uLively * mix(1.0, 0.22, smoothstep(0.0, 0.7, uAir));
     vec2 sway = vec2(sin(at.y * 0.21 - beat + uSeed) + 0.6 * sin(at.y * 0.37 - beat * 1.43), sin(at.y * 0.24 - beat * 0.87 + 2.0 + uSeed) + 0.6 * sin(at.y * 0.33 - beat * 1.61 + 1.0));
@@ -53,7 +55,7 @@ const FRAGMENT = /* glsl */ `
     float away = length(off), lick = textureLod(uNoise, vec3(off * 0.09, at.y * mix(0.035, 0.06, uAir) - uTime * mix(1.1, 2.4, uAir)) + uSeed * 0.13, 0.0).r - 0.5;
     // The outside swells just above the barrel, then narrows to a tip.
     float swell = mix(1.5, 1.2, smoothstep(0.0, 0.5, uAir)), outside = mix(1.0, swell, smoothstep(0.0, 0.18, up)) * pow(max(0.0, 1.0 - pow(up, mix(1.9, 1.4, uAir))), 0.7);
-    float edge = (outside - away + lick * wild * 2.0 * smoothstep(0.08, 0.9, up)) / swell - smoothstep(0.95, 1.1, up) - smoothstep(uRoom.x - 1.0, uRoom.x, out0);
+    float edge = (outside - away + lick * wild * 2.0 * smoothstep(0.08, 0.9, up)) / swell - smoothstep(0.95, 1.1, up) - smoothstep(uRoom.x - 1.0, uRoom.x, out0) - (below < 0.0 ? 4.0 : 0.0);
     // Inside the cone the gas has not met the flame yet.
     float side = 0.9 * (1.0 - pow(clamp(at.y / tip, 0.0, 1.0), 1.7));
     return Spot(at.y < tip ? (away - side) * 0.96 : length(vec2(away, at.y - tip)), edge, away, up);
@@ -67,7 +69,7 @@ const FRAGMENT = /* glsl */ `
     float around = dot(way.xz, way.xz) + 1e-6, across = dot(vFar.xz, way.xz);
     float near = (-across - sqrt(max(0.0, across * across - around * (dot(vFar.xz, vFar.xz) - uRoom.x * uRoom.x)))) / around;
     float rise = abs(way.y) < 1e-4 ? 1e-4 : way.y;
-    near = max(max(near, -length(vAlong)), min(-vFar.y / rise, (uRoom.y - vFar.y) / rise));
+    near = max(max(near, -length(vAlong)), min(-vFar.y / rise, (uRoom.y + uRoom.z * uRoom.x * uRoom.x - vFar.y) / rise));
     if (near >= 0.0) discard;
 
     float mid = smoothstep(0.1, 0.6, uAir), roar = smoothstep(0.55, 1.0, uAir), yellow = 1.0 - smoothstep(0.0, 0.3, uAir);
@@ -121,15 +123,17 @@ export class Flame extends Effect {
   air = 0;
   /** How far the gas tap is open, from 0 for no flame to 1 for a full one. */
   gas = 1;
-  /** How far above the barrel something stops the flame and makes it spread, in metres. */
-  roof = Infinity;
   private readonly uniforms;
   private time = 0;
+  private over: Vessel | number = Infinity;
+  /** How fast the glass above climbs away from its lowest point, for every square metre. */
+  private curve = 0;
 
   /** `radius` is that of the barrel, in metres. */
   constructor(radius = 0.0055, seed = 1) {
     const uniforms = {
-      uTime: { value: 0 }, uAir: { value: NaN }, uGas: { value: 0 }, uSeed: { value: seed * 1.7 }, uLively: { value: 1 }, uRadius: { value: radius }, uRoom: { value: new Vector2() }, uNoise: { value: noise() },
+      uTime: { value: 0 }, uAir: { value: NaN }, uGas: { value: 0 }, uSeed: { value: seed * 1.7 }, uLively: { value: 1 },
+      uRadius: { value: radius }, uRoom: { value: new Vector3() }, uNoise: { value: noise() },
     };
     super(new CylinderGeometry(1, 1, 1, 24).translate(0, 0.5, 0),
       new ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: BackSide }));
@@ -137,6 +141,16 @@ export class Flame extends Effect {
     this.geometry.boundingSphere = new Sphere(new Vector3(0, (radius * TALL) / 2, 0), (radius * Math.hypot(TALL, SPREAD * 2)) / 2);
     // Behind glass and liquid, which then tint it.
     this.renderOrder = -1;
+  }
+
+  /** What it heats: a vessel, whose floor the flame licks while it is right above, or a level this many metres above the barrel. */
+  get roof() { return this.over; }
+  set roof(roof: Vessel | number) {
+    this.over = roof;
+    this.curve = 0;
+    if (typeof roof === "number") return;
+    const inside = new Inside(roof), near = Math.min(3 * this.uniforms.uRadius.value, 0.7 * inside.widest);
+    this.curve = (inside.bottom(near) - inside.floor) / near ** 2;
   }
 
   // A flame stands up straight, however the burner is held.
@@ -155,10 +169,19 @@ export class Flame extends Effect {
   }
 
   protected show(late: number) {
-    const { uTime, uGas, uLively, uRadius, uRoom } = this.uniforms, room = this.roof / uRadius.value;
+    const { uTime, uGas, uLively, uRadius: { value: radius }, uRoom } = this.uniforms, room = this.room() / radius;
     uTime.value = this.time + late;
     uLively.value = this.calm ? 0.35 : 1;
-    uRoom.value.set(room < TALL ? SPREAD : REACH, Math.min(room, TALL));
+    uRoom.value.set(room < TALL ? SPREAD : REACH, Math.min(room, TALL), this.curve * radius);
     this.visible = this.gas > 0 || uGas.value > 0.02;
+  }
+
+  /** Metres from the barrel to what is above it. */
+  private room() {
+    const { roof } = this;
+    if (typeof roof === "number") return roof;
+    const unit = this.getWorldScale(at).y || 1;
+    roof.getWorldPosition(at).sub(this.getWorldPosition(from)).divideScalar(unit);
+    return at.y > 0 && Math.hypot(at.x, at.z) < SPREAD * this.uniforms.uRadius.value ? at.y : Infinity;
   }
 }

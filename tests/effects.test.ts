@@ -216,6 +216,17 @@ test("a flame stands upright on a tipped burner, at its size", () => {
   assert.ok(new Vector3(0, 0.01, 0).applyMatrix4(flame.matrixWorld).distanceTo(mouth.setY(mouth.y + 0.03)) < 1e-9);
 });
 
+test("a flame spreads under the vessel right above it, and follows a round floor", () => {
+  const flame = new Flame(0.005), room = (vessel: Vessel) => burn(1 / 60, 0.05, { roof: vessel }, flame)["uniforms"].uRoom.value;
+  const flask = new RoundBottomFlask(), beaker = new Beaker();
+  flask.position.y = beaker.position.y = 0.05;
+  assert.ok(Math.abs(room(flask).y - 10) < 1e-6 && room(flask).z > 0.01);
+  assert.equal(room(beaker).z, 0);
+  const { x } = room(beaker);
+  beaker.position.x = 0.2;
+  assert.ok(room(beaker).y > 20 && room(beaker).x < x);
+});
+
 test("steam needs a hot liquid, and fades when it cools", () => {
   const flask = new RoundBottomFlask(), steam = new Steam(flask), wait = (seconds: number) => {
     for (let i = 0; i < seconds * 60; i++) steam.update(1 / 60);
