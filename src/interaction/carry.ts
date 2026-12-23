@@ -236,7 +236,7 @@ export class Carry {
 
   /** The tilt that a pull asks for. It is found by trying, as the flow only grows with the tilt. */
   private tiltFor(pull: number) {
-    if (!this.vessel.volume) return MOST * pull;
+    if (!pull || !this.vessel.volume) return MOST * pull;
     const { mouth, unit } = new Outline(this.over!), flow = FULL * Math.min(1, mouth / unit / WIDE) ** 2 * Math.max(0, (pull - READY) / (1 - READY)) ** 2.2;
     let low = 0, high = MOST;
     for (let i = 0; i < 16; i++) {
