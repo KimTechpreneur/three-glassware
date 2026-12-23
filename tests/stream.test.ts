@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Group, InstancedMesh, Mesh, Vector3, type Object3D } from "three";
-import { Beaker, Burette, ConicalFlask, Pour } from "../src/index.ts";
+import { Beaker, Burette, ConicalFlask, Funnel, Pour } from "../src/index.ts";
 import { Splash } from "../src/splash.ts";
 import type { Stream } from "../src/stream.ts";
 import { TipVessel } from "../src/tip-vessel.ts";
@@ -101,6 +101,21 @@ test("a stream comes over the lip at every tilt, and never starts below it", () 
     const { position } = (pour.children[0].children[0] as Mesh).geometry.attributes;
     const lowest = Math.min(...Array.from({ length: 12 }, (_, i) => position.getY(i)));
     assert.ok(lowest > beaker.outlet.y, `${((beaker.outlet.y - lowest) * 1000).toFixed(1)} mm below the lip at ${angle.toFixed(2)} radians`);
+  }
+});
+
+test("what runs over a rim stays near the glass", () => {
+  const from = new Beaker(), full = new Funnel(), pour = new Pour(from, full);
+  full.open = 0;
+  full.volume = full.capacity;
+  from.volume = 100;
+  from.tip(1.6, new Vector3(0.012, 0.17, 0));
+  run(pour, 0.4);
+  const { drawRange, attributes: { position } } = (pour["running"].children[0] as Mesh).geometry, rim = full["mouth"][0];
+  assert.ok(pour.spilled > 10 && drawRange.count);
+  for (let i = 0; i < (drawRange.count / 72 + 1) * 12; i++) {
+    const off = Math.hypot(position.getX(i), position.getZ(i)) - rim;
+    assert.ok(off < 0.012, `${(off * 1000).toFixed(1)} mm from the rim`);
   }
 });
 

@@ -12,6 +12,8 @@ const BEADS = 96;
 /** Rings that draw a hanging drop, and that close the head of a stream. */
 const HANGING = 16;
 const HEAD = 5;
+/** The most that shows of what runs over a rim, in cm³ per second. */
+const RUNS_OVER = 8;
 /** The turn from one ring to the next, in radians. */
 const TURN = 0.07;
 /**
@@ -147,7 +149,8 @@ export class Stream extends Group {
   feed(jet: Jet, volume: number, seconds: number, caught?: boolean) {
     this.pending += volume;
     this.clock += seconds;
-    this.flow = volume / seconds;
+    // A full vessel runs over all round. What shows of that is a little at the lip.
+    this.flow = Math.min(volume / seconds, caught === false ? RUNS_OVER : Infinity);
     this.lift(jet);
     const made = Math.floor(this.clock / STEP), share = this.pending / made;
     this.clock -= made * STEP;
@@ -341,7 +344,7 @@ export class Stream extends Group {
   private touch(slice: Slice, target: Vessel) {
     if (!this.place(slice, slice.age, target)) return;
     slice.from.copy(at);
-    slice.velocity.set(0, way.y, 0);
+    slice.velocity.set(0, -way.length(), 0);
     slice.start = slice.age;
     slice.breaks = 1e3;
   }
@@ -387,7 +390,9 @@ export class Stream extends Group {
     const thread = this.thread(this.flow, way.length()), wide = Math.sqrt(flat) * (age ? 1.3 : 1);
     this.bend(age, thread * wide, thread / wide);
     cut.at.copy(at);
-    cut.slant = across.crossVectors(this.side, way).dot(out) / Math.max(0.3 * way.length(), way.dot(out));
+    // What runs up over a lip never passes that plane, so it starts square.
+    const through = way.dot(out);
+    cut.slant = through > 0 ? across.crossVectors(this.side, way).dot(out) / Math.max(0.3 * way.length(), through) : 0;
     // Any shorter, and the lower side would fold back.
     cut.length = 3 * Math.abs(cut.slant) * (thread / wide) * unit;
   }
