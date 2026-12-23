@@ -146,7 +146,8 @@ const BODY = /* glsl */ `
     way = reflect(way, exit);
     float again = traverse(at, way, exit);
     vec3 deep = pow(dye, vec3((run + again) / uWidth));
-    light = mix(light, beyond(at + way * again, way, exit, d, deep, 0.3), back);
+    // Half of it, since the room is seldom as bright as the light that was set up for the glass.
+    light = mix(light, 0.5 * beyond(at + way * again, way, exit, d, deep, 0.3), back);
     through = mix(through, deep, back);
     run += again * back;
   }
