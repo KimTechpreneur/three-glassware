@@ -339,7 +339,7 @@ export class Stream extends Group {
       this.ring(slow * over, thick, 0);
       at.copy(lip);
       way.copy(velocity);
-      this.drawBetween(4, took, thread * wide, thread / wide);
+      this.drawBetween(12, took, thread * wide, thread / wide);
     }
     at.copy(lip);
     way.copy(velocity);
