@@ -6,6 +6,7 @@ export { Dropper } from "./dropper.ts";
 export { Funnel } from "./funnel.ts";
 export { Stand, type Clamp } from "./gear/stand.ts";
 export { TestTubeRack } from "./gear/test-tube-rack.ts";
+export { Tripod } from "./gear/tripod.ts";
 export { MeasuringCylinder } from "./measuring-cylinder.ts";
 export { OpenVessel, type Lip } from "./open-vessel.ts";
 export { PetriDish } from "./petri-dish.ts";
