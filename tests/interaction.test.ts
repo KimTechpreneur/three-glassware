@@ -590,6 +590,29 @@ test("the keyboard picks up, carries, pours and puts down, and says so", () => {
   assert.equal(layer.dispatchEvent(escape()), true);
 });
 
+test("a page can say more about a vessel, and a change is read out", () => {
+  const burette = new Burette(), { flask, hands, canvas } = lab({ others: [burette] });
+  let layer!: Element;
+  canvas.after = (next) => { layer = next; next.previousSibling = canvas; };
+  const fresh = new Hands(hands.camera, hands.canvas, hands.vessels);
+  hands.dispose();
+  burette.name = "Burette";
+  let colour = "clear";
+  fresh.describe = (vessel) => (vessel === flask ? colour : "");
+  fresh.update(1 / 60);
+  const [speech, , below, tap] = layer.children;
+  assert.equal(below.getAttribute("aria-label"), "Flask, 0 mL, clear");
+  assert.equal(speech.textContent, "");
+  colour = "pink";
+  fresh.update(1 / 60);
+  assert.equal(speech.textContent, "Flask, pink");
+  // The scale ends at 50 mL, so an empty burette has no reading.
+  assert.equal(tap.getAttribute("aria-label"), "Burette, reads below 50 mL");
+  burette.reading = 12.5;
+  fresh.update(1 / 60);
+  assert.equal(tap.getAttribute("aria-label"), "Burette, reads 12.5 mL");
+});
+
 test("less motion means no lean and a quicker arrival", () => {
   calm.matches = true;
   const { beaker, at, point, hands } = lab();

@@ -76,6 +76,8 @@ export class Hands extends Group<HandsEvents> {
   bench = 0;
   /** Colour of the highlight and the marks. Change it in place. */
   readonly accent = new Color("#2f7bff");
+  /** Says more about a vessel to screen readers, such as the colour of what is in it. A change is read out at once. */
+  describe?: (vessel: Vessel) => string;
   /** The vessel that the keyboard is on. */
   focused?: Vessel;
 

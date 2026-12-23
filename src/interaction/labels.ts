@@ -25,8 +25,10 @@ function set(element: HTMLElement, name: string, value: string) {
 }
 
 const measure = (cm3: number) => `${cm3.toFixed(cm3 < 10 ? 1 : 0)} mL`;
+/** Below the last mark there is nothing to read. */
+const read = ({ reading, size }: Burette) => (reading > size + 0.05 ? `reads below ${size} mL` : `reads ${reading.toFixed(1)} mL`);
 const amount = (vessel: Vessel) =>
-  (vessel instanceof Burette ? `reads ${vessel.reading.toFixed(1)} mL` : `${vessel.volume.toFixed(vessel instanceof TipVessel ? 1 : 0)} mL`);
+  (vessel instanceof Burette ? read(vessel) : `${vessel.volume.toFixed(vessel instanceof TipVessel ? 1 : 0)} mL`);
 
 /** Buttons over the canvas, one on each vessel, that take the keyboard and tell a screen reader what is happening. */
 export class Labels {
@@ -34,6 +36,8 @@ export class Labels {
   private readonly layer = make("div", "contain:strict;pointer-events:none", { role: "application", "aria-label": HELP });
   private readonly speech = make("div", "clip-path:inset(50%)", { "aria-live": "polite" });
   private readonly buttons = new Map<Vessel, HTMLElement>();
+  /** What the page last said about each vessel. */
+  private readonly told = new Map<Vessel, string>();
   /** The vessel that fills while something pours, and the time since it was last read out. */
   private filling?: Vessel;
   private quiet = 0;
@@ -76,6 +80,7 @@ export class Labels {
       if (vessels.includes(vessel)) continue;
       button.remove();
       this.buttons.delete(vessel);
+      this.told.delete(vessel);
     }
     for (const vessel of vessels) this.describe(vessel, this.buttons.get(vessel) ?? this.add(vessel), right);
     this.quiet += seconds;
@@ -117,7 +122,10 @@ export class Labels {
     const [xs, ys] = [corners.map(({ x }) => 50 + 50 * x), corners.map(({ y }) => 50 - 50 * y)], percent = (value: number) => `${value.toFixed(1)}%`;
     const [left, upper] = [Math.min(...xs), Math.min(...ys)];
     Object.assign(button.style, { left: percent(left), top: percent(upper), width: percent(Math.max(...xs) - left), height: percent(Math.max(...ys) - upper) });
-    set(button, "aria-label", `${this.name(vessel)}, ${amount(vessel)}`);
+    const more = this.hands.describe?.(vessel) ?? "", told = this.told.get(vessel);
+    set(button, "aria-label", [this.name(vessel), amount(vessel), more].filter(Boolean).join(", "));
+    if (more && told !== undefined && told !== more) this.say(`${this.name(vessel)}, ${more}`);
+    this.told.set(vessel, more);
     if (vessel instanceof TipVessel) {
       const share = Math.round(turnOf(vessel) * 100);
       set(button, "aria-valuenow", String(share));
