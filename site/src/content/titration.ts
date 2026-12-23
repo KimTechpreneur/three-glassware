@@ -1,5 +1,8 @@
 import type { Solution } from "three-glassware";
 
+/** Stands next to every titration. */
+export const SAFETY = "A model for teaching. Never a guide for real laboratory work.";
+
 /** An acid in the flask and a base in the burette, both this strong, in mol/L. Volumes are in mL. */
 export const STRENGTH = 0.1;
 export const ACID = 25;

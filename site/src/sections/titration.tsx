@@ -5,7 +5,7 @@ import { Figure } from "@/components/ui/figure.tsx";
 import { ScaleSlider } from "@/components/ui/scale-slider.tsx";
 import { View } from "@/components/view.tsx";
 import { GUIDES } from "@/content/guides.ts";
-import { addedAt, DROP, MOST, shareAt } from "@/content/titration.ts";
+import { addedAt, DROP, MOST, SAFETY, shareAt } from "@/content/titration.ts";
 import type { Titration as TitrationAct } from "@/stage/acts/titration.ts";
 
 const titration = async () => new (await import("@/stage/acts/titration.ts")).Titration();
@@ -65,7 +65,7 @@ export function Titration() {
             />
             <div className="text-small text-soft">
               <p>25&nbsp;mL of hydrochloric acid and sodium hydroxide, both 0.1&nbsp;mol/L, with phenolphthalein. Two drops make the difference.</p>
-              <p className="mt-2">A model for teaching. Never a guide for real laboratory work.</p>
+              <p className="mt-2">{SAFETY}</p>
               <p className="mt-3"><a href={GUIDES.titration.href} className="font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink">Build this titration</a></p>
             </div>
           </div>

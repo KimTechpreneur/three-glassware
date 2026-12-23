@@ -1,8 +1,13 @@
-export type SceneName = "pouring-beaker" | "glassware-shelf";
-export interface ReadyScene { name: SceneName; title: string; line: string }
+import { SAFETY } from "./titration.ts";
+
+export type SceneName = "pouring-beaker" | "titration" | "boiling-flask" | "glassware-shelf";
+/** `tall` scenes bring controls of their own below the glass. */
+export interface ReadyScene { name: SceneName; title: string; line: string; tall?: boolean; note?: string }
 
 /** Scenes from the `registry` folder that go into a project with one command. */
 export const SCENES: ReadyScene[] = [
   { name: "pouring-beaker", title: "Pouring beaker", line: "It pours in your primary colour, and not a drop misses" },
+  { name: "titration", title: "Titration", line: "Turn the tap, read the pH and stop at pink", tall: true, note: SAFETY },
+  { name: "boiling-flask", title: "Boiling flask", line: "Flame, bubbles and steam, with one dial for the heat", tall: true },
   { name: "glassware-shelf", title: "Shelf of glassware", line: "Beakers and flasks in your chart colours" },
 ];

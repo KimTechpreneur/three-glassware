@@ -1,12 +1,14 @@
-import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useContext, useEffect, useRef, useState, type ComponentType } from "react";
 import type { SceneName } from "@/content/scenes.ts";
 import { cn } from "@/lib/utils.ts";
 import { StageContext } from "@/stage/open-stage.ts";
 import { Still } from "./still.tsx";
 
 /** The same files that the registry puts into a project. */
-const PARTS = {
+const PARTS: Record<SceneName, ComponentType<{ className?: string }>> = {
   "pouring-beaker": lazy(async () => ({ default: (await import("../../../registry/pouring-beaker.tsx")).PouringBeaker })),
+  titration: lazy(async () => ({ default: (await import("../../../registry/titration.tsx")).Titration })),
+  "boiling-flask": lazy(async () => ({ default: (await import("../../../registry/boiling-flask.tsx")).BoilingFlask })),
   "glassware-shelf": lazy(async () => ({ default: (await import("../../../registry/glassware-shelf.tsx")).GlasswareShelf })),
 };
 

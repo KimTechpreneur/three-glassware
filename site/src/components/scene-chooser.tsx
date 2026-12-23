@@ -16,10 +16,11 @@ export const SceneChooser = ({ className }: { className?: string }) => (
         </Tab>
       ))}
     </TabList>
-    {SCENES.map(({ name, title }) => (
+    {SCENES.map(({ name, title, tall, note }) => (
       <TabPanel key={name} value={name} className="flex min-w-0 flex-col data-[state=inactive]:hidden">
-        <Scene name={name} className="window h-90 lg:h-[32rem]" />
+        <Scene name={name} className={cn("window lg:h-140", tall ? "h-150" : "h-90")} />
         <div className="grid gap-4 px-2 pt-5 pb-3">
+          {note && <p className="text-small text-soft">{note}</p>}
           <SceneCommand name={name} />
           <a href={to(`scenes/${name}/`)} aria-label={`Open this scene: ${title}`} className="justify-self-start font-medium underline decoration-line underline-offset-4 hover:decoration-ink">Open this scene</a>
         </div>
