@@ -27,7 +27,7 @@ export abstract class Effect extends Mesh<BufferGeometry, Material> {
   /** Moves the effect on by `seconds`. */
   update(seconds: number) {
     // A page that was hidden should not catch up all at once.
-    this.late += Math.min(seconds, 0.1) * (this.calm ? 0.35 : 1);
+    this.late += (seconds > 0 ? Math.min(seconds, 0.1) : 0) * (this.calm ? 0.35 : 1);
     for (; this.late > STEP - 1e-9; this.late -= STEP) this.step(STEP);
     this.show(Math.max(0, this.late));
   }

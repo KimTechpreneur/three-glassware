@@ -260,3 +260,14 @@ test("steam rises straight up from the high side of a tipped mouth", () => {
   const up = uStart.value.clone().applyMatrix3(uTip.value);
   assert.ok(Math.abs(up.y) < 1e-9, "the start lies in the plane of the mouth");
 });
+
+test("one frame with a bad length does not stop an effect", () => {
+  const flask = new RoundBottomFlask(250), steam = new Steam(flask);
+  flask.volume = 130;
+  steam.rate = 1;
+  for (const seconds of [NaN, -1, ...Array(60).fill(1 / 60)]) steam.update(seconds);
+  assert.ok(steam.visible);
+  flask.volume = 0;
+  for (let i = 0; i < 300; i++) steam.update(1 / 60);
+  assert.ok(!steam.visible);
+});
