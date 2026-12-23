@@ -6,8 +6,10 @@ import { noise } from "./noise.ts";
 const REACH = 2.6;
 const SPREAD = 6.5;
 const TALL = 28;
-/** How fast a change of `air` shows, per second. */
+/** How fast a change of `air` or `gas` shows, per second. */
 const TURNS = 6;
+
+const at = new Vector3();
 
 const VERTEX = /* glsl */ `
   #include <common>
@@ -28,7 +30,7 @@ const VERTEX = /* glsl */ `
 const FRAGMENT = /* glsl */ `
   #include <common>
   #include <logdepthbuf_pars_fragment>
-  uniform float uTime, uAir, uSeed, uLively;
+  uniform float uTime, uAir, uGas, uSeed, uLively;
   uniform vec2 uRoom;
   uniform mediump sampler3D uNoise;
   varying vec3 vFar, vAlong;
@@ -72,8 +74,9 @@ const FRAGMENT = /* glsl */ `
     if (near >= 0.0) discard;
 
     float mid = smoothstep(0.1, 0.6, uAir), roar = smoothstep(0.55, 1.0, uAir), yellow = 1.0 - smoothstep(0.0, 0.3, uAir);
-    tall = mix(23.0, 18.0, mid) + 5.0 * roar;
-    tip = mix(4.6, 5.8, roar) * (1.0 + 0.025 * uLively * sin(uTime * 37.0 + uSeed) * sin(uTime * 23.0));
+    // Less gas gives a lower flame, and a cone that is lower still.
+    tall = (mix(23.0, 18.0, mid) + 5.0 * roar) * mix(0.2, 1.0, uGas);
+    tip = mix(4.6, 5.8, roar) * mix(0.12, 1.0, uGas) * (1.0 + 0.025 * uLively * sin(uTime * 37.0 + uSeed) * sin(uTime * 23.0));
     float thin = mix(0.3, 0.09, roar);
 
     float stride = -near / float(STEPS), thick = 0.0;
@@ -119,6 +122,8 @@ const FRAGMENT = /* glsl */ `
 export class Flame extends Effect {
   /** How far the air hole is open: 0 for the yellow safety flame, 0.5 for a soft blue one and 1 for a roaring one. */
   air = 0;
+  /** How far the gas tap is open, from 0 for no flame to 1 for a full one. */
+  gas = 1;
   /** How far above the barrel something stops the flame and makes it spread, in metres. */
   roof = Infinity;
   private readonly uniforms;
@@ -127,7 +132,7 @@ export class Flame extends Effect {
   /** `radius` is that of the barrel, in metres. */
   constructor(radius = 0.0055, seed = 1) {
     const uniforms = {
-      uTime: { value: 0 }, uAir: { value: NaN }, uSeed: { value: seed * 1.7 }, uLively: { value: 1 }, uRadius: { value: radius }, uRoom: { value: new Vector2() }, uNoise: { value: noise() },
+      uTime: { value: 0 }, uAir: { value: NaN }, uGas: { value: 0 }, uSeed: { value: seed * 1.7 }, uLively: { value: 1 }, uRadius: { value: radius }, uRoom: { value: new Vector2() }, uNoise: { value: noise() },
     };
     super(new CylinderGeometry(1, 1, 1, 24).translate(0, 0.5, 0),
       new ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: BackSide }));
@@ -140,20 +145,23 @@ export class Flame extends Effect {
   // A flame stands up straight, however the burner is held.
   override updateMatrixWorld(force?: boolean) {
     super.updateMatrixWorld(force);
-    const at = new Vector3().setFromMatrixPosition(this.matrixWorld), unit = new Vector3().setFromMatrixColumn(this.matrixWorld, 1).length();
+    const unit = at.setFromMatrixColumn(this.matrixWorld, 1).length();
+    at.setFromMatrixPosition(this.matrixWorld);
     this.matrixWorld.makeScale(unit, unit, unit).setPosition(at);
   }
 
   protected step(dt: number) {
-    const { uAir } = this.uniforms;
+    const { uAir, uGas } = this.uniforms;
     this.time += dt;
     uAir.value = Number.isNaN(uAir.value) ? this.air : uAir.value + (this.air - uAir.value) * TURNS * dt;
+    uGas.value += (this.gas - uGas.value) * TURNS * dt;
   }
 
   protected show(late: number) {
-    const { uTime, uLively, uRadius, uRoom } = this.uniforms, room = this.roof / uRadius.value;
+    const { uTime, uGas, uLively, uRadius, uRoom } = this.uniforms, room = this.roof / uRadius.value;
     uTime.value = this.time + late;
     uLively.value = this.calm ? 0.35 : 1;
     uRoom.value.set(room < TALL ? SPREAD : REACH, Math.min(room, TALL));
+    this.visible = this.gas > 0 || uGas.value > 0.02;
   }
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Color, Vector3, type InterleavedBufferAttribute, type InstancedBufferGeometry } from "three";
-import { Beaker, Bubbles, Burette, ConicalFlask, Plume, Precipitate, Solution, type Vessel } from "../src/index.ts";
+import { Color, Group, Vector3, type InterleavedBufferAttribute, type InstancedBufferGeometry } from "three";
+import { Beaker, Bubbles, Burette, ConicalFlask, Flame, Plume, Precipitate, Solution, type Vessel } from "../src/index.ts";
 import type { Inside } from "../src/effects/inside.ts";
 import { levelOf, radiusAt } from "../src/volume.ts";
 
@@ -182,4 +182,36 @@ test("effects with nothing to show are hidden", () => {
   const beaker = half(new Beaker()), all = [new Bubbles(beaker), new Plume(beaker, new Color("red")), new Precipitate(beaker)];
   for (const effect of all) effect.update(1 / 60);
   assert.ok(all.every(({ visible }) => !visible));
+});
+
+function burn(frame: number, seconds: number, set: Partial<Flame>, flame = new Flame()) {
+  Object.assign(flame, set);
+  for (let i = 0; i < Math.round(seconds / frame); i++) flame.update(frame);
+  return flame;
+}
+
+test("a flame goes out when its gas is shut, and comes back", () => {
+  const flame = burn(1 / 60, 0.1, { gas: 0 });
+  assert.ok(!flame.visible);
+  assert.ok(burn(1 / 60, 0.1, { gas: 1 }, flame).visible);
+  assert.ok(burn(1 / 60, 0.1, { gas: 0 }, flame).visible);
+  assert.ok(!burn(1 / 60, 2, {}, flame).visible);
+});
+
+test("a flame turns to its new air alike at any frame rate, and slower when calm", () => {
+  const air = (frame: number, calm = false) => burn(frame, 0.2, { air: 1, calm }, burn(frame, 0.1, { calm }))["uniforms"].uAir.value;
+  assert.ok(air(1 / 60) > 0.5 && air(1 / 60) < 0.99);
+  assert.ok(Math.abs(air(1 / 30) - air(1 / 120)) < 1e-9);
+  assert.ok(air(1 / 60, true) < air(1 / 60) / 1.5);
+});
+
+test("a flame stands upright on a tipped burner, at its size", () => {
+  const burner = new Group(), flame = new Flame();
+  burner.add(flame);
+  burner.rotation.z = 0.7;
+  burner.scale.setScalar(3);
+  flame.position.y = 0.1;
+  burner.updateMatrixWorld();
+  const mouth = burner.localToWorld(new Vector3(0, 0.1, 0));
+  assert.ok(new Vector3(0, 0.01, 0).applyMatrix4(flame.matrixWorld).distanceTo(mouth.setY(mouth.y + 0.03)) < 1e-9);
 });
