@@ -1,8 +1,8 @@
 import { Vector3 } from "three";
-import { Beaker, OpenVessel, type Burette, type Dropper, type ReagentBottle, type Vessel } from "three-glassware";
+import { Beaker, OpenVessel, Pour, type Burette, type Dropper, type ReagentBottle, type Vessel } from "three-glassware";
 import { Act } from "../act.ts";
 import { Bench } from "../bench.ts";
-import { join, pourAngle } from "../pouring.ts";
+import { pourAngle } from "../pouring.ts";
 import { Spring } from "../spring.ts";
 import { Wall } from "../wall.ts";
 
@@ -23,7 +23,7 @@ export class Specimen extends Act {
   private readonly wall?: Wall;
   private full = 0;
   /** Catches what falls, out of sight, so a drop has somewhere to go. */
-  private pour?: ReturnType<typeof join>;
+  private pour?: Pour;
 
   /** `full` is the volume that it can be filled to, in mL. `lamp` puts a lit wall behind it. */
   constructor(vessel: Sized, full: number, view: SpecimenView, lamp = false) {
@@ -47,7 +47,7 @@ export class Specimen extends Act {
       const below = new Beaker(1000);
       below.position.y = y - height / 2 - 0.2;
       this.open = 0;
-      this.pour = join(vessel, below);
+      this.pour = new Pour(vessel, below);
       scene.add(this.pour);
     }
     const shot = { y, height, yaw: tips ? 0.12 : 0, pitch: tips ? pitch : 0 };

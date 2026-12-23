@@ -1,12 +1,11 @@
 import type { Object3D } from "three";
 import {
-  Beaker, Bubbles, BunsenBurner, Burette, Dropper, Flame, Hotplate, Plume, Precipitate, RoundBottomFlask, Shade, Solution, Stand, Steam, TestTube, TestTubeRack,
+  Beaker, Bubbles, BunsenBurner, Burette, Dropper, Flame, Hotplate, Plume, Pour, Precipitate, RoundBottomFlask, Shade, Solution, Stand, Steam, TestTube, TestTubeRack,
   Tripod, type Vessel,
 } from "three-glassware";
 import type { ExtraName } from "@/content/extras.ts";
 import { Act } from "../act.ts";
 import { Bench } from "../bench.ts";
-import { join } from "../pouring.ts";
 import { Wall } from "../wall.ts";
 
 /** Where the camera stands, in radians. */
@@ -105,7 +104,7 @@ const SETTINGS: Record<ExtraName, () => Setting> = {
     };
     restart();
     dropper.position.y = 0.11;
-    const pour = join(dropper, water), plume = new Plume(water, dropper.color);
+    const pour = new Pour(dropper, water), plume = new Plume(water, dropper.color);
     return {
       parts: [water, dropper, pour, plume], shades: [water], tinted: [dropper], moves: [pour, plume], restart, spent: () => dropper.volume < 0.01,
       turn: { Squeeze: (value) => { dropper.open = value; } }, height: 0.19, y: 0.075, warm: 4,
@@ -119,7 +118,7 @@ const SETTINGS: Record<ExtraName, () => Setting> = {
     };
     restart();
     salt.position.y = 0.11;
-    const pour = join(salt, silver), solid = new Precipitate(silver);
+    const pour = new Pour(salt, silver), solid = new Precipitate(silver);
     return {
       parts: [silver, salt, pour, solid], shades: [silver], moves: [pour, solid], restart, spent: () => salt.volume < 0.01,
       turn: { Tap: (value) => { salt.open = value; } }, height: 0.19, y: 0.075, warm: 6,

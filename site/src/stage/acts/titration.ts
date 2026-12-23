@@ -1,8 +1,7 @@
-import { Burette, ConicalFlask, Solution } from "three-glassware";
+import { Burette, ConicalFlask, Pour, Solution } from "three-glassware";
 import { flaskAfter, STRENGTH } from "@/content/titration.ts";
 import { Act } from "../act.ts";
 import { Bench } from "../bench.ts";
-import { join } from "../pouring.ts";
 import { Spring } from "../spring.ts";
 import { Wall } from "../wall.ts";
 
@@ -13,7 +12,7 @@ const OPEN = 3;
 export class Titration extends Act {
   private readonly burette = new Burette();
   private readonly flask = new ConicalFlask(100);
-  private readonly pour = join(this.burette, this.flask);
+  private readonly pour = new Pour(this.burette, this.flask);
   private readonly wall = new Wall();
   private readonly added = new Spring(0, 12);
   private mixed = -1;

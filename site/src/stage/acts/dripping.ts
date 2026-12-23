@@ -1,13 +1,12 @@
-import { Beaker, Burette, ConicalFlask, Pipette } from "three-glassware";
+import { Beaker, Burette, ConicalFlask, Pipette, Pour } from "three-glassware";
 import { Act } from "../act.ts";
 import { Bench } from "../bench.ts";
-import { join } from "../pouring.ts";
 
 /** A burette or a pipette lets liquid down into a glass below it. */
 export class Dripping extends Act {
   readonly from: Burette | Pipette;
   readonly to: ConicalFlask | Beaker;
-  private readonly pour: ReturnType<typeof join>;
+  private readonly pour: Pour;
   private readonly full: number;
 
   constructor(kind: "burette" | "pipette") {
@@ -15,7 +14,7 @@ export class Dripping extends Act {
     const burette = kind === "burette";
     this.from = burette ? new Burette() : new Pipette();
     this.to = burette ? new ConicalFlask() : new Beaker();
-    this.pour = join(this.from, this.to);
+    this.pour = new Pour(this.from, this.to);
     this.full = burette ? this.from.capacity - 8 : 25;
     this.from.position.y = burette ? 0.158 : 0.1;
     this.scene.add(new Bench(0.42, this.to), this.to, this.from, this.pour);

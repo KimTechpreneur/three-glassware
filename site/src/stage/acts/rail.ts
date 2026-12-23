@@ -1,10 +1,10 @@
 import { MathUtils, Vector3 } from "three";
-import { Beaker, Burette, ConicalFlask } from "three-glassware";
+import { Beaker, Burette, ConicalFlask, Pour } from "three-glassware";
 import { Act, LENS } from "../act.ts";
 import { Bench } from "../bench.ts";
 import { LineUp } from "../line-up.ts";
 import { BENCH, PER_ML, trace, ZERO, type Row, type Stop } from "../path.ts";
-import { join, pourAngle } from "../pouring.ts";
+import { pourAngle } from "../pouring.ts";
 import { Spring } from "../spring.ts";
 import { Wall } from "../wall.ts";
 
@@ -28,8 +28,8 @@ export class Rail extends Act {
   private readonly burette = new Burette();
   private readonly flask = new ConicalFlask();
   private readonly beaker = new Beaker(150);
-  private readonly fill = join(this.beaker, this.burette);
-  private readonly tap = join(this.burette, this.flask);
+  private readonly fill = new Pour(this.beaker, this.burette);
+  private readonly tap = new Pour(this.burette, this.flask);
   private readonly wall = new Wall();
   private readonly scroll = new Spring(scrollY, 22);
   private readonly tilt = new Spring(0, 5);
