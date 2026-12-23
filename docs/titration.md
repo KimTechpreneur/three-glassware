@@ -2,104 +2,106 @@
 
 In a titration you find out how strong an acid is. You add a base of known strength, drop by drop, until the colour changes. Then you read the burette and do one line of maths.
 
-At the end of this page you have the whole experiment in your browser, with a tap to turn and an answer to find. It takes about 50 lines of code. If this is your first scene, do [Getting started](getting-started.md) first.
+At the end of this page you have the whole experiment in your browser, with a tap to turn, a scale to read and an answer to find. It takes about 60 lines of code.
 
 > **This is a model for teaching. It is never a guide for real laboratory work.** Do not use it to choose amounts, strengths or safety measures.
 
-Put each block below the last one, in `src/main.ts`.
+Start from the [empty scene](getting-started.md#2-an-empty-scene). Put each block in `src/main.ts`, below the one before.
 
-## 1. The room
+## 1. The glass
 
-The same as in Getting started, with the camera on the tap and the flask.
-
-```ts
-import { NeutralToneMapping, PerspectiveCamera, Scene, WebGLRenderer } from "three";
-import { Burette, ConicalFlask, Pour, Shade, Solution, studio } from "three-glassware";
-
-const renderer = new WebGLRenderer({ antialias: true });
-renderer.toneMapping = NeutralToneMapping;
-renderer.setClearColor("white");
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-renderer.setSize(innerWidth, innerHeight);
-document.body.style.margin = "0";
-document.body.replaceChildren(renderer.domElement);
-
-const scene = new Scene();
-scene.environment = studio(renderer);
-
-const camera = new PerspectiveCamera(30, innerWidth / innerHeight, 0.01, 10);
-camera.position.set(0, 0.25, 0.75);
-camera.lookAt(0, 0.17, 0);
-```
-
-## 2. The glass
-
-The burette stands over the flask. Its `position` is its tip, and the flask is 145 mm tall, so 160 mm leaves a small gap.
+A stand holds the burette above the flask. The flask is 145 mm tall, so a tip at 160 mm above the plate leaves a small gap. The clamp closes 110 mm above the tip, below the scale, so it hides no line.
 
 ```ts
+import { Burette, ConicalFlask, Hands, Shade, Solution, Stand } from "three-glassware";
+import { camera, everyFrame, renderer, scene } from "./scene.ts";
+
+const stand = new Stand();
 const burette = new Burette();
 const flask = new ConicalFlask();
-const pour = new Pour(burette, flask);
-burette.position.y = 0.16;
-scene.add(burette, flask, pour, new Shade(flask));
+stand.hold(burette, stand.top + 0.16, 0.11);
+flask.position.y = stand.top;
+scene.add(stand, flask, new Shade(stand), new Shade(flask));
 ```
 
-## 3. What is in it
+## 2. What is in it
 
 A `Solution` is water with something dissolved in it. Strengths are in mol/L and volumes in mL.
 
-The acid gets a strength that nobody knows, not even you. Three drops of phenolphthalein go in with it. This indicator is clear in acid and pink in base.
+The acid gets a strength that nobody knows, not even you. Then three drops of phenolphthalein go into the flask. This indicator is clear in acid and pink in base.
 
 ```ts
 const secret = 0.08 + Math.random() * 0.04;
-const acid = new Solution({ HCl: secret }, 25).drip("phenolphthalein");
+const acid = new Solution({ HCl: secret }, 25);
 flask.contents = acid;
+acid.drip("phenolphthalein");
 
-burette.contents = new Solution({ NaOH: 0.1 }, burette.capacity);
+burette.contents = new Solution({ NaOH: 0.1 }, 50);
 burette.reading = 0;
 ```
 
-A vessel with `contents` takes its volume and its colour from them. When the base lands in the flask, the two solutions mix and react.
+A vessel with `contents` takes its volume and its colour from them. When you change a solution that is already in a glass, the glass shows it at once. When two solutions meet, they mix and react.
 
-## 4. A tap to turn
+`reading` fills the burette up to a line on its scale. 0 is at the top.
+
+## 3. A tap to turn
+
+`Hands` lets people turn the tap with a mouse, a finger or the keyboard, and it pours by itself.
+
+```ts
+burette.name = "Burette";
+flask.name = "Flask";
+const hands = new Hands(camera, renderer.domElement, [burette, flask]);
+hands.describe = (vessel) => {
+  if (vessel !== flask) return "";
+  return acid.pH > 8.2 ? "pink" : "clear";
+};
+scene.add(hands);
+```
+
+`describe` is for people who cannot see the colour. A screen reader says it with the name of the flask, and says it again when it changes. So the end point can be heard.
+
+## 4. A scale to read
+
+A small panel goes over the scene. Its box moves the camera to the scale.
 
 ```ts
 document.body.insertAdjacentHTML("beforeend", `
-  <div style="position: fixed; left: 24px; bottom: 24px; font: 18px system-ui">
-    <p id="reading"></p>
-    <label>Tap <input id="tap" type="range" min="0" max="0.5" step="0.01" value="0"></label>
-    <p><label>Strength of the acid <input id="answer" type="number" step="0.001" min="0"></label> mol/L</p>
-    <p id="result"></p>
+  <div style="position: fixed; left: 24px; bottom: 16px; font: 18px system-ui">
+    <p>pH <span id="acidity"></span></p>
+    <p><label><input id="near" type="checkbox"> Read the scale</label></p>
+    <p><label>Strength of the acid <input id="answer" type="number" step="0.0001" min="0" style="width: 5em"></label> mol/L</p>
+    <p id="result" role="status"></p>
   </div>`);
 
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const tap = find<HTMLInputElement>("tap");
+const near = find<HTMLInputElement>("near");
 const answer = find<HTMLInputElement>("answer");
-```
 
-The slider stops at 0.5. Fully open, the last drops would be gone before you could stop.
+everyFrame((seconds) => {
+  hands.update(seconds);
+  find("acidity").textContent = acid.pH.toFixed(2);
 
-## 5. Every frame
-
-`pour.update` moves the liquid and what is dissolved in it. All that is left is to show the numbers.
-
-```ts
-let last = performance.now();
-renderer.setAnimationLoop((time) => {
-  burette.open = tap.valueAsNumber;
-  pour.update((time - last) / 1000);
-  last = time;
-
-  find("reading").textContent = `${burette.reading.toFixed(2)} mL added, pH ${acid.pH.toFixed(2)}`;
-  renderer.render(scene, camera);
+  // Your eye has to be level with the surface, as with a real burette.
+  if (near.checked) camera.position.set(0, burette.level, 0.1);
+  else camera.position.set(0.1, 0.25, 0.65);
+  camera.lookAt(0, near.checked ? burette.level : 0.14, 0);
 });
 ```
 
-Run it and open the tap. For a long time nothing seems to happen. The pH climbs slowly from 1. Near the end, close the tap until single drops fall. One drop turns the flask pink.
+Run it and drag the tap up. It stays where you let go. The first part of the way gives single drops. With the keyboard, press Tab to get to the burette and Enter to start and stop the drops.
+
+For a long time nothing seems to happen. The pH climbs slowly from 1. When it passes 2.5, let single drops fall. One of them turns the flask pink. Close the tap.
 
 Nobody wrote a line that says "turn pink now". The colour follows from the pH, and the pH follows from what is in the flask.
 
 ![The flask is pink and the tap is closed](titration.png)
+
+## 5. Read the burette
+
+Tick the box. There is a line every 0.1 mL, and you can guess the last digit between two lines. The number on the scale is what you let out.
+
+In a real burette the surface curves up at the glass. That curve is the meniscus, and you read its lowest point. Here the surface is flat. Seen from the side it is a thin grey band, and you read the middle of it.
 
 ## 6. Check the answer
 
@@ -122,17 +124,6 @@ answer.onchange = () => {
 
 ## Try this
 
-- **Hold the burette with a stand.** Its plate goes just under the flask, so nothing else has to move:
-
-```ts
-import { Stand } from "three-glassware";
-
-const stand = new Stand();
-stand.position.y = -stand.top;
-stand.hold(burette, stand.top + 0.16);
-scene.add(stand);
-```
-
 - **Take away the pH number.** Now the learner has the colour and nothing else, as in a school laboratory.
 - **Use vinegar.** Change `HCl` to `CH3COOH`. The pH starts near 2.9 and rises sooner, and the end is at the same volume.
 - **Use the wrong indicator.** With `CH3COOH`, change `"phenolphthalein"` to `"methylOrange"`. It turns orange long before the end. That is why the choice of indicator matters.
@@ -140,4 +131,4 @@ scene.add(stand);
 
 ## What the model leaves out
 
-The flask mixes at once, so there is no pink swirl that fades when you shake it. Values of pH in strong or salty solutions can differ from a real meter by a few tenths. The [chemistry notes](../src/chemistry/README.md) list the limits and the source of every number.
+The surface is flat, without a meniscus. The flask mixes at once, so there is no pink swirl that fades when you shake it. Values of pH in strong or salty solutions can differ from a real meter by a few tenths. The [chemistry notes](../src/chemistry/README.md) list the limits and the source of every number.
