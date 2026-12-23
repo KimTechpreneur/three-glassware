@@ -2,12 +2,13 @@ import { Group, MathUtils, Mesh, MeshStandardMaterial, Vector3, type Object3D } 
 import { remembered } from "../item.ts";
 import { RED, RUBBER, WHITE } from "../materials.ts";
 import { fused, solid } from "../shapes.ts";
-import { Gear, meet } from "./gear.ts";
+import { area, Gear, meet } from "./gear.ts";
 import { BLACK, cut, knob, plan, slab } from "./parts.ts";
 
 /** Height of the plate, and width of the housing that carries it, in metres. */
 const TOP = 0.105;
 const WIDTH = 0.22;
+const PLATE = 0.18;
 /** The sloping panel in front, from its upper to its lower edge, as distance to the front and height. */
 const PANEL = { from: [0.11, 0.086], to: [0.205, 0.044] } as const;
 const SLOPE = Math.atan2(PANEL.from[1] - PANEL.to[1], PANEL.to[0] - PANEL.from[0]);
@@ -37,7 +38,7 @@ const design = remembered(() => {
   // From lying flat to standing on its edge.
   box.rotation.set(Math.PI / 2, -Math.PI / 2, 0, "YXZ");
   box.position.x = WIDTH / 2;
-  const skirt = cut(slab(0.168, 0.168, 0.008), 0.013, BLACK), plate = cut(slab(0.18, 0.18, 0.01), 0.008, WHITE, 0.0016);
+  const skirt = cut(slab(0.168, 0.168, 0.008), 0.013, BLACK), plate = cut(slab(PLATE, PLATE, 0.01), 0.008, WHITE, 0.0016);
   skirt.position.y = 0.0855;
   plate.position.y = TOP - 0.008;
   const target = solid([[0.0512, TOP + 0.0001], [0.0503, TOP + 0.0001]], CASE), panel = new Group();
@@ -81,7 +82,8 @@ function floorOf(item: Object3D, off: number) {
 /** A hotplate that stirs. What it holds gets a stirring bar, if the bar fits. */
 export class Hotplate extends Gear {
   /** Height of the plate. */
-  readonly top = TOP;
+  override readonly top = TOP;
+  override readonly surface = area(PLATE, PLATE);
   private readonly lamp: MeshStandardMaterial;
   private bar = stirringBar().clone();
   private readonly shares = { heat: 0, stir: 0 };

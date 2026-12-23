@@ -4,7 +4,7 @@ import {
 import { RUBBER } from "../materials.ts";
 import { remembered } from "../item.ts";
 import { fused, solid } from "../shapes.ts";
-import { Gear } from "./gear.ts";
+import { area, Gear } from "./gear.ts";
 import { bar, cut, slab, STEEL } from "./parts.ts";
 
 /** Height of the ring, half its inner and outer width, and how thick it is, in metres. */
@@ -66,7 +66,8 @@ const design = remembered(() => {
 /** A tripod with a wire gauze on it, high enough for a burner underneath. */
 export class Tripod extends Gear {
   /** Height of the gauze. */
-  readonly top = TOP;
+  override readonly top = TOP;
+  override readonly surface = area(GAUZE.width, GAUZE.width);
 
   constructor() {
     super();

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Box3, CylinderGeometry, Mesh, Vector3, type BufferGeometry, type MeshStandardMaterial, type Object3D } from "three";
-import { Beaker, BunsenBurner, Burette, ConicalFlask, Hotplate, RoundBottomFlask, Stand, TestTube, TestTubeRack, Tripod } from "../src/index.ts";
+import {
+  Box3, CylinderGeometry, Mesh, Scene, Vector3, type BufferGeometry, type Camera, type DataTexture, type Group, type MeshStandardMaterial, type Object3D, type WebGLRenderer,
+} from "three";
+import { Beaker, BunsenBurner, Burette, ConicalFlask, Hotplate, RoundBottomFlask, Shade, Stand, TestTube, TestTubeRack, Tripod } from "../src/index.ts";
 import { CORK } from "../src/gear/parts.ts";
 
 const near = (got: number, want: number, within = 1e-6) => assert.ok(Math.abs(got - want) <= within, `${got} is not ${want}`);
@@ -190,4 +192,73 @@ test("each hotplate lights its own lamp", () => {
   assert.equal(hot.heat, 1);
   assert.ok(glow(hot) > 1 && glow(cold) === 0);
   assert.ok(glow(hot.clone()) > 1);
+});
+
+/** Does what the renderer does before it draws a shade. */
+function drawn(scene: Scene, shade: Shade) {
+  scene.updateMatrixWorld();
+  shade.onBeforeRender({} as WebGLRenderer, scene, {} as Camera, shade.geometry, shade.material, {} as Group);
+}
+
+/** A world point as the shade sees it, in the place where it was last drawn. */
+const within = (shade: Shade, point: Vector3) => point.applyMatrix4(shade.matrixWorld.clone().invert());
+
+/** How much light from the lamp a shade keeps off at a place on the bench, from 0 to 1. */
+function dark(shade: Shade, x: number, z: number) {
+  const { data, width } = (shade.material.uniforms.uLight.value as DataTexture).image, at = within(shade, new Vector3(x, 0, z)).multiplyScalar(1 / 8).addScalar(0.5);
+  return (data as Uint8Array)[2 * (Math.floor(at.z * width) * width + Math.floor(at.x * width))] / 255;
+}
+
+test("the shadow of gear falls away from the lamp, however the gear is turned", () => {
+  for (const turn of [0, 0.8, 2.5, -1.6]) {
+    const burner = new BunsenBurner(), shade = new Shade(burner), scene = new Scene().add(burner, shade);
+    burner.position.set(0.3, 0, -0.2);
+    burner.rotation.y = turn;
+    drawn(scene, shade);
+    // Along the light and against it, 15 mm outside the foot. Its hose tail and valve reach further, but are too high to matter there.
+    const beside = (side: number) => dark(shade, 0.3 + side * 0.86 * 0.057, -0.2 + side * 0.51 * 0.057);
+    assert.ok(beside(1) > 0.25 && beside(-1) < 0.02, `${beside(1)} and ${beside(-1)} at ${turn}`);
+  }
+});
+
+test("a tripod shades the bench at its three feet, and not between them", () => {
+  const tripod = new Tripod(), shade = new Shade(tripod), scene = new Scene().add(tripod, shade);
+  drawn(scene, shade);
+  for (const turn of [0.5, 0.5 + 2 / 3, 0.5 + 4 / 3]) assert.ok(dark(shade, 0.084 * Math.cos(turn * Math.PI) + 0.004, 0.002 - 0.084 * Math.sin(turn * Math.PI)) > 0.4);
+  assert.equal(dark(shade, 0, 0), 0);
+});
+
+test("the shade of gear fades as it is lifted, and goes away with it", () => {
+  const rack = new TestTubeRack(), shade = new Shade(rack), scene = new Scene().add(rack, shade);
+  rack.position.y = 0.2;
+  drawn(scene, shade);
+  near(shade.matrixWorld.elements[13], 0);
+  assert.ok(shade.material.uniforms.uNear.value < 0.05);
+  rack.dispose();
+  assert.ok(!shade.parent);
+});
+
+test("a vessel shades the surface of the gear it stands on, up to its edges", () => {
+  for (const [gear, wide, deep] of [[new Stand(), 0.13, 0.21], [new Tripod(), 0.15, 0.15], [new Hotplate(), 0.18, 0.18], [new TestTubeRack(), 0.228, 0.064]] as const) {
+    const flask = new ConicalFlask(), shade = new Shade(flask), scene = new Scene().add(gear, shade);
+    gear.position.set(0.4, 0.1, 0.2);
+    gear.rotation.y = 0.7;
+    shade.position.y = 0.1;
+    gear.add(flask);
+    flask.position.y = gear.top;
+    const height = () => (drawn(scene, shade), shade.matrixWorld.elements[13]);
+    near(height(), 0.1 + gear.top, 3e-4);
+    near(shade.material.uniforms.uNear.value, 1, 1e-3);
+    // One corner of the surface is one corner of what is drawn.
+    const { x, y: z } = gear.surface.max, corner = within(shade, gear.localToWorld(new Vector3(x, gear.top, z))).applyMatrix4(shade.material.uniforms.uEdge.value);
+    near(corner.x, 1, 1e-3);
+    near(corner.z, 1, 1e-3);
+    near(gear.surface.max.x - gear.surface.min.x, wide);
+    near(z - gear.surface.min.y, deep);
+    // Beside the surface, and off the gear, it is on the bench again.
+    flask.position.x = 0.3;
+    near(height(), 0.1);
+    scene.attach(flask);
+    near(height(), 0.1);
+  }
 });

@@ -1,7 +1,7 @@
 import { DataTexture, Float32BufferAttribute, Group, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Mesh, type Object3D } from "three";
 import { remembered } from "../item.ts";
 import { fused, solid } from "../shapes.ts";
-import { Gear } from "./gear.ts";
+import { area, Gear } from "./gear.ts";
 import { cut, hole, plan, slab } from "./parts.ts";
 
 /** Width of the holes in metres, for test tubes of each size in mL. A rolled rim has to pass. */
@@ -15,6 +15,8 @@ const HEIGHT = 0.114;
 const FLOOR = 0.005;
 /** How far the holes are in front of the middle. The pegs stand behind them. */
 const FRONT = 0.012;
+/** Width and depth of the board that the tubes stand in. */
+const boardOf = (size: Size) => ({ inner: PLACES * (HOLES[size] + 0.017) - 0.006, deep: HOLES[size] + 0.042 });
 const across = (size: Size, place: number) => (place - (PLACES - 1) / 2) * (HOLES[size] + 0.017);
 
 /** Pale beech, with uneven lines that run along the boards. */
@@ -52,7 +54,7 @@ function grained(part: Mesh, upright = false) {
 }
 
 const design = remembered((size: Size) => {
-  const radius = HOLES[size] / 2, material = wood(), inner = PLACES * (HOLES[size] + 0.017) - 0.006, deep = HOLES[size] + 0.042;
+  const radius = HOLES[size] / 2, material = wood(), { inner, deep } = boardOf(size);
   const places = Array.from({ length: PLACES }, (_, place) => across(size, place));
   const board = (depth: number, back: number) => {
     const shape = slab(inner + 0.002, depth, 0.001);
@@ -84,11 +86,15 @@ const design = remembered((size: Size) => {
 
 /** A wooden rack for six test tubes of 20, 70 or 100 mL, with pegs behind them to dry six more. */
 export class TestTubeRack extends Gear {
+  override readonly top = BOARD;
+  override readonly surface;
   readonly size: Size;
 
   constructor(size: Size = 20) {
     super();
+    const { inner, deep } = boardOf(size);
     this.size = size;
+    this.surface = area(inner, deep);
     this.build(design(size).clone());
   }
 

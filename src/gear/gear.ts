@@ -1,8 +1,19 @@
-import { Group, Mesh, Raycaster, Vector3, type Object3D } from "three";
+import { Box2, Group, Mesh, Raycaster, Vector2, Vector3, type MeshStandardMaterial, type BufferGeometry, type Object3D } from "three";
 
 /** A piece of equipment. Equal pieces share their shapes. */
 export abstract class Gear extends Group {
+  /** Height of the surface that things stand on, if it has one. */
+  readonly top?: number;
+  /** That surface from above, with z as its second axis. */
+  readonly surface?: Box2;
   private readonly parts: Object3D[] = [];
+
+  /** What it is made of, without what it holds. */
+  get meshes() {
+    const found: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
+    for (const own of this.parts) own.traverse((part) => { if (part instanceof Mesh) found.push(part); });
+    return found;
+  }
 
   protected build(...parts: Object3D[]) {
     this.parts.push(...parts);
@@ -22,13 +33,16 @@ export abstract class Gear extends Group {
 
   /** Frees the memory this piece uses on the graphics chip. What it holds stays as it is. */
   override dispose() {
-    for (const own of this.parts) own.traverse((part) => {
-      if (!(part instanceof Mesh)) return;
-      part.geometry.dispose();
-      part.material.map?.dispose();
-    });
+    this.dispatchEvent({ type: "dispose" });
+    for (const { geometry, material } of this.meshes) {
+      geometry.dispose();
+      material.map?.dispose();
+    }
   }
 }
+
+/** A surface for things to stand on, from its size and its middle. */
+export const area = (width: number, deep: number, x = 0, z = 0) => new Box2().setFromCenterAndSize(new Vector2(x, z), new Vector2(width, deep));
 
 const ray = new Raycaster();
 
