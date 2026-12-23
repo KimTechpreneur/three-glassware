@@ -93,7 +93,7 @@ function pouring(): Station {
       source.color.set(COLOURS.Blue);
       flask.volume = 0;
     },
-    update: (seconds) => pour.update(seconds),
+    update: (seconds) => { for (const part of [source, flask, pour]) part.update(seconds); },
   };
 }
 
