@@ -75,8 +75,8 @@ export class Wall extends Mesh<PlaneGeometry, ShaderMaterial> {
           passed = mix(passed, tint * (1.2 + 3.4 * exp(-across * across * 2.5)), shaded * smoothstep(0.012, -0.012, at.y - tube.w));
 
           float rim = edge > 0.0 ? smoothstep(0.0, edge, 1.0 - length(seen.xy / seen.w)) : 1.0;
-          glow *= rim;
-          vec3 colour = page * (1.0 - share * min(glow, 1.0)) + lamp * glow * passed * smoothstep(0.0, 150.0, ceiling - gl_FragCoord.y / ratio);
+          glow *= rim * smoothstep(0.0, 150.0, ceiling - gl_FragCoord.y / ratio);
+          vec3 colour = page * (1.0 - share * min(glow, 1.0)) + lamp * glow * passed;
           gl_FragColor = vec4(colour, min(1.0, rim * 20.0));
           #include <colorspace_fragment>
           // Slow falls of light show steps without a little grain.
