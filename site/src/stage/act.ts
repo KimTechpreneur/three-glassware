@@ -1,5 +1,4 @@
-import { EventDispatcher, MathUtils, PerspectiveCamera, Scene, Vector3, type Texture } from "three";
-import { inkMarks } from "./marks.ts";
+import { EventDispatcher, MathUtils, PerspectiveCamera, Scene, Vector3, type Color, type Texture } from "three";
 import { Spring } from "./spring.ts";
 
 /** What the camera sees: a box of `width` by `height` metres round a middle, from angles in radians, and how strong the light is. */
@@ -36,8 +35,10 @@ export abstract class Act extends EventDispatcher<{ frame: object; wake: object 
   light(studio: Texture, dark: boolean) {
     this.scene.environment = studio;
     this.dim = dark ? 0.95 : 1;
-    for (const part of this.scene.children) if ("dark" in part) part.dark = dark;
-    inkMarks(this.scene, dark ? "#f2f7f5" : "#0b1640");
+    for (const part of this.scene.children) {
+      if ("dark" in part) part.dark = dark;
+      if ("marks" in part) (part.marks as Color).set(dark ? "#f2f7f5" : "#0b1640");
+    }
     this.wake();
   }
 

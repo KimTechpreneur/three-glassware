@@ -1,8 +1,8 @@
 import { Vector3 } from "three";
-import { Beaker, ConicalFlask, Pour } from "three-glassware";
+import { Beaker, ConicalFlask } from "three-glassware";
 import { Act } from "../act.ts";
 import { Bench } from "../bench.ts";
-import { pourAngle } from "../pour-angle.ts";
+import { join, pourAngle } from "../pouring.ts";
 import { Spring } from "../spring.ts";
 import { Wall } from "../wall.ts";
 
@@ -11,7 +11,7 @@ const FULL = 150;
 const ENOUGH = 120;
 const STEADY = 13;
 /** Where the lip stays: just above the mouth of the flask. */
-const LIP = new Vector3(0.006, 0.176, 0);
+const LIP = new Vector3(0.012, 0.16, 0);
 /** Tilts in radians: the start of a pour, a pour in full flow and the most a slider allows. */
 const READY = 0.32;
 const POURING = 0.8;
@@ -21,7 +21,7 @@ export const STEEPEST = 1.6;
 export class Pouring extends Act {
   readonly beaker = new Beaker();
   readonly flask = new ConicalFlask();
-  private readonly pour = new Pour(this.beaker, this.flask);
+  private readonly pour = join(this.beaker, this.flask);
   private readonly wall = new Wall();
   private readonly angle = new Spring(READY, 6);
   private byHand = false;

@@ -1,9 +1,9 @@
 import { MathUtils, Vector3 } from "three";
-import { Beaker, Burette, ConicalFlask, Pour } from "three-glassware";
+import { Beaker, Burette, ConicalFlask } from "three-glassware";
 import { Act, LENS } from "../act.ts";
 import { Bench } from "../bench.ts";
-import { BENCH, join, PER_ML, ZERO, type Stop } from "../path.ts";
-import { pourAngle } from "../pour-angle.ts";
+import { BENCH, PER_ML, trace, ZERO, type Stop } from "../path.ts";
+import { join, pourAngle } from "../pouring.ts";
 import { Spring } from "../spring.ts";
 import { Wall } from "../wall.ts";
 
@@ -12,8 +12,7 @@ const LOW = 12;
 const RISE = 7.5;
 /** Past this reading the camera rises over the flask and the tap can be seen to run. */
 const ENDING = 44;
-/** How far the beaker is tipped while it pours, in radians, and where its lip stays. */
-const POURING = 1.12;
+/** Where the lip of the beaker stays. */
 const LIP = new Vector3(0.0045, ZERO + 0.072, 0);
 /** The lamp stands to the left and a little high, so shadows on the wall fall this far to the right and down, in metres. */
 const CAST = { x: 0.034, y: -0.022 };
@@ -25,34 +24,35 @@ export class Rail extends Act {
   surface = { x: 0, y: 0 };
   private readonly burette = new Burette();
   private readonly flask = new ConicalFlask();
-  private readonly beaker = new Beaker();
-  private readonly fill = new Pour(this.beaker, this.burette);
-  private readonly tap = new Pour(this.burette, this.flask);
+  private readonly beaker = new Beaker(150);
+  private readonly fill = join(this.beaker, this.burette);
+  private readonly tap = join(this.burette, this.flask);
   private readonly wall = new Wall();
   private readonly scroll = new Spring(scrollY, 22);
-  private readonly tilt = new Spring(POURING, 5);
+  private readonly tilt = new Spring(0, 5);
   /** Where the lamp is moved to, from -1 to 1 each way. */
   private readonly lamp = { x: new Spring(0, 2.5), y: new Spring(0, 2.5) };
-  private find: ReturnType<typeof join>;
+  private find: ReturnType<typeof trace>;
   private place;
   /** How much of the first fill is still to come, in mL, and the tilt at which the beaker stops pouring. */
   private missing = scrollY < 10 ? LOW : 0;
-  private still = POURING;
+  private still = 0;
 
   constructor(stops: Stop[]) {
     super();
-    this.find = join(stops);
+    this.find = trace(stops);
     this.place = this.find(this.scroll.value);
     this.flask.position.y = BENCH;
     const bench = new Bench(0.42, this.flask);
     bench.position.y = BENCH;
-    this.beaker.volume = 150;
+    this.beaker.volume = 100;
+    this.settle();
     this.scene.add(this.wall, bench, this.flask, this.burette, this.beaker, this.fill, this.tap);
   }
 
   /** Takes new stops, for example after the window changed its size. */
   follow(stops: Stop[]) {
-    this.find = join(stops);
+    this.find = trace(stops);
     this.wake();
   }
 
@@ -76,7 +76,11 @@ export class Rail extends Act {
 
   protected override rest() {
     this.missing = 0;
-    this.beaker.volume = 110;
+    this.settle();
+  }
+
+  /** Tips the beaker as far as it goes without pouring. */
+  private settle() {
     this.still = pourAngle(this.beaker);
     this.tilt.jump(this.still);
   }
@@ -126,10 +130,9 @@ export class Rail extends Act {
     const filling = this.missing > 0;
     if (filling) {
       this.missing = Math.max(0, this.missing - seconds * RISE);
-      if (!this.missing) {
-        this.still = pourAngle(this.beaker);
-        this.tip(0);
-      }
+      this.still = pourAngle(this.beaker);
+      this.tilt.jump(pourAngle(this.beaker, RISE));
+      this.tilt.goal = this.missing ? this.tilt.value : this.still;
     }
     this.wall.uniforms.time.value += seconds;
     const turning = this.tilt.step(seconds), { scale, middle } = this.place;

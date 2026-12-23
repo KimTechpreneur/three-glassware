@@ -1,8 +1,8 @@
 import { Vector3 } from "three";
-import { Beaker, OpenVessel, Pour, type Burette, type Pipette, type Vessel } from "three-glassware";
+import { Beaker, OpenVessel, type Pour, type Burette, type Pipette, type Vessel } from "three-glassware";
 import { Act } from "../act.ts";
 import { Bench } from "../bench.ts";
-import { pourAngle } from "../pour-angle.ts";
+import { join, pourAngle } from "../pouring.ts";
 import { Spring } from "../spring.ts";
 import { Wall } from "../wall.ts";
 
@@ -34,7 +34,7 @@ export class Specimen extends Act {
     } else {
       const below = new Beaker();
       below.position.y = -view.height;
-      this.pour = new Pour(vessel, below);
+      this.pour = join(vessel, below);
       this.scene.add(this.pour);
     }
     if (view.lamp) {

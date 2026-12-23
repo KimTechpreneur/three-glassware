@@ -1,6 +1,6 @@
 /** Sizes of the kit's burette in metres: the height of its zero mark and the length that holds 1 mL. */
-export const ZERO = 0.567;
-export const PER_ML = 0.0092;
+export const ZERO = 0.637;
+export const PER_ML = 0.0102;
 /** The bench lies this far below the tip of the burette. */
 export const BENCH = -0.16;
 
@@ -27,7 +27,7 @@ const between = (a: number, b: number, share: number) => a + (b - a) * share;
 const glide = (share: number) => share * share * (3 - 2 * share);
 
 /** Joins the stops. The answer tells the place for any scroll position. */
-export function join(stops: Stop[]) {
+export function trace(stops: Stop[]) {
   const middles = stops.map(({ reading, below, scale }, i) => (i === stops.length - 1 ? BENCH : ZERO - reading * PER_ML) + below / scale);
   return (top: number): Place => {
     const passed = stops.filter((stop) => stop.top <= top).length, i = Math.max(0, passed - 1), j = Math.min(passed, stops.length - 1);
