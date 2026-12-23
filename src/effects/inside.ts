@@ -1,18 +1,20 @@
-import { Color, Vector3 } from "three";
+import { Vector3 } from "three";
 import type { Vessel } from "../vessel.ts";
 
 const ROWS = 64;
+const spot = new Vector3();
 
 /** The space inside a vessel, in its own metres, as scripts and shaders both see it. */
 export class Inside {
   readonly floor: number;
   readonly brim: number;
   readonly widest: number;
-  /** Straight up in the world, as the vessel sees it. */
+  /** Straight up in the world, and the way the surface faces, as the vessel sees them. They differ while the liquid swings. */
   readonly up = new Vector3(0, 1, 0);
+  readonly face = new Vector3(0, 1, 0);
   readonly uniforms = {
-    uRadii: { value: new Float32Array(ROWS) }, uFloor: { value: 0 }, uTall: { value: 1 }, uUp: { value: this.up }, uSurface: { value: 0 },
-    uWidth: { value: 0 }, uTint: { value: new Color() }, uCloud: { value: 0 },
+    uRadii: { value: new Float32Array(ROWS) }, uFloor: { value: 0 }, uTall: { value: 1 }, uFace: { value: this.face }, uSurface: { value: 0 },
+    uWidth: { value: 0 },
   };
   private readonly vessel: Vessel;
 
@@ -36,7 +38,7 @@ export class Inside {
     this.look();
   }
 
-  /** How far along `up` the liquid's surface lies. */
+  /** How far along `face` the liquid's surface lies. */
   get surface() { return this.uniforms.uSurface.value; }
 
   /** The inner radius at a height. */
@@ -46,38 +48,34 @@ export class Inside {
     return radii[low] + (radii[low + 1] - radii[low]) * (row - low);
   }
 
-  /** Takes in how the vessel stands now, how full it is and what its liquid looks like. */
+  /** Height of the glass below a point this far from the middle. */
+  bottom(across: number) {
+    const { uRadii: { value: radii }, uTall: { value: tall } } = this.uniforms;
+    let row = 0;
+    while (row < ROWS - 1 && radii[row] < across) row++;
+    const low = Math.max(0, row - 1), part = row ? (across - radii[low]) / (radii[row] - radii[low] || 1) : 0;
+    return this.floor + tall * ((low + part) / (ROWS - 1)) ** 2;
+  }
+
+  /** Takes in how the vessel stands now, how full it is and how its liquid swings. */
   look() {
-    this.vessel.updateWorldMatrix(true, false);
-    const e = this.vessel.matrixWorld.elements, unit = Math.hypot(e[4], e[5], e[6]) || 1;
+    const { vessel } = this, { x, y, z } = vessel.normal;
+    vessel.updateWorldMatrix(true, false);
+    const e = vessel.matrixWorld.elements, unit = Math.sqrt(e[4] ** 2 + e[5] ** 2 + e[6] ** 2) || 1;
     this.up.set(e[1], e[5], e[9]).divideScalar(unit);
-    const { uSurface, uTint, uCloud } = this.uniforms;
-    uSurface.value = (this.vessel.level - e[13]) / unit;
-    uTint.value.copy(this.vessel.color);
-    uCloud.value = this.vessel["liquid"].cloud;
+    this.face.set(e[0] * x + e[1] * y + e[2] * z, e[4] * x + e[5] * y + e[6] * z, e[8] * x + e[9] * y + e[10] * z).divideScalar(unit);
+    this.uniforms.uSurface.value = ((vessel.surfaceAt(spot.setFromMatrixPosition(vessel.matrixWorld)) - e[13]) * y) / unit;
   }
 }
 
 /** Shader code for the same space, for a point in the vessel's own metres. */
 export const INSIDE = /* glsl */ `
-  uniform float uRadii[${ROWS}], uFloor, uTall, uSurface, uWidth, uCloud;
-  uniform vec3 uUp, uTint;
+  uniform float uRadii[${ROWS}], uFloor, uTall, uSurface, uWidth;
+  uniform vec3 uFace;
   float radiusAt(float height) {
     float row = sqrt(clamp((height - uFloor) / uTall, 0.0, 1.0)) * ${ROWS - 1}.0, low = min(floor(row), ${ROWS - 2}.0);
     return mix(uRadii[int(low)], uRadii[int(low) + 1], row - low);
-  }
-  // How far it is through the liquid, and through the vessel, along a way out that starts inside.
-  vec2 wayOut(vec3 at, vec3 way) {
-    float across = max(dot(way.xz, way.xz), 1e-4), b = dot(at.xz, way.xz), climb = dot(way, uUp), wall = 0.0;
-    for (int i = 0; i < 3; i++) {
-      float radius = radiusAt(at.y + way.y * wall);
-      wall = (sqrt(max(0.0, b * b + across * (radius * radius - dot(at.xz, at.xz)))) - b) / across;
-    }
-    wall = min(wall, (way.y > 0.0 ? uFloor + uTall - at.y : at.y - uFloor) / max(abs(way.y), 1e-3));
-    return vec2(min(wall, climb > 1e-3 ? max(0.0, uSurface - dot(at, uUp)) / climb : 1.0), wall);
-  }
-  // The colour that light keeps on its way out through the liquid, and the share that solids let by. It lost some on its way in too.
-  vec4 leftAfter(float run) { return pow(max(vec4(uTint, 1.0 - uCloud), 0.002), vec4(vec3(run / uWidth + 0.35), run / uWidth)); }`;
+  }`;
 
 /** Shader code that lays a disc of radius 1 on a level plane, out to the glass. The plane faces `face`, `far` along it. */
 export const LAID = /* glsl */ `
@@ -89,10 +87,3 @@ export const LAID = /* glsl */ `
     }
     return at;
   }`;
-
-/** Puts the vertex at `inner` just in front of the glass, so that no wall and no liquid can hide it, and gives the way to the eye and how far it is. */
-export const IN_FRONT = /* glsl */ `
-  vec3 eyeward = normalize((isPerspectiveMatrix(projectionMatrix) ? -mvPosition.xyz : vec3(0.0, 0.0, 1.0)) * mat3(modelViewMatrix));
-  vec2 ahead = wayOut(inner, eyeward);
-  vec4 front = projectionMatrix * modelViewMatrix * vec4(inner + eyeward * (ahead.y + 0.05 * uWidth + 0.001), 1.0);
-  gl_Position.z = front.z / front.w * gl_Position.w;`;

@@ -4,7 +4,7 @@ import {
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Vessel } from "../vessel.ts";
 import { VesselEffect } from "./effect.ts";
-import { INSIDE, IN_FRONT, LAID } from "./inside.ts";
+import { INSIDE, LAID } from "./inside.ts";
 import { HAZE, IN_LIQUID, shaded } from "./shader.ts";
 
 /** The most plumes at once, how long each is drawn, and the shortest time between two, in seconds. */
@@ -40,15 +40,15 @@ const look = (uniforms: Record<string, IUniform>) => shaded("plume", uniforms, {
     vec3 flow(vec3 at, float age) {
       vec2 sunk = sinking(age);
       float wide = min(size * 1.35 + 0.23 * sunk.x, room * 0.6);
-      vec3 from = at - top + uUp * (size * 1.6 + sunk.x);
-      float ahead = -dot(from, uUp), wide2 = wide * wide;
-      vec3 side = from + uUp * ahead;
+      vec3 from = at - top + uFace * (size * 1.6 + sunk.x);
+      float ahead = -dot(from, uFace), wide2 = wide * wide;
+      vec3 side = from + uFace * ahead;
       float push = 2.4 * sunk.y * exp(-dot(from, from) / wide2);
       // The floor turns the flow outwards.
       float cling = exp(-max(at.y - uFloor, 0.0) / 0.005), free = 1.0 - cling;
-      vec3 ring = side * push * (free * ahead / wide2 + 0.5 * cling / 0.005) - uUp * push * free * (1.0 - dot(side, side) / wide2);
+      vec3 ring = side * push * (free * ahead / wide2 + 0.5 * cling / 0.005) - uFace * push * free * (1.0 - dot(side, side) / wide2);
       // Eddies die away at the glass and the surface, or dye would pile up there.
-      float near = min(uSurface - dot(at, uUp), radiusAt(at.y) - length(at.xz)), grain = 2.4 / wide;
+      float near = min(uSurface - dot(at, uFace), radiusAt(at.y) - length(at.xz)), grain = 2.4 / wide;
       vec3 twist = eddy(from * grain + own) + 0.5 * eddy(from.yzx * grain * 2.3 + own * 1.7);
       return ring + twist * (0.12 * sunk.y + 0.0018 * min(age, 2.0)) * free * smoothstep(0.0, min(0.004, room * 0.4), near);
     }
@@ -56,7 +56,7 @@ const look = (uniforms: Record<string, IUniform>) => shaded("plume", uniforms, {
     vec3 keptIn(vec3 at) {
       at.xz *= min(1.0, radiusAt(at.y) * 0.985 / max(length(at.xz), 1e-5));
       at.y = max(at.y, uFloor + 0.0004);
-      return at - uUp * max(0.0, dot(at, uUp) - uSurface);
+      return at - uFace * max(0.0, dot(at, uFace) - uSurface);
     }
 
     // More of the sheet goes to the front of the drop, which stretches most.
@@ -65,7 +65,7 @@ const look = (uniforms: Record<string, IUniform>) => shaded("plume", uniforms, {
     // Follows a spot on the skin of the drop through the flow.
     vec3 carried(vec2 spot, float age) {
       float polar = polarOf(spot.y), turn = spot.x * PI2;
-      vec3 at = top - uUp * size * 1.9 + size * vec3(0.72 * sin(polar) * cos(turn), 1.9 * cos(polar), 0.72 * sin(polar) * sin(turn));
+      vec3 at = top - uFace * size * 1.9 + size * vec3(0.72 * sin(polar) * cos(turn), 1.9 * cos(polar), 0.72 * sin(polar) * sin(turn));
       float then = 0.0;
       for (int i = 1; i <= 12; i++) {
         // Short steps at first, when it moves fastest.
@@ -81,10 +81,10 @@ const look = (uniforms: Record<string, IUniform>) => shaded("plume", uniforms, {
     // It is gone before another takes its place.
     float shown = smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(lasts * 0.4, lasts, age)) * clamp((${PLUMES}.0 - uOrder + aDye.a) / 3.0, 0.0, 1.0);
     own = uSeed + aDye.a * 7.3;
-    top = laid(aDrop.xy, uUp, uSurface);
+    top = laid(aDrop.xy, uFace, uSurface);
     room = radiusAt(top.y);
     size = 0.0062 * pow(aDrop.w, 0.333);
-    reach = min(0.042 * pow(aDrop.w / 0.05, 0.25), max(0.0, uSurface - uFloor * uUp.y - size * 3.0));
+    reach = min(0.042 * pow(aDrop.w / 0.05, 0.25), max(0.0, uSurface - uFloor * uFace.y - size * 3.0));
     vec3 inner = vec3(0.0), leaf = vec3(0.0, 1.0, 0.0);
     if (shown > 0.0 && !haze) {
       inner = carried(uv, age);
@@ -94,7 +94,7 @@ const look = (uniforms: Record<string, IUniform>) => shaded("plume", uniforms, {
       vec2 sunk = sinking(age);
       float wide = size + 0.35 * sunk.x + 0.004 * age;
       leaf = vec3(sin(uv.y * PI) * cos(uv.x * PI2), cos(uv.y * PI), sin(uv.y * PI) * sin(uv.x * PI2));
-      inner = keptIn(top - uUp * (size + sunk.x * 0.8) + leaf * wide * (1.0 + 0.16 * dot(leaf, eddy(leaf * 1.7 + own + age * 0.4))));
+      inner = keptIn(top - uFace * (size + sunk.x * 0.8) + leaf * wide * (1.0 + 0.16 * dot(leaf, eddy(leaf * 1.7 + own + age * 0.4))));
       vThick = -aDrop.w * 1e-6 / (wide * wide * 5.0) * smoothstep(0.3, 3.0, age);
     }
     // A single drop has to be strong to be seen at all. A stream does not.
@@ -102,8 +102,7 @@ const look = (uniforms: Record<string, IUniform>) => shaded("plume", uniforms, {
     vFacing = mat3(modelViewMatrix) * normalize(leaf);
     vec4 mvPosition = modelViewMatrix * vec4(inner, 1.0);
     gl_Position = shown > 0.0 ? projectionMatrix * mvPosition : vec4(2.0, 2.0, 2.0, 1.0);
-    ${IN_FRONT}
-    vDye = vec4(aDye.rgb, shown * smoothstep(0.0, 0.0025, uSurface - dot(inner, uUp))) * leftAfter(ahead.x);
+    vDye = vec4(aDye.rgb, shown * smoothstep(0.0, 0.0025, uSurface - dot(inner, uFace)));
     vSheet = uv;`,
 }, {
   head: `${HAZE}
@@ -129,8 +128,6 @@ const look = (uniforms: Record<string, IUniform>) => shaded("plume", uniforms, {
 
 /** Colour that sinks and folds into the liquid where a drop or a stream lands. It notices by itself when the vessel receives some. */
 export class Plume extends VesselEffect {
-  /** Where liquid lands, from the vessel's middle, as a share of its radius. */
-  readonly spot = { x: 0, z: 0 };
   /** Colour of what comes in, such as the `color` of the vessel it is poured from. It is read each time some lands. */
   color: Color;
   private readonly uniforms: Record<string, IUniform>;
@@ -166,7 +163,7 @@ export class Plume extends VesselEffect {
     const contrast = Math.abs(r - color.r) + Math.abs(g - color.g) + Math.abs(b - color.b);
     if (vessel.volume > before && before > 0 && contrast > CONTRAST) this.gathered += vessel.volume - before;
     this.before = vessel.volume;
-    super.update(seconds);
+    if (this.gathered > 0 || this.visible) super.update(seconds);
   }
 
   protected step(dt: number) {
@@ -177,12 +174,13 @@ export class Plume extends VesselEffect {
   protected show(late: number) {
     this.uniforms.uTime.value = this.time + late;
     this.uniforms.uOrder.value = this.order - 1 + Math.min(1, (this.time + late - this.last) / APART);
-    this.visible = this.time - this.last < LASTS;
+    this.visible = this.order > 0 && this.time - this.last < LASTS;
   }
 
   private enter() {
-    const { r, g, b } = this.color, i = this.order % PLUMES;
-    this.drops.setXYZW(i, this.spot.x, this.spot.z, this.time, this.gathered);
+    // Rings spread from where the liquid landed.
+    const { r, g, b } = this.color, { x, y, z } = this.vessel["middle"], wide = this.inside.radius(y) * 1.1, i = this.order % PLUMES;
+    this.drops.setXYZW(i, x / wide, z / wide, this.time, this.gathered);
     this.dyes.setXYZW(i, r, g, b, this.order++);
     this.drops.needsUpdate = this.dyes.needsUpdate = true;
     this.last = this.time;

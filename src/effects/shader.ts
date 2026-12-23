@@ -1,7 +1,7 @@
 import { MeshStandardMaterial, type IUniform, type MeshStandardMaterialParameters } from "three";
 
-/** Drawn between the liquid and the glass in front. Drawn earlier, the light that the liquid bends would hide it. */
-export const IN_LIQUID = 1.5;
+/** Drawn after the glass at the back and before the liquid, which then tints it and shines over it. */
+export const IN_LIQUID = 0.5;
 
 /** Code to put in front of `main`, and Three.js chunks to replace. */
 interface Parts { head: string; [chunk: `#include <${string}>`]: string }
@@ -27,5 +27,5 @@ export const HAZE = /* glsl */ `
   #undef RE_Direct
   #define RE_Direct(from, position, face, eyeward, coat, material, sum) sum.directDiffuse += from.color * diffuseColor.rgb * (0.16 + 0.16 * dot(face, from.direction))
   // Something white shades itself, or it would vanish on a white ground.
-  vec3 dulled(vec3 color) { return color * (1.0 - 0.38 * min(color.r, min(color.g, color.b))); }
+  vec3 dulled(vec3 color) { return color * (1.0 - 0.5 * min(color.r, min(color.g, color.b))); }
 `;

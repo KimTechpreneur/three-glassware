@@ -1,6 +1,6 @@
 import { DoubleSide, Mesh, RingGeometry, Vector4, type IUniform, type Vector3 } from "three";
 import { ENVIRONMENT } from "../light.ts";
-import { INSIDE, IN_FRONT, LAID } from "./inside.ts";
+import { INSIDE, LAID } from "./inside.ts";
 import { IN_LIQUID, shaded } from "./shader.ts";
 
 const HEAVES = 20;
@@ -22,14 +22,13 @@ const look = (uniforms: Record<string, IUniform>) => shaded("churn", uniforms, {
       return 0.0026 * height / (0.0026 + abs(height));
     }`,
   "#include <project_vertex>": `
-    vec3 inner = laid(position.xy, uUp, uSurface);
+    vec3 inner = laid(position.xy, uFace, uSurface);
     float calm = 1.0 - smoothstep(0.85, 1.0, length(position.xy)), step = 0.0004;
     float height = swell(inner.xz) * calm;
-    vSlope = mat3(modelViewMatrix) * (uUp - vec3(swell(inner.xz + vec2(step, 0.0)) * calm - height, 0.0, swell(inner.xz + vec2(0.0, step)) * calm - height) / step);
-    inner += uUp * height;
+    vSlope = mat3(modelViewMatrix) * (uFace - vec3(swell(inner.xz + vec2(step, 0.0)) * calm - height, 0.0, swell(inner.xz + vec2(0.0, step)) * calm - height) / step);
+    inner += uFace * height;
     vec4 mvPosition = modelViewMatrix * vec4(inner, 1.0);
-    gl_Position = projectionMatrix * mvPosition;
-    ${IN_FRONT}`,
+    gl_Position = projectionMatrix * mvPosition;`,
 }, {
   head: `${ENVIRONMENT}
     varying vec3 vSlope;`,

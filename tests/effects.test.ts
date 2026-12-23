@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Color, type InterleavedBufferAttribute, type InstancedBufferGeometry } from "three";
-import "./canvas.ts";
-import { Beaker, Bubbles, Burette, ConicalFlask, Plume, Precipitate, type Vessel } from "../src/index.ts";
-import { levelOf } from "../src/volume.ts";
+import { Color, Vector3, type InterleavedBufferAttribute, type InstancedBufferGeometry } from "three";
+import { Beaker, Bubbles, Burette, ConicalFlask, Plume, Precipitate, Solution, type Vessel } from "../src/index.ts";
+import type { Inside } from "../src/effects/inside.ts";
+import { levelOf, radiusAt } from "../src/volume.ts";
 
 function fizz(vessel: Vessel, rate: number, frame: number, seconds = 2) {
   const bubbles = new Bubbles(vessel, 3);
@@ -31,9 +31,9 @@ test("the same seed gives the same bubbles at any frame rate", () => {
 test("bubbles stay between the glass of a tipped flask", () => {
   const flask = half(new ConicalFlask());
   flask.rotation.z = 0.6;
-  const radius = (y: number) => (y < 0.099 ? 0.0385 + ((0.0125 - 0.0385) * (y - 0.004)) / 0.095 : 0.0125);
-  for (const { x, y, z, radius: own } of drawn(fizz(flask, 1, 1 / 60))) {
-    assert.ok(Math.hypot(x, z) <= radius(y) + own / 2 + 1e-4 && y >= 0.004 - 1e-6 && y < 0.1405);
+  const [[, floor]] = flask["inside"];
+  for (const { x, y, z, radius } of drawn(fizz(flask, 1, 1 / 60))) {
+    assert.ok(Math.hypot(x, z) <= radiusAt(flask["inside"], y) + radius / 2 + 1e-4 && y >= floor);
   }
 });
 
@@ -134,9 +134,52 @@ test("liquid that comes in makes its share of solid", () => {
   assert.ok(solid.visible && Math.abs(solid.amount - 2) < 1e-6);
 });
 
-test("the liquid does not cloud over as well when its solid is drawn", () => {
-  const beaker = half(new Beaker()), solid = new Precipitate(beaker);
-  beaker["liquid"].cloud = 0.8;
+test("contents set how much solid is drawn, its colour, and the clear liquid that it leaves", () => {
+  const beaker = new Beaker(), solid = new Precipitate(beaker);
+  beaker.contents = new Solution({ CuSO4: 0.02 }, 150);
   solid.update(1 / 60);
-  assert.equal(beaker["liquid"].cloud, 0);
+  assert.ok(!solid.visible);
+  const { r } = beaker.color;
+  beaker.receive(15, new Color("white"), new Solution({ NaOH: 0.5 }, 15));
+  assert.ok(beaker.cloud > 0.9);
+  solid.update(1 / 60);
+  assert.equal(solid.color.getHexString(), "6fb4e0");
+  assert.equal(beaker.cloud, 0);
+  assert.ok(beaker.color.r > r);
+  const { amount } = solid;
+  assert.ok(amount > 1 && amount < 5);
+  beaker.volume /= 2;
+  solid.update(1 / 60);
+  assert.ok(Math.abs(solid.amount / amount - 0.5) < 1e-3);
+});
+
+test("a swinging surface is the same plane for the vessel and its effects", () => {
+  const beaker = half(new Beaker()), { inside } = new Plume(beaker, new Color("red")) as unknown as { inside: Inside };
+  beaker.rotation.z = 0.2;
+  for (let i = 0; i < 12; i++) {
+    beaker.position.x += 0.002 * i;
+    beaker.update(1 / 60);
+  }
+  inside.look();
+  assert.ok(inside.face.angleTo(inside.up) > 0.05);
+  for (const x of [-0.02, 0.02]) {
+    const point = beaker.localToWorld(new Vector3(x, 0.03, 0.01));
+    beaker.worldToLocal(point.setY(beaker.surfaceAt(point)));
+    assert.ok(Math.abs(point.dot(inside.face) - inside.surface) < 1e-9);
+  }
+});
+
+test("a plume starts where the drop landed", () => {
+  const beaker = half(new Beaker()), plume = new Plume(beaker, new Color("red")), at = new Vector3(0.015, beaker.level, 0);
+  beaker.receive(0.05, plume.color);
+  beaker.ripple(0, 1, at);
+  wait(plume, 0.2);
+  const { aDrop } = plume.geometry.attributes;
+  assert.ok(aDrop.getX(0) > 0.3 && aDrop.getX(0) < 0.6 && Math.abs(aDrop.getY(0)) < 1e-9);
+});
+
+test("effects with nothing to show are hidden", () => {
+  const beaker = half(new Beaker()), all = [new Bubbles(beaker), new Plume(beaker, new Color("red")), new Precipitate(beaker)];
+  for (const effect of all) effect.update(1 / 60);
+  assert.ok(all.every(({ visible }) => !visible));
 });

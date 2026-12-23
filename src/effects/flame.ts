@@ -47,7 +47,7 @@ const FRAGMENT = /* glsl */ `
     float up = max(at.y / tall, 0.0), beat = uTime * mix(8.0, 14.0, uAir), wild = uLively * mix(1.0, 0.22, smoothstep(0.0, 0.7, uAir));
     vec2 sway = vec2(sin(at.y * 0.21 - beat + uSeed) + 0.6 * sin(at.y * 0.37 - beat * 1.43), sin(at.y * 0.24 - beat * 0.87 + 2.0 + uSeed) + 0.6 * sin(at.y * 0.33 - beat * 1.61 + 1.0));
     vec2 off = at.xz - sway * wild * 0.42 * up * up;
-    float away = length(off), lick = texture(uNoise, vec3(off * 0.09, at.y * mix(0.035, 0.06, uAir) - uTime * mix(1.1, 2.4, uAir)) + uSeed * 0.13).r - 0.5;
+    float away = length(off), lick = textureLod(uNoise, vec3(off * 0.09, at.y * mix(0.035, 0.06, uAir) - uTime * mix(1.1, 2.4, uAir)) + uSeed * 0.13, 0.0).r - 0.5;
     // The outside swells just above the barrel, then narrows to a tip.
     float swell = mix(1.5, 1.2, smoothstep(0.0, 0.5, uAir)), outside = mix(1.0, swell, smoothstep(0.0, 0.18, up)) * pow(max(0.0, 1.0 - pow(up, mix(1.9, 1.4, uAir))), 0.7);
     float edge = (outside - away + lick * wild * 2.0 * smoothstep(0.08, 0.9, up)) / swell - smoothstep(0.95, 1.1, up) - smoothstep(uRoom.x - 1.0, uRoom.x, out0);
