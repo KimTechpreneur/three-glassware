@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Mesh, Vector3, type BufferGeometry, type MeshStandardMaterial, type Object3D } from "three";
-import { Burette, ConicalFlask, Stand } from "../src/index.ts";
+import { Burette, ConicalFlask, Stand, TestTube, TestTubeRack } from "../src/index.ts";
 import { CORK } from "../src/gear/parts.ts";
 
 const near = (got: number, want: number, within = 1e-6) => assert.ok(Math.abs(got - want) <= within, `${got} is not ${want}`);
@@ -77,4 +77,29 @@ test("freeing a stand frees its clamps, and leaves what they hold alone", () => 
   stand.dispose();
   const held = new Set<Object3D>(meshes(flask));
   for (const part of meshes(stand)) assert.equal(freed.has(part.geometry), !held.has(part));
+});
+
+test("a rack has room for its tubes, and stands them in its hollows", () => {
+  for (const size of [20, 70, 100] as const) {
+    const rack = new TestTubeRack(size), tubes = [0, 5].map(() => new TestTube(size));
+    tubes.forEach((tube, i) => rack.hold(tube, i * 5));
+    rack.updateWorldMatrix(true, true);
+    const [left, right] = tubes.map(place);
+    near(left.x, -right.x);
+    for (const tube of tubes) {
+      const at = new Vector3(), points = meshes(rack)[0].geometry.getAttribute("position"), rim = Math.max(...meshes(tube).map(({ geometry }) => {
+        geometry.computeBoundingBox();
+        return geometry.boundingBox!.max.x;
+      }));
+      let floor = Infinity, room = Infinity;
+      for (let i = 0; i < points.count; i++) {
+        at.fromBufferAttribute(points, i).sub(tube.position);
+        const off = Math.hypot(at.x, at.z);
+        if (off < 1e-6) floor = Math.min(floor, Math.abs(at.y));
+        else if (at.y > 0.01) room = Math.min(room, off);
+      }
+      near(floor, 0);
+      assert.ok(room > rim, `a rim of ${rim} in a hole of ${room}`);
+    }
+  }
 });

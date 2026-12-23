@@ -22,7 +22,11 @@ export abstract class Gear extends Group {
 
   /** Frees the memory this piece uses on the graphics chip. What it holds stays as it is. */
   override dispose() {
-    for (const own of this.parts) own.traverse((part) => { if (part instanceof Mesh) part.geometry.dispose(); });
+    for (const own of this.parts) own.traverse((part) => {
+      if (!(part instanceof Mesh)) return;
+      part.geometry.dispose();
+      part.material.map?.dispose();
+    });
   }
 }
 
