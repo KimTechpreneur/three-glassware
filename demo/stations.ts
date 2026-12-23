@@ -78,7 +78,7 @@ function pipette(): Station {
 }
 
 function pouring(): Station {
-  const source = new Beaker(), flask = new ConicalFlask(), pour = new Pour(source, flask), lip = new Vector3(0.005, 0.175, 0);
+  const source = new Beaker(), flask = new ConicalFlask(), pour = new Pour(source, flask), lip = new Vector3(0.012, 0.16, 0);
   return {
     name: "Pour", source,
     objects: [source, pour, ...onBench(flask, 0.13)],
