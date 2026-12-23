@@ -93,16 +93,12 @@ export abstract class Vessel extends Group<VesselEvents> {
 
   /** Volume of liquid inside, in cm³. */
   get volume() {
-    // Somebody may have added to the contents directly.
-    if (this.made && this.made.volume !== this.held) this.contents = this.made;
+    this.refresh();
     return this.held;
   }
   set volume(cm3: number) {
-    const before = this.held;
-    this.held = Math.min(this.capacity, cm3 > 0 ? cm3 : 0);
-    if (this.made) this.made.volume = this.held;
-    this.body.visible = this.held > 0;
-    if (before && !this.held) this.dispatchEvent({ type: "empty" });
+    this.refresh();
+    this.fit(cm3);
   }
 
   /** What the liquid is made of. Setting it sets the volume and the colour too. Most liquids are a volume and a colour, and have none. */
@@ -111,15 +107,21 @@ export abstract class Vessel extends Group<VesselEvents> {
     this.made = contents;
     this.liquid.cloud = 0;
     if (!contents) return;
-    this.volume = contents.volume;
+    this.fit(contents.volume);
     this.tint(contents);
   }
 
   /** Colour of the liquid. Change it in place, for example with `color.set("teal")`. */
-  get color(): Color { return this.liquid.color; }
+  get color(): Color {
+    this.refresh();
+    return this.liquid.color;
+  }
 
   /** How cloudy solids in its contents make it, from 0 for clear to 1 for milky. */
-  get cloud() { return this.liquid.cloud; }
+  get cloud() {
+    this.refresh();
+    return this.liquid.cloud;
+  }
 
   /** World height of the calm surface, or of the floor when empty. */
   get level() {
@@ -220,6 +222,12 @@ export abstract class Vessel extends Group<VesselEvents> {
     this.liquid.ripple(radius, strength);
   }
 
+  // A renderer calls this before it looks at what is visible.
+  override updateMatrixWorld(force?: boolean) {
+    this.refresh();
+    super.updateMatrixWorld(force);
+  }
+
   /** Frees the memory this item uses on the graphics chip. */
   override dispose() {
     this.dispatchEvent({ type: "dispose" });
@@ -263,9 +271,10 @@ export abstract class Vessel extends Group<VesselEvents> {
 
   /** Height of the surface above the origin along its own normal, in metres. */
   private find(surface: ReturnType<typeof unknown>, up: number) {
-    if (surface.volume !== this.held || surface.up !== up) {
-      surface.level = levelOf(this.inside, this.held, up, surface.level);
-      surface.volume = this.held;
+    const { volume } = this;
+    if (surface.volume !== volume || surface.up !== up) {
+      surface.level = levelOf(this.inside, volume, up, surface.level);
+      surface.volume = volume;
       surface.up = up;
     }
     return surface.level;
@@ -283,10 +292,23 @@ export abstract class Vessel extends Group<VesselEvents> {
     return height;
   }
 
+  /** Follows contents that somebody added to directly. */
+  private refresh() {
+    if (this.made && this.made.volume !== this.held) this.contents = this.made;
+  }
+
+  private fit(cm3: number) {
+    const before = this.held;
+    this.held = Math.min(this.capacity, cm3 > 0 ? cm3 : 0);
+    if (this.made) this.made.volume = this.held;
+    this.body.visible = this.held > 0;
+    if (before && !this.held) this.dispatchEvent({ type: "empty" });
+  }
+
   /** Takes the look of light that has gone straight through the widest part. */
   private tint(contents: Contents) {
     const cm = 200 * Math.max(...this.inside.map(([radius]) => radius));
-    this.color.setRGB(...contents.color(cm));
+    this.liquid.color.setRGB(...contents.color(cm));
     this.liquid.cloud = contents.cloudiness(cm);
   }
 

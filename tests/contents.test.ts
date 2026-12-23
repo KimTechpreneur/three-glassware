@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Color, Vector3 } from "three";
+import { Color, Scene, Vector3 } from "three";
 import { Beaker, Burette, ConicalFlask, Pour, Solution, type Contents, type Vessel } from "../src/index.ts";
 
 const near = (got: number, want: number, within = 1e-9) => assert.ok(Math.abs(got - want) <= within, `${got} is not ${want}`);
@@ -67,6 +67,21 @@ test("a solution that is changed in the glass shows it", () => {
   base.add(500);
   near(flask.volume, flask.capacity);
   near(base.volume, flask.capacity);
+});
+
+test("a changed solution shows when the scene is drawn, though nobody asks for the volume", () => {
+  const flask = new ConicalFlask(100), base = new Solution({ NaOH: 0.1 }), scene = new Scene().add(flask);
+  flask.contents = base;
+  const liquid = flask.children.find((part) => !part.visible)!;
+  // What a renderer does first in every frame.
+  base.add(new Solution({ NaOH: 0.1 }, 25));
+  scene.updateMatrixWorld();
+  assert.equal(liquid.visible, true);
+  const low = flask.level;
+  base.drip("phenolphthalein");
+  assert.ok(flask.color.g < 0.3);
+  base.add(50);
+  assert.ok(flask.level > low + 0.005);
 });
 
 test("contents and plain water mix either way round", () => {
