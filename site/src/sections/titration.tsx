@@ -1,0 +1,96 @@
+import { useEffect, useRef, useState } from "react";
+import { TITRATION } from "virtual:measures";
+import { stop } from "@/components/rail.tsx";
+import { Figure } from "@/components/ui/figure.tsx";
+import { ScaleSlider } from "@/components/ui/scale-slider.tsx";
+import { View } from "@/components/view.tsx";
+import { GUIDES } from "@/content/guides.ts";
+import { addedAt, DROP, MOST, shareAt } from "@/content/titration.ts";
+import type { Titration as TitrationAct } from "@/stage/acts/titration.ts";
+
+const titration = async () => new (await import("@/stage/acts/titration.ts")).Titration();
+
+function pHAt(added: number) {
+  const next = Math.max(1, TITRATION.findIndex(([ml]) => ml >= added - 0.001)), [from, low] = TITRATION[next - 1], [to, high] = TITRATION[next];
+  return low + ((high - low) * (added - from)) / (to - from);
+}
+
+/** Scrolling opens the tap here, and the scale moves the page, so both always agree. */
+export function Titration() {
+  const section = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null);
+  const [act, setAct] = useState<TitrationAct>(), [added, setAdded] = useState(0), pH = pHAt(added);
+
+  /** Where the card starts to stand still on the page, and for how long, in pixels. */
+  const run = () => {
+    const way = section.current!, held = card.current!;
+    return { start: way.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(held).top), length: way.clientHeight - held.clientHeight };
+  };
+
+  useEffect(() => {
+    const follow = () => {
+      const { start, length } = run();
+      setAdded(addedAt(Math.min(1, Math.max(0, (scrollY - start) / length))));
+    };
+    follow();
+    addEventListener("scroll", follow, { passive: true });
+    return () => removeEventListener("scroll", follow);
+  }, []);
+  useEffect(() => { if (act) act.base = added; }, [act, added]);
+
+  return (
+    <section id="titration" {...stop(27)} className="pt-section">
+      <div className="beside pb-10 lg:pb-14">
+        <h2 className="text-title font-semibold">The colour turns by itself</h2>
+        <p className="mt-5 max-w-[30rem] text-lead text-soft">
+          Put acid in the flask and base in the burette. Nobody wrote “turn pink now”. The pH follows from what is in the flask, and the colour follows from the pH.
+        </p>
+      </div>
+      <div ref={section} className="h-[380svh]">
+        <div ref={card} className="card sticky top-16 grid h-[calc(100svh-5rem)] grid-rows-[minmax(0,1fr)_auto] p-2 lg:top-18 lg:max-h-[52rem] lg:grid-cols-[1.1fr_1fr] lg:grid-rows-1">
+          <div data-crop className="window"><View act={titration} onAct={setAct} still="titration" label="A burette over a flask. The flask turns pink." className="absolute inset-0" /></div>
+          <div className="flex min-w-0 flex-col justify-center gap-5 px-4 pt-5 pb-3 md:px-8 md:py-8 lg:gap-8">
+            <div className="flex gap-10">
+              <Figure caption="base added">{added.toFixed(2)}&nbsp;mL</Figure>
+              <Figure caption="in the flask">pH&nbsp;{pH.toFixed(1)}</Figure>
+            </div>
+            <Curve added={added} pH={pH} />
+            <ScaleSlider
+              label="Base added" value={added} max={MOST} step={DROP} line={1} linesPerNumber={5} format={String} spoken={`${added.toFixed(2)} mL added, pH ${pH.toFixed(1)}`}
+              note={{ at: added, text: `${added.toFixed(2)}\u00a0mL` }}
+              onChange={(ml) => {
+                const { start, length } = run();
+                // A whole pixel further down, so rounding never loses the last drop.
+                scrollTo({ top: Math.ceil(start + shareAt(ml) * length), behavior: "instant" });
+              }}
+            />
+            <div className="text-small text-soft">
+              <p>25&nbsp;mL of hydrochloric acid and sodium hydroxide, both 0.1&nbsp;mol/L, with phenolphthalein. Two drops make the difference.</p>
+              <p className="mt-2">A model for teaching. Never a guide for real laboratory work.</p>
+              <p className="mt-3"><a href={GUIDES.titration.href} className="font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink">Build this titration</a></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Units of the drawing to 1 mL and to one step of pH. */
+const X = 10, Y = 9;
+const LINE = `M${TITRATION.map(([ml, pH]) => `${ml * X} ${(14 - pH) * Y}`).join("L")}`;
+
+/** The curve that every chemistry book has, drawn as far as the base has gone in. */
+const Curve = ({ added, pH }: { added: number; pH: number }) => (
+  <svg viewBox={`-22 -4 ${MOST * X + 30} ${14 * Y + 8}`} role="img" aria-label="The pH stays low, jumps between 24.9 and 25.1 mL and then stays high." className="w-full max-w-[34rem] overflow-visible max-md:hidden">
+    {[0, 7, 14].map((step) => (
+      <g key={step}>
+        <path d={`M0 ${(14 - step) * Y}H${MOST * X}`} strokeWidth="1" className="stroke-line" />
+        <text x="-6" y={(14 - step) * Y + 4} textAnchor="end" fontSize="11" className="fill-soft">{step}</text>
+      </g>
+    ))}
+    <clipPath id="passed"><rect x="-5" y="-5" width={added * X + 5} height={14 * Y + 10} /></clipPath>
+    <path d={LINE} fill="none" strokeWidth="1.5" className="stroke-line" />
+    <path d={LINE} fill="none" strokeWidth="2.5" strokeLinejoin="round" clipPath="url(#passed)" className="stroke-ink" />
+    <circle cx={added * X} cy={(14 - pH) * Y} r="5" strokeWidth="2.5" className="fill-page stroke-ink" />
+  </svg>
+);

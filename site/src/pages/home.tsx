@@ -8,6 +8,7 @@ import { Hero } from "@/sections/hero.tsx";
 import { Pour } from "@/sections/pour.tsx";
 import { RealSize } from "@/sections/real-size.tsx";
 import { ShelfSection } from "@/sections/shelf.tsx";
+import { Titration } from "@/sections/titration.tsx";
 import type { Rail as RailAct } from "@/stage/acts/rail.ts";
 
 export function Home() {
@@ -22,6 +23,7 @@ export function Home() {
         <Pour />
         <RealSize rail={rail} />
         <ShelfSection />
+        <Titration />
         <section {...stop(38)} className="beside h-[100vh]" />
         <Ending />
       </main>
