@@ -70,7 +70,9 @@ export class Stage {
 
   /** Plays an act inside `element`. `create` makes it once the element comes near. Returns how to stop it. */
   show(element: HTMLElement, create: () => Promise<Act>) {
-    this.views.set(element, { element, create, picture: element.querySelector("canvas"), asked: false, near: false, awake: true, kept: false });
+    const view: View = { element, create, picture: element.querySelector("canvas"), asked: false, near: false, awake: true, kept: false };
+    view.picture?.addEventListener("contextrestored", () => this.wake(view));
+    this.views.set(element, view);
     this.views = new Map([...this.views].sort(([a], [b]) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING ? 1 : -1)));
     this.watcher.observe(element);
     return () => {
@@ -185,17 +187,20 @@ export class Stage {
       act.dispatchEvent({ type: "frame" });
       element.dataset.live = "";
       view.kept = !awake && !flooded && !!picture && box.top >= 0 && box.bottom <= tall && box.left >= 0 && box.right <= wide && box.width <= crop.width + 1;
-      if (view.kept) this.copy(picture!, box);
+      if (view.kept) view.kept = this.copy(picture!, box);
       element.toggleAttribute("data-kept", view.kept);
     }
   }
 
-  /** Copies the part of the canvas in `box` into the page. */
+  /** Copies the part of the canvas in `box` into the page, and says whether it could. */
   private copy(picture: HTMLCanvasElement, box: DOMRect) {
+    const pen = picture.getContext("2d");
+    if (!pen || pen.isContextLost()) return false;
     const { canvas, ratio } = this, bottom = Math.round((canvas.clientHeight - box.bottom) * ratio);
     picture.width = Math.round(box.width * ratio);
     picture.height = Math.round(box.height * ratio);
-    picture.getContext("2d")!.drawImage(canvas, -Math.round(box.left * ratio), bottom + picture.height - canvas.height);
+    pen.drawImage(canvas, -Math.round(box.left * ratio), bottom + picture.height - canvas.height);
+    return true;
   }
 
   /** Draws fewer pixels when the device cannot keep up. */
