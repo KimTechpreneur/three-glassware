@@ -19,8 +19,8 @@ scene.add(beaker);
 ## Tip it
 
 ```ts
-const lip = new Vector3(0, 0.16, 0);
-beaker.tip(1.3, lip);
+const lip = new Vector3(0.012, 0.16, 0);
+beaker.tip(1.6, lip);
 ```
 
 `tip` takes an angle in radians and the point where the lip should stay. You can also turn the beaker yourself with `rotation.z`. A positive angle leans it towards its lip.
@@ -51,7 +51,11 @@ A `Pour` joins two vessels. It moves the liquid, draws it and mixes the colours.
 
 You can miss. The liquid falls as it would on a bench, faster and thinner on the way down, and what lands beside the flask is gone. So is what runs over when the flask is full. `pour.spilled` counts both, in mL.
 
-If your stream misses, hold the lip lower. Over the flask above, 160 mm lands every drop.
+Aim matters. The stream leaves the lip with some speed, so hold the lip a little behind the middle of the mouth, and low. The point above is 12 mm behind the middle and 15 mm above the glass, and all 150 mL arrive.
+
+`pour.inFlight` is what is in the air at this moment. Add up both vessels, `inFlight` and `spilled`, and you always get what you began with.
+
+To pour somewhere else, make a new `Pour`. Keep updating the old one until its `inFlight` is 0, or its last drops hang in the air.
 
 `beaker.outlet` is the point where liquid leaves, and `beaker.outflow` is how fast, in mL per second. Use them to line things up or to play a sound.
 
