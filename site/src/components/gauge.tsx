@@ -18,7 +18,7 @@ export function Gauge({ rail }: { rail: Rail | undefined }) {
     return () => rail.removeEventListener("frame", follow);
   }, [rail]);
   return (
-    <div ref={box} aria-hidden data-first="true" hidden={!rail} className="group/gauge pointer-events-none fixed top-0 left-0 hidden transition-opacity duration-240 lg:block">
+    <div ref={box} aria-hidden data-first="true" className="group/gauge pointer-events-none fixed top-0 left-0 hidden opacity-0 transition-opacity duration-240 lg:block">
       <p className="absolute left-9 origin-left -translate-y-1/2 text-small whitespace-nowrap transition-[font-size,left] duration-240 group-data-[first=true]/gauge:left-11 group-data-[first=true]/gauge:text-[3.5rem] group-data-[first=true]/gauge:font-medium">
         <LiveNumber act={rail} read={(act) => act.reading} digits={2} start={0} />
         <span className="opacity-0 transition-opacity group-data-[first=true]/gauge:opacity-100"> mL</span>
