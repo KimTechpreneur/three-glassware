@@ -67,7 +67,7 @@ for (const theme of ["dark", "light"]) {
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }, { name: "prefers-reduced-motion", value: "reduce" }] });
   for (const page of PAGES) {
     await send("Page.navigate", { url: SITE + page });
-    for (let i = 0; i < 100 && !(await run('!!document.querySelector("[data-still]")')); i++) await wait(100);
+    for (let i = 0; i < 100 && !(await run('document.readyState === "complete" && !!document.querySelector("[data-still]")')); i++) await wait(100);
     for (const name of await run("[...new Set([...document.querySelectorAll('[data-still]')].map((view) => view.dataset.still))]")) {
       const file = `${name}-${theme}.webp`;
       if (done.has(file) || !file.includes(wanted)) continue;
