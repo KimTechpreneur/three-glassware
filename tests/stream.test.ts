@@ -136,6 +136,16 @@ test("a stream that stops and starts again leaves a gap", () => {
   assert.ok(!drawn.some((fallen) => fallen > low && fallen < high));
 });
 
+test("the last liquid at a lip hangs as a round drop, however little it is", () => {
+  const from = new Beaker(), pour = new Pour(from, new ConicalFlask());
+  from.volume = 40;
+  from.tip(1.6, new Vector3(0, 0.2, 0));
+  run(pour, 4);
+  const left = skin(pour), size = (axis: "x" | "y") => Math.max(...left.map((p) => p[axis])) - Math.min(...left.map((p) => p[axis]));
+  assert.equal(from.volume, 0);
+  assert.ok(left.length && size("x") < 2.3 * size("y"), `${size("x") * 1000} by ${size("y") * 1000} mm`);
+});
+
 test("a long thin stream breaks into drops and a short one does not", () => {
   const count = (height: number) => {
     const { pour } = overTap(0.3, height);

@@ -359,9 +359,9 @@ export class Stream extends Group {
   }
 
   private drawHanging({ lip, tip }: Jet, volume: number, full: number) {
-    // The cap of a ball that has this volume and sits on the tip.
-    const q = (3e-6 * volume) / Math.PI, root = Math.sqrt(q * q + tip ** 6), tall = Math.cbrt(q + root) + Math.cbrt(q - root);
-    const ball = (tip * tip + tall * tall) / (2 * tall), middle = tall - ball, start = Math.acos(middle / ball);
+    // The cap of a ball that has this volume and sits on the tip. A little liquid draws together into half a ball.
+    const q = (3e-6 * volume) / Math.PI, wet = Math.min(tip, Math.cbrt(q / 2)), root = Math.sqrt(q * q + wet ** 6), tall = Math.cbrt(q + root) + Math.cbrt(q - root);
+    const ball = (wet * wet + tall * tall) / (2 * tall), middle = tall - ball, start = Math.acos(middle / ball);
     // It sags as it fills, and necks just before it falls.
     const share = volume / full, neck = smooth(0.7, 1, share), stretch = 1 + 0.15 * share * share + 0.3 * neck;
     way.set(0, -1, 0);
