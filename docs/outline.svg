@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 420" font-family="system-ui, sans-serif" font-size="15" fill="#10131a">
+  <rect width="720" height="420" fill="#fff"/>
+  <g stroke="#9aa3b5" stroke-dasharray="6 5"><path d="M130 40V385"/><path d="M450 40V385"/></g>
+  <g stroke-linejoin="round" stroke-width="3">
+    <path d="M130 356H230V70H130Z" fill="#d6e6fb" stroke="none"/>
+    <path d="M130 356H230V70" fill="none" stroke="#1d5fbf"/>
+    <path d="M450 376H570V70H550V356H450Z" fill="#dfe4ee" stroke="none"/>
+    <path d="M450 376H570V70H550V356H450" fill="none" stroke="#4a5368"/>
+  </g>
+  <g fill="#1d5fbf"><circle cx="130" cy="356" r="6"/><circle cx="230" cy="356" r="6"/><circle cx="230" cy="70" r="6"/></g>
+  <g fill="#4a5368"><circle cx="450" cy="376" r="6"/><circle cx="570" cy="376" r="6"/><circle cx="570" cy="70" r="6"/><circle cx="550" cy="70" r="6"/><circle cx="550" cy="356" r="6"/><circle cx="450" cy="356" r="6"/></g>
+  <g>
+    <text x="112" y="345" text-anchor="end">1</text><text x="242" y="361">2</text><text x="242" y="75">3</text>
+    <text x="435" y="394" text-anchor="end">1</text><text x="582" y="381">2</text><text x="582" y="75">3</text><text x="538" y="75" text-anchor="end">4</text><text x="538" y="345" text-anchor="end">5</text><text x="435" y="352" text-anchor="end">6</text>
+  </g>
+  <g font-weight="600" font-size="18"><text x="130" y="26">inside</text><text x="450" y="26">wall</text></g>
+  <g fill="#5a6376"><text x="262" y="205">the space</text><text x="262" y="225">for the liquid</text><text x="602" y="205">the glass</text><text x="602" y="225">round it</text><text x="24" y="60">middle</text><text x="24" y="80">of the tube</text></g>
+</svg>

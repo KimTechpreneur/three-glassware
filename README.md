@@ -1,10 +1,8 @@
 # three-glassware
 
-Lab glassware for Three.js that fills, pours and drips by real volume.
+Lab glassware for Three.js that knows how much it holds: set a volume in mL and the liquid finds its height, pours when you tip the glass, and drips from a tap.
 
-![A beaker pouring blue liquid into a conical flask in the demo](docs/demo.png)
-
-Set a volume in cm³ and the liquid settles at the right height for the shape. Tip a beaker and it pours once the liquid reaches the rim. Open a burette tap a little and it drips, 0.05 cm³ at a time.
+![A tipped beaker pours blue liquid into a conical flask](docs/demo.png)
 
 ## Install
 
@@ -12,60 +10,77 @@ Set a volume in cm³ and the liquid settles at the right height for the shape. T
 npm install three-glassware three
 ```
 
-It needs Three.js 0.160 or newer and its `WebGLRenderer`.
-
-## Example
+## Pour something
 
 ```ts
-import { Beaker, ConicalFlask, Pour } from "three-glassware";
+import { Vector3 } from "three";
+import { Beaker, ConicalFlask, Pour, Shade, studio } from "three-glassware";
+
+// Glass needs something to reflect.
+scene.environment = studio(renderer);
 
 const flask = new ConicalFlask();
 const beaker = new Beaker();
-beaker.position.set(0.095, 0.18, 0);
-beaker.rotation.z = 1;
 beaker.volume = 150;
 beaker.color.set("royalblue");
+beaker.tip(1.6, new Vector3(0.012, 0.16, 0));
 
 const pour = new Pour(beaker, flask);
-scene.add(flask, beaker, pour);
+scene.add(flask, beaker, pour, new Shade(flask));
 
-// In your render loop, with the seconds since the last frame:
+// Every frame, with the seconds since the last one:
 pour.update(seconds);
 ```
 
-Glass needs something to reflect, so give your scene an `environment`. The `RoomEnvironment` that comes with Three.js is enough, as [demo/main.ts](demo/main.ts) shows.
+Two seconds later the flask holds all 150 mL. No scene yet? [Getting started](docs/getting-started.md) has a whole page to copy.
 
 ## Items
 
-| Class | Marked to | Its own controls |
-|---|---|---|
-| `Beaker` | 200 cm³ | Tip it with a positive `rotation.z` to pour from the lip |
-| `ConicalFlask` | 150 cm³ | Tip it any way to pour |
-| `Burette` | 50 cm³ | `reading` on the scale, `open` from 0 to 1 |
-| `Pipette` | 25 cm³ | `open` from 0 to 1 |
+Everything is life size. One unit is one metre, and 1 mL is the same as 1 cm³.
 
-Every item is a Three.js `Group` with:
+| | Sizes |
+|---|---|
+| `Beaker` | 50 to 1000 mL |
+| `ConicalFlask`, also called Erlenmeyer flask | 50 to 1000 mL |
+| `RoundBottomFlask` | 50 to 2000 mL |
+| `VolumetricFlask`, with a stopper | 50 to 1000 mL |
+| `MeasuringCylinder`, also called graduated cylinder | 25 to 1000 mL |
+| `TestTube` | 20 to 100 mL |
+| `ReagentBottle`, with a stopper | 100 to 500 mL |
+| `Burette`, also spelled buret | 50 mL |
+| `Pipette`, also spelled pipet | 25 mL |
+| `Dropper` | 1.5 mL |
+| `SeparatingFunnel`, with a tap and a stopper | 100 to 500 mL |
+| `Funnel` | 35 and 70 mm wide |
+| `PetriDish`, with a lid, and `WatchGlass` | 60 to 100 mm wide |
+| `OpenVessel` | your own shape |
 
-- `volume`: what it holds, in cm³
-- `capacity`: the most it can hold
-- `color`: the colour of the liquid, a Three.js `Color`
-- `level`: the world height of the surface
-- `receive(cm3, color)`: adds liquid and mixes the colours by volume
-- `dispose()`: frees its graphics memory
+`new Beaker()` holds 250 mL and `new Beaker(600)` holds 600. [Items](docs/items.md) lists every size and control.
 
-`Pour(from, to)` carries liquid from one item to another. It becomes a stream or single drops depending on the flow. Add it anywhere in your scene and keep the outlet above the item below.
+<!-- GAP, gear: stands, clamps, racks and burners go here when they are finished. -->
 
-Sizes are real, with one unit to a metre, so a beaker is 0.08 units tall. Scale the items as you like.
+## Guides
 
-## Run the demo
+- [Getting started](docs/getting-started.md)
+- [Items](docs/items.md)
+- [Pouring and dripping](docs/pouring.md)
+- [Build a titration](docs/titration.md), with pH and indicators
+- [How glass and liquid look](docs/look.md)
+- [React Three Fiber](docs/react.md)
+- [Your own glassware](docs/your-own-glassware.md)
+- [Phones](docs/phones.md)
 
-```
-npm install
-npm run dev
-```
+<!-- GAP, dragging and effects: a guide for each goes here when they are finished. -->
 
-`npm test` checks the volumes, levels and pouring.
+## Good to know
 
-## License
+- It needs Three.js 0.160 or newer and its `WebGLRenderer`. `WebGPURenderer` is not supported.
+- A beaker, a flask and a pour add about 16.5 kB to your page, compressed, on top of Three.js.
+- Volumes, levels and flow work without a page, so you can also use them on a server or in a worker.
+- It is a model for teaching and for games. Do not plan or measure real laboratory work with it.
 
-MIT
+## Contribute
+
+A new item is a good place to start, because most of it is a list of points. [CONTRIBUTING.md](CONTRIBUTING.md) goes through it.
+
+[MIT](LICENSE)

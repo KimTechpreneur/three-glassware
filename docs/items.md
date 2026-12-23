@@ -1,0 +1,94 @@
+# Items
+
+Every item is a Three.js `Group`, so you place, turn and scale it like any other object. Everything is life size, and one unit is one metre. Most sizes come from laboratory standards and catalogues.
+
+```ts
+import { Beaker, Burette, PetriDish, ReagentBottle } from "three-glassware";
+
+const small = new Beaker();
+const large = new Beaker(600);
+large.volume = 400;
+large.position.x = 0.12;
+scene.add(small, large);
+```
+
+Without a number you get the size in bold.
+
+## Vessels that you tip
+
+| | Sizes | |
+|---|---|---|
+| `Beaker` | 50, 100, 150, **250**, 400, 600, 1000 mL | Has a lip |
+| `ConicalFlask` | 50, 100, **250**, 500, 1000 mL | Also called Erlenmeyer flask |
+| `RoundBottomFlask` | 50, 100, **250**, 500, 1000, 2000 mL | Needs something to hold it up |
+| `VolumetricFlask` | 50, **100**, 250, 500, 1000 mL | Holds its size exactly at the ring. Has a stopper |
+| `MeasuringCylinder` | 25, 50, **100**, 250, 500, 1000 mL | Also called graduated cylinder. Has a lip |
+| `TestTube` | **20**, 70, 100 mL | Needs something to hold it up |
+| `ReagentBottle` | 100, **250**, 500 mL | Comes with its stopper in |
+| `PetriDish` | **100** mm | Has a lid |
+| `WatchGlass` | 60, **80**, 100 mm | |
+
+`tip(angle, at)` leans a vessel over its lip. [Pouring and dripping](pouring.md) shows how.
+
+<!-- GAP, gear: what holds up a round flask and a test tube goes here when stands and racks are finished. -->
+
+## Vessels that you open
+
+| | Sizes | |
+|---|---|---|
+| `Burette` | **50** mL | `reading` is the number on its scale |
+| `Pipette` | **25** mL | Comes with its rubber filler |
+| `Dropper` | **1.5** mL | `open` squeezes the teat |
+| `SeparatingFunnel` | 100, **250**, 500 mL | Has a tap and a stopper. Holds one liquid, because layers are not modelled |
+| `Funnel` | 35, **70** mm | Always open, unless you set `open` to 0 |
+
+`open` goes from 0, closed, to 1. A little lets out single drops. The origin of these items is the tip, so their `position` is where liquid comes out. The origin of a separating funnel is its tap, and the stem hangs 85 mm below.
+
+## What every item has
+
+| | |
+|---|---|
+| `volume` | What it holds, in mL. 1 mL is the same as 1 cm³ |
+| `capacity` | The most it can hold, to the brim |
+| `size` | What it is sold as, in mL or in mm |
+| `color` | The colour of the liquid |
+| `marks` | The colour of the print on the glass |
+| `contents` | A `Solution`, if you want [chemistry](titration.md) |
+| `cloud` | How cloudy the contents are, from 0 to 1. Read only |
+| `level` | World height of the surface. Read only |
+| `outlet`, `outflow` | Where liquid leaves, and how fast in mL per second. Read only |
+| `receive(volume, color)` | Adds liquid, and returns what did not fit |
+| `catches(point)` | Whether something that falls from this world point goes in |
+| `update(seconds)` | Lets the surface swing when you move the item |
+| `dispose()` | Frees its graphics memory |
+
+`color` and `marks` are Three.js colours. Change them in place:
+
+```ts
+large.color.set("teal");
+large.marks.set("white");
+```
+
+## Stoppers and lids
+
+```ts
+const bottle = new ReagentBottle();
+bottle.volume = 200;
+bottle.closed = false;
+
+const dish = new PetriDish();
+dish.closed = true;
+```
+
+While `closed` is true, nothing pours in or out. So if your bottle refuses to work, look at the stopper.
+
+## Hear that it is empty
+
+```ts
+const burette = new Burette();
+burette.addEventListener("empty", () => console.log("Time to fill it again"));
+```
+
+## Many of the same
+
+Equal items share their shapes and one sheet of letters, so ten beakers take little more memory than one. Each still draws by itself. [Phones](phones.md) has the numbers.
