@@ -37,7 +37,7 @@ export class Rail extends Act {
   private readonly lamp = { x: new Spring(0, 2.5), y: new Spring(0, 2.5) };
   private find: ReturnType<typeof trace>;
   private place;
-  /** The rest of the kit. It is made after the first scroll. */
+  /** The rest of the kit. It is made after the first fill or the first scroll. */
   private readonly crowd = new LineUp();
   private asked = false;
   /** How much of the first fill is still to come, in mL, and the tilt at which the beaker stops pouring. */
@@ -57,8 +57,8 @@ export class Rail extends Act {
     this.scene.add(this.wall, bench, this.flask, this.burette, this.beaker, this.fill, this.tap);
   }
 
-  /** Whether the camera is far enough back to see all items. */
-  get lined() { return this.crowd.lined(this.place.scale); }
+  /** Where the row of items is on the screen, in pixels, and how much of it is there. */
+  row = { x: 0, bench: 0, pitch: 0, here: 0 };
 
   /** Takes new stops, for example after the window changed its size. */
   follow(stops: Stop[], row: Row) {
@@ -102,18 +102,18 @@ export class Rail extends Act {
     if (this.calm) this.scroll.jump(scrollY);
     const scrolling = this.scroll.step(seconds), before = this.place.reading;
     this.place = this.find(this.scroll.value);
-    if (scrollY > 40 && !this.asked) {
+    if (!this.asked && (scrollY > 40 || !this.missing)) {
       this.asked = true;
       void this.crowd.fill(this.scene, () => `#${this.burette.color.getHexString()}`, this.compile!).then(() => this.wake());
     }
-    this.crowd.show(this.place.scale);
+    const rising = this.crowd.show(this.place.scale, seconds, this.calm);
     const pouring = this.pour(seconds), dripping = this.drain((this.place.reading - before) / seconds, seconds);
     // The page keeps the books, so the last number is exact.
     this.reading = this.place.reading + this.missing;
     this.burette.reading = this.reading;
     this.flask.volume = this.reading;
     const aiming = [this.lamp.x.step(seconds), this.lamp.y.step(seconds)].includes(true);
-    return scrolling || pouring || dripping || aiming;
+    return rising || scrolling || pouring || dripping || aiming;
   }
 
   override frame(width: number, height: number) {
@@ -125,6 +125,7 @@ export class Rail extends Act {
     camera.position.set(0, middle + away * Math.sin(above), away * Math.cos(above));
     camera.lookAt(0, middle, 0);
     this.surface = { x, y: height / 2 - (ZERO - this.reading * PER_ML - middle) * scale };
+    this.row = { x, bench: height / 2 - (BENCH - middle) * scale, pitch: this.crowd.pitch * scale, here: this.crowd.here };
     this.cast(height);
   }
 

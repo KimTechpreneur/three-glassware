@@ -52,7 +52,7 @@ const alone = (name, theme, width, height) => `(async () => {
 })()`;
 
 await mkdir("public/stills", { recursive: true });
-await send("Emulation.setDeviceMetricsOverride", { width: 1536, height: 1000, deviceScaleFactor: 1, mobile: false });
+await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1000, deviceScaleFactor: 1, mobile: false });
 const done = new Set();
 for (const theme of ["dark", "light"]) {
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }, { name: "prefers-reduced-motion", value: "reduce" }] });
@@ -63,7 +63,7 @@ for (const theme of ["dark", "light"]) {
       const file = `${name}-${theme}.webp`;
       if (done.has(file) || !file.includes(wanted)) continue;
       done.add(file);
-      const [width, height] = name.endsWith("-tall") ? [1200, 1000] : [1536, 640];
+      const [width, height] = name.endsWith("-tall") ? [1200, 1000] : [name === "pairs" ? 1920 : 1536, 640];
       if (!(await run(alone(name, theme, width, height)))) throw new Error(`${file} did not play`);
       const { data } = await send("Page.captureScreenshot", { format: "webp", quality: 82, clip: { x: 0, y: 0, width, height, scale: 1 } });
       await writeFile(join("public/stills", file), Buffer.from(data, "base64"));

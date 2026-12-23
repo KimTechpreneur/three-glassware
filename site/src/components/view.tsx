@@ -49,7 +49,7 @@ export function View<A extends Act>({ act: load, still, label, turns, className,
       className={cn("group/view relative", className)}
       {...(turns ? turning(act) : glancing(act))}
     >
-      <Still name={still} className="transition-opacity duration-500 group-data-live/view:opacity-0" />
+      <Still name={still} className="group-data-live/view:invisible" />
       <canvas aria-hidden className="invisible absolute inset-0 size-full rounded-[inherit] group-data-kept/view:visible" />
     </div>
   );

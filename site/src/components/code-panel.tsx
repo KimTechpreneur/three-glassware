@@ -18,12 +18,12 @@ export function CodePanel({ tabs, values = {}, className }: Props) {
   const names = Object.keys(tabs), [open, setOpen] = useState(names[0]), { copied, copy } = useCopy(() => fill(tabs[open].text, values));
   return (
     <Tabs value={open} onValueChange={setOpen} className={cn("relative overflow-hidden rounded-l border border-line bg-raised", className)}>
-      <div className="flex justify-between border-b border-line pl-5">
+      <div className="flex justify-between border-b border-line pl-4">
         <TabList>{names.map((name) => <Tab key={name} value={name}>{name}</Tab>)}</TabList>
         <button type="button" aria-label="Copy the code" onClick={copy} className="border-l border-line px-5 text-small font-semibold hover:bg-line/50 focus-visible:-outline-offset-2"><CopyLabel copied={copied} /></button>
       </div>
       {names.map((name) => (
-        <TabPanel key={name} value={name} className="overflow-x-auto p-5 text-code focus-visible:-outline-offset-4">
+        <TabPanel key={name} value={name} className="overflow-x-auto px-4 py-5 text-code focus-visible:-outline-offset-4">
           <div dangerouslySetInnerHTML={{ __html: fill(tabs[name].html, values, (value) => `<b class="font-medium text-liquid-text">${value}</b>`) }} />
         </TabPanel>
       ))}

@@ -16,6 +16,8 @@ export default defineConfig({
     // The kit and its scenes sit outside this folder and must share our copies.
     dedupe: ["three", "react", "react-dom", "@react-three/fiber"],
   },
+  // Older targets would settle `light-dark()` once for the whole page, and parts of it have a theme of their own.
+  build: { cssTarget: ["chrome123", "firefox120", "safari17.5"] },
   server: { host: "127.0.0.1", port: 5217, strictPort: true, fs: { allow: [".."] } },
   preview: { host: "127.0.0.1", port: 5217, strictPort: true },
 });

@@ -24,7 +24,14 @@ export function RealSize({ rail }: { rail: Rail | undefined }) {
   const names = useRef<HTMLUListElement>(null);
   useEffect(() => {
     if (!rail) return;
-    const follow = () => names.current!.toggleAttribute("data-here", rail.lined);
+    // The names go where the glass goes, and leave before it sinks.
+    const follow = () => {
+      const { style, parentElement } = names.current!, { bench, pitch, here } = rail.row;
+      style.opacity = here ? String(Math.max(0, 1 - 8 * (1 - here))) : "";
+      if (!here) return;
+      style.setProperty("--step", `${pitch}px`);
+      style.translate = `0 ${bench - parentElement!.getBoundingClientRect().top - names.current!.offsetTop}px`;
+    };
     rail.addEventListener("frame", follow);
     return () => rail.removeEventListener("frame", follow);
   }, [rail]);
@@ -35,9 +42,9 @@ export function RealSize({ rail }: { rail: Rail | undefined }) {
           <h2 className="text-title font-semibold">What is on the shelf</h2>
           <p className="mt-4 text-lead text-soft lg:mt-5">The burette you have been reading is 69&nbsp;cm tall. One unit is one metre, so every item fits the others at its real size.</p>
         </div>
-        <ul ref={names} className="absolute inset-x-0 top-(--bench) hidden pt-3 text-center opacity-0 transition-opacity duration-240 focus-within:opacity-100 data-here:opacity-100 lg:block in-data-flat:opacity-100">
+        <ul ref={names} className="absolute inset-x-0 top-(--bench) hidden pt-3 text-center opacity-0 [--step:var(--pitch)] focus-within:opacity-100! lg:block in-data-flat:opacity-100">
           {PLACES.map(([place, name]) => (
-            <li key={name} style={{ left: `calc(50% + ${place} * var(--pitch))` }} className="absolute w-(--pitch) -translate-x-1/2"><Name name={name} /></li>
+            <li key={name} style={{ left: `calc(50% + ${place} * var(--step))` }} className="absolute w-(--pitch) -translate-x-1/2"><Name name={name} /></li>
           ))}
         </ul>
       </div>
