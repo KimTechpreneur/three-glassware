@@ -12,8 +12,6 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 - `Solution` and `contents`, for pH, indicators, solids and gas from what is dissolved
 - `studio` light for glass and `Shade` for the bench, with coloured light through the liquid
 - Components for React Three Fiber in `three-glassware/react`
-
 - `Stand` with clamps, `TestTubeRack`, `Tripod`, `BunsenBurner` and `Hotplate`
 - `Bubbles`, `Steam`, `Flame`, `Plume` and `Precipitate`
-
-<!-- GAP: dragging gets a line when it is finished. -->
+- `Hands`, to pick up, carry and pour with a mouse, a finger or the keyboard

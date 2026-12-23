@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Color, Group, Vector3 } from "three";
-import { Beaker, Burette, ConicalFlask, Funnel, OpenVessel, Pipette, Pour, SeparatingFunnel } from "../src/index.ts";
+import { Beaker, Burette, ConicalFlask, Funnel, OpenVessel, PetriDish, Pipette, Pour, SeparatingFunnel } from "../src/index.ts";
 
 const near = (got: number, want: number, within: number) => assert.ok(Math.abs(got - want) <= within, `${got} is not ${want}`);
 
@@ -275,6 +275,30 @@ for (const [name, make] of Object.entries(cases)) test(`no liquid is made or los
     near(total(pour), before, 1e-9);
   }
   assert.ok(moved > 0.3);
+});
+
+test("no liquid is lost or made when the vessel below changes while it falls", () => {
+  const beaker = new Beaker(), flask = new ConicalFlask(), dish = new PetriDish(), pour = new Pour(beaker, flask);
+  beaker.volume = 200;
+  beaker.rotation.z = 1.2;
+  beaker.position.set(0.02, 0.2, 0);
+  // Nearly full, so that some runs over as well.
+  dish.volume = dish.capacity - 5;
+  const total = () => beaker.volume + flask.volume + dish.volume + pour.inFlight + pour.spilled, before = total();
+  let swaps = 0;
+  for (let i = 0; i < 240; i++) {
+    if (i % 40 === 39) {
+      assert.ok(pour.inFlight > 0.1, `${pour.inFlight} in the air at swap ${swaps}`);
+      pour.to = pour.to === flask ? dish : flask;
+      swaps++;
+    }
+    const next = pour.to;
+    // The new one takes the place of the other.
+    for (const vessel of [flask, dish]) vessel.position.x = vessel === next ? -0.09 : 1;
+    pour.update(1 / 60);
+    assert.ok(Math.abs(total() - before) < 1e-9, `${total() - before} after ${i} steps`);
+  }
+  assert.ok(swaps === 6 && flask.volume > 1 && pour.spilled > 1, `${flask.volume} and ${pour.spilled}`);
 });
 
 test("an idle pour leaves the ripples of another one alone", () => {

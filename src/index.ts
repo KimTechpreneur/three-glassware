@@ -14,6 +14,7 @@ export { Hotplate } from "./gear/hotplate.ts";
 export { Stand, type Clamp } from "./gear/stand.ts";
 export { TestTubeRack } from "./gear/test-tube-rack.ts";
 export { Tripod } from "./gear/tripod.ts";
+export { Hands, type HandsEvents } from "./interaction/hands.ts";
 export { MeasuringCylinder } from "./measuring-cylinder.ts";
 export { OpenVessel, type Lip } from "./open-vessel.ts";
 export { PetriDish } from "./petri-dish.ts";
