@@ -372,8 +372,6 @@ export class Carry {
       const other = meets();
       return other ? { side: out(here(), other.at), short: this.short(other, y.value) } : ground.hit(outline, here());
     };
-    const floor = ground.floor(outline, here());
-    if (y.value < floor && before.y > floor - 1e-4) y.stopAt(floor);
     // A lot of overlap on the way down means that it came down on something.
     if (y.value < before.y && meets(2 * GAP)) y.stopAt(before.y);
     for (let round = 0, hit = touches(); hit; round++, hit = touches()) {
