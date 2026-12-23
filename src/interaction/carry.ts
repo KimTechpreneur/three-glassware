@@ -1,6 +1,7 @@
 import { Euler, MathUtils, Quaternion, Vector3 } from "three";
 import { TipVessel } from "../tip-vessel.ts";
-import type { Vessel } from "../vessel.ts";
+import type { Jet, Vessel } from "../vessel.ts";
+import { GRAVITY } from "../water.ts";
 import { Outline } from "./outline.ts";
 import { Spring } from "./spring.ts";
 
@@ -13,8 +14,9 @@ const LEAN = 0.12;
 const MOST = 2;
 /** Less tilt than this counts as upright. */
 const UPRIGHT = 0.12;
-/** Fastest flow that a hand asks for, in cm³ per second. */
+/** Fastest flow that a hand asks for, in cm³ per second, and the radius in metres of a mouth that gets it. Narrower ones get less. */
 const FULL = 40;
+const WIDE = 0.015;
 /** Share of the pull that brings the liquid up to the lip. The rest sets the flow. */
 const READY = 0.25;
 
@@ -44,7 +46,7 @@ const out = (at: Vector3, from: Vector3) => (level(at, from) ? new Vector3(at.x 
 /** One vessel in the hand, from the moment it is taken until it stands on the bench again. */
 export class Carry {
   readonly vessel: Vessel;
-  readonly outline: Outline;
+  outline: Outline;
   /** Where the hand wants its origin while it is not over another vessel. */
   readonly want = new Vector3();
   held = false;
@@ -53,6 +55,8 @@ export class Carry {
   over?: Vessel;
   /** Its lip is in place, so it can tip. */
   ready = false;
+  /** Its lip is where it should be right now. Nothing pours while it is not. */
+  private steady = false;
   /** How far the hand pulls to tip it, from 0 to 1. */
   pull = 0;
   /** Where it stands once it is let go. */
@@ -74,7 +78,10 @@ export class Carry {
   /** Extra height that keeps it clear of what stands beside it, however far it tips. */
   private raise = 0;
   private wedged = false;
+  /** Where it was meant to be over the mouth one step ago, and how far aside of that it had to stay. */
   private pose?: Vector3;
+  private back = 0;
+  private readonly jet: Jet = { crest: new Vector3(), lip: new Vector3(), velocity: new Vector3(), flat: 1, tip: 0, clings: false };
 
   constructor(vessel: Vessel, room: Room) {
     this.vessel = vessel;
@@ -107,6 +114,8 @@ export class Carry {
   }
 
   update(seconds: number, room: Room) {
+    // A stopper may have come out.
+    this.outline = new Outline(this.vessel);
     const { vessel, outline: { unit, bottom }, x, y, z, yaw, tilt } = this, near = this.neighbours(room);
     // A full vessel is slower to follow.
     const rate = room.calm ? 60 : 30 / (1 + (0.6 * vessel.volume) / vessel.capacity), before = new Vector3(x.value, y.value, z.value), rest = room.bench - bottom;
@@ -115,16 +124,21 @@ export class Carry {
       this.ready = false;
       if (tilt.value < UPRIGHT) this.reach(room, near);
     }
-    tilt.toward(this.ready ? this.tiltFor(this.pull) : 0, room.calm ? 40 : this.ready ? 18 : 25, seconds);
+    tilt.toward(this.ready ? this.tiltFor(this.steady ? this.pull : Math.min(this.pull, READY)) : 0, room.calm ? 40 : this.ready ? 18 : 25, seconds);
 
     let to: Vector3, facing = this.facing, fall = 1;
     if (this.over) {
       facing = this.heading;
-      to = this.beside(this.over, tilt.value, room.bench);
-      // The lip stays put while the rest swings round it.
-      if (this.pose) for (const axis of ["x", "y", "z"] as const) this[axis].value += to[axis] - this.pose[axis];
+      const lip = this.lipOver(this.over, tilt.value, room.bench), aside = this.aside(lip, this.over), sudden = Math.abs(aside - this.back) > 0.01 * unit;
+      to = lip.addScaledVector(this.away, aside);
+      // The lip stays put while the rest swings round it. A sudden step sideways, past an edge below, is left to the springs.
+      if (this.pose) for (const axis of ["x", "y", "z"] as const) this[axis].value += to[axis] - this.pose[axis] - (sudden ? (aside - this.back) * this.away[axis] : 0);
+      // It waits for that, or it would pour on the way.
+      if (this.pose && sudden) tilt.stopAt(tilt.value);
       this.pose = to;
-      this.ready ||= this.over === this.aim && Math.hypot(x.value - to.x, y.value - to.y, z.value - to.z) < 0.005 * unit;
+      this.back = aside;
+      this.steady = Math.hypot(x.value - to.x, y.value - to.y, z.value - to.z) < 0.005 * unit;
+      this.ready ||= this.steady && this.over === this.aim;
     } else {
       this.landing = this.free(this.want.clone().setY(rest), near);
       to = this.held ? this.want : this.landing;
@@ -162,55 +176,68 @@ export class Carry {
 
   /** Goes over the vessel it aims at, on the side it comes from. */
   private reach({ bench, right }: Room, near: Neighbour[]) {
-    this.over = this.aim;
+    const over = this.over = this.aim;
     this.pose = undefined;
-    if (!this.over) return;
-    const { x, z } = placeOf(this.over), yaw = this.yaw.value;
+    if (!over) return;
+    const { x, z } = placeOf(over), yaw = this.yaw.value, others = near.filter(({ vessel }) => vessel !== over && !(vessel instanceof TipVessel));
     this.away.copy(right).multiplyScalar((this.x.value - x) * right.x + (this.z.value - z) * right.z < 0 ? -1 : 1);
     this.raise = 0;
     this.yaw.value = this.heading;
+    // Upright it may stand beside the mouth. Shortly before it pours its lip has to be over it, if need be from higher up.
+    const below = near.filter(({ vessel }) => vessel === over);
+    if (this.vessel.volume) for (let tilt = 0.9 * this.tiltFor(READY); tilt <= MOST; tilt += MOST / 16) this.raise += this.blocked(this.lipOver(over, tilt, bench), below);
     // Higher up it comes closer to the axis below, so what it needs is worked out twice.
     for (let step = 0; step < 18; step++) {
-      const tilt = (step % 9) * (MOST / 8);
-      const at = this.beside(this.over, tilt, bench), axis = this.axis;
-      let raise = 0;
-      for (const { vessel, at: spot, shape } of near) {
-        if (vessel === this.over || vessel instanceof TipVessel) continue;
-        for (const { height, radius } of this.outline.slices) {
-          const middle = at.clone().addScaledVector(axis, height).sub(spot);
-          const low = middle.y - radius * Math.sqrt(Math.max(0, 1 - axis.y ** 2)), apart = Math.hypot(middle.x, middle.z) - radius - GAP * shape.unit;
-          if (shape.above(low) > apart) raise = Math.max(raise, shape.topAt(apart) + GAP * shape.unit - low);
-        }
-      }
-      this.raise += raise;
+      const at = this.lipOver(over, (step % 9) * (MOST / 8), bench);
+      this.raise += this.blocked(at.addScaledVector(this.away, this.aside(at, over)), others);
     }
     this.yaw.value = yaw;
+  }
+
+  /** How much higher it has to go at `at`, tipped as it is placed now, to clear all of `near`. */
+  private blocked(at: Vector3, near: Neighbour[]) {
+    const { axis } = this;
+    let raise = 0;
+    for (const { at: spot, shape } of near) for (const { height, radius } of this.outline.slices) {
+      const middle = at.clone().addScaledVector(axis, height).sub(spot), gap = GAP * shape.unit;
+      const low = middle.y - radius * Math.sqrt(Math.max(0, 1 - axis.y ** 2)) - gap, apart = Math.hypot(middle.x, middle.z) - radius - gap;
+      if (shape.above(low) > apart) raise = Math.max(raise, shape.topAt(apart) - low);
+    }
+    return raise;
   }
 
   /** Its long axis as it is placed now. */
   private get axis() { return UP.clone().applyQuaternion(this.vessel.getWorldQuaternion(new Quaternion())); }
 
-  /** Where its origin goes at this tilt to hold its lip over the mouth of `below` without touching it. */
-  private beside(below: Vessel, tilt: number, bench: number) {
-    const { away, outline: { slices, unit } } = this, base = placeOf(below), shape = new Outline(below);
+  /** Where its origin goes at this tilt so that what it pours falls into the mouth of `below`. */
+  private lipOver(below: Vessel, tilt: number, bench: number) {
+    const { jet, vessel, away, outline: { slices, unit } } = this, base = placeOf(below), { top, mouth } = new Outline(below), rim = base.y + top;
     // When it stands quite upright, no side of the rim is the lowest.
     this.place(Math.max(tilt, 0.001), 0);
-    const lip = this.vessel.outlet.sub(placeOf(this.vessel)), axis = this.axis, lying = Math.sqrt(Math.max(0, 1 - axis.y ** 2));
-    const at = base.clone().addScaledVector(away, shape.mouth * 0.4).sub(lip).setY(base.y + shape.top + LIFT * unit - lip.y);
+    const { axis } = this, lip = vessel.outlet.sub(placeOf(vessel)), lying = Math.sqrt(Math.max(0, 1 - axis.y ** 2));
     const low = Math.min(...slices.map(({ height, radius }) => height * axis.y - radius * lying));
-    at.y = Math.max(at.y, bench + LIFT * unit - low) + this.raise;
+    const height = Math.max(rim + LIFT * unit, bench + LIFT * unit - low + lip.y) + this.raise;
+    // The faster it pours the further back it stays, so that the stream goes down the middle of the mouth.
+    vessel.aim(jet);
+    const { velocity } = jet, pull = GRAVITY * unit, flight = (velocity.y + Math.sqrt(velocity.y ** 2 + 2 * pull * (height - rim))) / pull;
+    return base.addScaledVector(away, Math.max(0.4 * mouth, -velocity.dot(away) * flight)).sub(lip).setY(height - lip.y);
+  }
+
+  /** How far back from `at` it has to stay clear of the glass below. */
+  private aside(at: Vector3, below: Vessel) {
+    const { away, axis, outline: { slices, unit } } = this, base = placeOf(below), shape = new Outline(below), lying = Math.sqrt(Math.max(0, 1 - axis.y ** 2));
     let out = 0;
     for (const { height, radius } of slices) {
-      const middle = at.clone().addScaledVector(axis, height).sub(base), wide = shape.above(middle.y - radius * lying);
+      const middle = at.clone().addScaledVector(axis, height).sub(base), wide = shape.above(middle.y - radius * lying - GAP * unit);
       if (wide) out = Math.max(out, wide + GAP * unit + radius * Math.abs(axis.y) - middle.dot(away));
     }
-    return at.addScaledVector(away, out);
+    return out;
   }
 
   /** The tilt that a pull asks for. It is found by trying, as the flow only grows with the tilt. */
   private tiltFor(pull: number) {
     if (!this.vessel.volume) return MOST * pull;
-    const flow = FULL * Math.max(0, (pull - READY) / (1 - READY)) ** 2.2;
+    const { mouth, unit } = new Outline(this.over!), flow = FULL * Math.min(1, mouth / unit / WIDE) ** 2 * Math.max(0, (pull - READY) / (1 - READY)) ** 2.2;
     let low = 0, high = MOST;
     for (let i = 0; i < 16; i++) {
       const middle = (low + high) / 2;
