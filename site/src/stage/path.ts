@@ -25,7 +25,7 @@ export interface Stop {
 export interface Row { scale: number; pitch: number; both: boolean }
 
 /** The burette at one moment. `middle` is how high the camera points on the tube, in metres. */
-export interface Place { reading: number; scale: number; middle: number; x: number }
+interface Place { reading: number; scale: number; middle: number; x: number }
 
 const clamp = (share: number) => Math.min(1, Math.max(0, share));
 const between = (a: number, b: number, share: number) => a + (b - a) * share;

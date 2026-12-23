@@ -13,6 +13,7 @@ const head = ({ path, title, description, hidden }: Route) => `<title>${escape(t
     <meta property="og:description" content="${escape(description)}">
     <meta property="og:url" content="${HOME}${path}">
     <meta property="og:image" content="${HOME}card.png">
+    <meta property="og:image:alt" content="The same flask and beaker of pink liquid on a light and on a dark background, with a burette between them.">
     <meta name="twitter:card" content="summary_large_image">`;
 
 /** Every page as the file it is written to, its head and its body. */

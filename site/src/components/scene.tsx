@@ -28,5 +28,5 @@ export function Scene({ name, className }: { name: SceneName; className?: string
   }, [stage]);
 
   const still = <Still name={name} />;
-  return <div ref={box} data-still={name} className={cn("relative bg-page", className)}>{near ? <Suspense fallback={still}><Part className="h-full" /></Suspense> : still}</div>;
+  return <div ref={box} data-still={name} data-live={near ? "" : undefined} className={cn("relative bg-page", className)}>{near ? <Suspense fallback={still}><Part className="h-full" /></Suspense> : still}</div>;
 }

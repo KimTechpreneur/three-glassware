@@ -8,5 +8,9 @@ export function useCopy(text: string | (() => string)) {
     const timer = setTimeout(() => setCopied(false), 1600);
     return () => clearTimeout(timer);
   }, [copied]);
-  return { copied, copy: () => navigator.clipboard.writeText(typeof text === "string" ? text : text()).then(() => setCopied(true)) };
+  const copy = () => {
+    const line = typeof text === "string" ? text : text();
+    navigator.clipboard.writeText(line).then(() => setCopied(true), () => prompt("Select the line and copy it", line));
+  };
+  return { copied, copy };
 }

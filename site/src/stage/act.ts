@@ -2,7 +2,7 @@ import { Color, EventDispatcher, MathUtils, PerspectiveCamera, Scene, Vector3, t
 import { Spring } from "./spring.ts";
 
 /** What the camera sees: a box of `width` by `height` metres round a middle, from angles in radians, and how strong the light is. */
-export interface Shot { x: number; y: number; z: number; width: number; height: number; yaw: number; pitch: number; light: number }
+interface Shot { x: number; y: number; z: number; width: number; height: number; yaw: number; pitch: number; light: number }
 
 const FIRST: Shot = { x: 0, y: 0, z: 0, width: 0.02, height: 0.2, yaw: 0.12, pitch: 0.1, light: 1 };
 /** Print on glass for a light and for a dark page. */

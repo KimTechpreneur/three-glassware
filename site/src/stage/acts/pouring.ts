@@ -15,7 +15,6 @@ const LIP = new Vector3(0.012, 0.16, 0);
 /** Tilts in radians: the start of a pour, a pour in full flow and the most a slider allows. */
 const READY = 0.32;
 const POURING = 0.8;
-export const STEEPEST = 1.6;
 
 /** A beaker that pours into a flask, fills up again and pours once more, until somebody takes the slider. */
 export class Pouring extends Act {

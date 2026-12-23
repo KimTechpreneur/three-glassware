@@ -1,12 +1,15 @@
-// Takes the pictures that stand in for the glass before it plays and in browsers without WebGL. Needs `npm run dev` in another window.
+// Takes the pictures that stand in for the glass before it plays and in browsers without WebGL, and the card for shared links.
+// Needs `npm run dev` in another window. `npm run stills -- beaker` takes those with that word in their name.
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 
 const SITE = "http://127.0.0.1:5217/three-glassware/";
-const PAGES = ["kit/", "items/beaker/", "items/conical-flask/", "items/burette/", "items/pipette/"];
+const SLUGS = [...(await readFile("src/content/items.ts", "utf8")).matchAll(/slug: "([^"]+)"/g)].map(([, slug]) => slug);
+const PAGES = ["", "kit/", ...SLUGS.map((slug) => `items/${slug}/`), "scenes/pouring-beaker/", "scenes/glassware-shelf/"];
+const wanted = process.argv[2] ?? "";
 const CHROME = process.env.CHROME_PATH ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 
 const profile = await mkdtemp(join(tmpdir(), "stills-"));
@@ -29,17 +32,22 @@ const send = (method, params = {}) => new Promise((done) => {
 });
 const run = async (expression) => (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result.value;
 
-/** Shows one view alone, in the corner of the window. */
-const alone = (name, width, height) => `(async () => {
-  const view = document.querySelector('[data-still="${name}"]');
+/** Shows one view alone, in the corner of the window. Where the page has it in both themes, it takes the one that was asked for. */
+const alone = (name, theme, width, height) => `(async () => {
+  const view = [...document.querySelectorAll('[data-still="${name}"]')].find((one) => getComputedStyle(one).colorScheme === "${theme}");
+  view.closest("[data-crop]")?.removeAttribute("data-crop");
+  document.querySelector("[data-alone]")?.removeAttribute("data-alone");
+  view.dataset.alone = "";
   document.head.querySelector("#alone")?.remove();
   document.head.insertAdjacentHTML("beforeend", \`<style id="alone">
-    body * { visibility: hidden } canvas { visibility: visible }
-    [data-still="${name}"] { position: fixed !important; inset: 0 auto auto 0 !important; width: ${width}px !important; height: ${height}px !important; margin: 0 !important }
+    body *, ::before, ::after { visibility: hidden } canvas { visibility: visible }
+    :is([data-still], div.fixed):not([data-alone]) { display: none }
+    [data-alone] { position: fixed !important; inset: 0 auto auto 0 !important; width: ${width}px !important; height: ${height}px !important; margin: 0 !important }
   </style>\`);
   scrollTo(0, 0);
   dispatchEvent(new Event("scroll"));
   await new Promise((done) => setTimeout(done, 1500));
+  for (let i = 0; i < 40 && !("live" in view.dataset); i++) await new Promise((done) => setTimeout(done, 100));
   return "live" in view.dataset;
 })()`;
 
@@ -53,15 +61,32 @@ for (const theme of ["dark", "light"]) {
     await wait(5000);
     for (const name of await run("[...new Set([...document.querySelectorAll('[data-still]')].map((view) => view.dataset.still))]")) {
       const file = `${name}-${theme}.webp`;
-      if (done.has(file)) continue;
+      if (done.has(file) || !file.includes(wanted)) continue;
       done.add(file);
       const [width, height] = name.endsWith("-tall") ? [1200, 1000] : [1536, 640];
-      if (!(await run(alone(name, width, height)))) throw new Error(`${file} did not play`);
+      if (!(await run(alone(name, theme, width, height)))) throw new Error(`${file} did not play`);
       const { data } = await send("Page.captureScreenshot", { format: "webp", quality: 82, clip: { x: 0, y: 0, width, height, scale: 1 } });
       await writeFile(join("public/stills", file), Buffer.from(data, "base64"));
       console.log(file);
     }
   }
 }
+
+// The section with both kinds of light, with other words, is the card.
+await send("Emulation.setDeviceMetricsOverride", { width: 1200, height: 630, deviceScaleFactor: 1, mobile: false });
+await send("Page.navigate", { url: SITE });
+await wait(5000);
+await run(`(async () => {
+  document.head.insertAdjacentHTML("beforeend", "<style>header, .nav, #light [role=slider] { display: none !important } #light [data-split] { height: 630px }</style>");
+  for (const half of document.querySelectorAll("#light [data-split] .beside")) {
+    half.querySelector("h2").textContent = "Lab glassware that knows how much it holds";
+    half.querySelector("p").textContent = "For Three.js";
+  }
+  scrollTo({ top: document.querySelector("#light").getBoundingClientRect().top + scrollY, behavior: "instant" });
+  await new Promise((done) => setTimeout(done, 3000));
+})()`);
+const { data } = await send("Page.captureScreenshot", { format: "png" });
+await writeFile("public/card.png", Buffer.from(data, "base64"));
+
 chrome.once("exit", () => rm(profile, { recursive: true, force: true, maxRetries: 10 }));
 send("Browser.close");

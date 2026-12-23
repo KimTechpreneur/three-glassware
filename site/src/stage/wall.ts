@@ -2,7 +2,7 @@ import { Color, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector4, type WebG
 import type { Beaker } from "three-glassware";
 
 /** How far the wall is behind the glass, in metres. */
-export const BEHIND = 0.09;
+const BEHIND = 0.09;
 /** On a dark and on a light page: the light of the lamp, how much of the light on the page comes from it, and how bright coloured light is beside it. */
 const DARK = { lamp: new Color(0.085, 0.142, 0.138), share: 0, gather: 1 };
 const LIGHT = { lamp: new Color(0.62, 0.64, 0.63), share: 0.55, gather: 0.3 };
