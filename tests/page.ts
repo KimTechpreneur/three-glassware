@@ -1,6 +1,4 @@
 // Just enough of a page for `Hands` to run in Node.
-const pen = new Proxy({}, { get: () => () => {}, set: () => true });
-
 export class Element extends EventTarget {
   style: Record<string, string> = { cursor: "" };
   attributes = new Map<string, string>();
@@ -14,7 +12,6 @@ export class Element extends EventTarget {
   onfocus?: () => void;
   onblur?: () => void;
 
-  getContext() { return pen; }
   getAttribute(name: string) { return this.attributes.get(name); }
   setAttribute(name: string, value: string) { this.attributes.set(name, value); }
   append(child: Element) { this.children.push(child); }
