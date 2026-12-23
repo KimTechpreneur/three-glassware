@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from "three";
+import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial, Vector3 } from "three";
 import "./canvas.ts";
 import { Beaker, OpenVessel, Pipette, type Profile } from "../src/index.ts";
 
@@ -8,6 +8,15 @@ test("a volume that is not a number counts as empty", () => {
   const beaker = new Beaker();
   beaker.volume = NaN;
   assert.equal(beaker.volume, 0);
+});
+
+test("receiving an amount that is not a number changes nothing", () => {
+  const beaker = new Beaker();
+  beaker.volume = 50;
+  beaker.color.set("teal");
+  beaker.receive(NaN, new Color("red"));
+  assert.equal(beaker.volume, 50);
+  assert.equal(beaker.color.getHexString(), "008080");
 });
 
 test("a vessel scaled to nothing still has a level", () => {

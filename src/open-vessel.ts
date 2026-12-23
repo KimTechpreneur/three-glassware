@@ -2,11 +2,18 @@ import { Vector3 } from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { GLASS } from "./materials.ts";
 import { seeThroughMesh, turned } from "./shapes.ts";
-import { Vessel } from "./vessel.ts";
-import { brimful, type Profile } from "./volume.ts";
+import { Vessel, type Jet } from "./vessel.ts";
+import { brimful, sine, type Profile } from "./volume.ts";
+import { GRAVITY } from "./water.ts";
 
-/** Fastest pour, in cm³ per second. */
-const GUSH = 40;
+/** Surface tension holds back this head of liquid at the rim, in metres. */
+const FILM = 0.0003;
+/** Radius of the wet end of a lip or rim that a drop hangs from, in metres. */
+const LIP_TIP = 0.0025;
+/** Weir flow through the low end of a round rim: a discharge factor of 0.6, and π/8 for a rim that curves up from its lowest point. */
+const WEIR = 0.6 * (Math.PI / 8) * Math.sqrt(2 * GRAVITY);
+/** Air that comes in through a full mouth rises at this share of √(gd), and liquid can leave no faster. */
+const GLUG = 0.35;
 
 /** A pouring lip along -x: how far it sticks out, how far below the rim it starts, and half its width in radians. */
 export interface Lip { length: number; depth: number; halfWidth: number }
@@ -29,16 +36,37 @@ export class OpenVessel extends Vessel {
   }
 
   get outflow() {
-    const spare = this.volume - brimful(this.inside, this.stance().up);
-    return Math.min(GUSH, Math.max(0, spare * 4));
+    const head = this.head, [radius] = this.mouth;
+    if (!this.volume || head <= 0 || (head < FILM && this.kept > 0)) return 0;
+    const deep = Math.max(head, FILM), dip = Math.min(radius, deep / sine(this.stance().up)), width = 2 * Math.sqrt(dip * (2 * radius - dip));
+    return Math.min(WEIR * width * deep ** 1.5, GLUG * Math.PI * radius ** 2 * Math.sqrt(2 * GRAVITY * radius)) * 1e6;
   }
 
   /** The lowest point of the rim. */
-  get outlet() {
-    this.updateWorldMatrix(true, false);
-    const e = this.matrixWorld.elements, angle = Math.atan2(-e[9], -e[1]), [radius, height] = this.rim;
-    const reach = radius + this.reach(angle);
-    return this.localToWorld(new Vector3(reach * Math.cos(angle), height, reach * Math.sin(angle)));
+  get outlet() { return this.lipAt(new Vector3()); }
+
+  // The flow goes with the square of what stands above the rim, and this is the exact sum of that over the time.
+  override drain(seconds: number) {
+    const leaving = this.outflow * seconds, spare = this.volume - this.kept, drained = leaving && (spare * leaving) / (spare + leaving);
+    this.volume -= drained;
+    return drained;
+  }
+
+  override aim(jet: Jet) {
+    const { up, unit } = this.stance(), e = this.matrixWorld.elements, speed = Math.sqrt((GRAVITY * Math.max(0, this.head)) / 2);
+    this.lipAt(jet.lip);
+    this.lowest(jet.crest, this.mouth);
+    // Level over the rim at the speed of a full weir, or straight out of a mouth that points down, and faster for each step down the lip.
+    jet.velocity.set(e[4], Math.min(0, e[5]), e[6]).multiplyScalar(speed);
+    if (unit) jet.velocity.y -= Math.sqrt(2 * GRAVITY * Math.max(0, (jet.crest.y - jet.lip.y) / unit)) * unit;
+    jet.flat = up > 0 ? 2.5 : 1;
+    jet.tip = LIP_TIP;
+    jet.clings = this.head > 0;
+  }
+
+  override overflow(jet: Jet) {
+    super.overflow(jet);
+    this.lipAt(jet.lip);
   }
 
   /** Tips it over its lip to `angle` radians, with the outlet held at the world point `at`. */
@@ -55,6 +83,21 @@ export class OpenVessel extends Vessel {
   // Built in items ignore these arguments, and a custom vessel needs them.
   override clone(recursive = true) {
     return new (this.constructor as new (...outlines: unknown[]) => this)(this.inside, this.wall, this.lip).copy(this, recursive);
+  }
+
+  /** How far the surface stands above the lowest point of the mouth, in metres. */
+  private get head() { return (this.level - this.brim) / (this.stance().unit || 1); }
+
+  /** What stays in at this tilt, in cm³. A trace is a rounding error. */
+  private get kept() {
+    const cm3 = brimful(this.inside, this.stance().up);
+    return cm3 > 1e-9 ? cm3 : 0;
+  }
+
+  /** World position of the lowest point of the rim, lip and all. */
+  private lipAt(target: Vector3) {
+    const angle = this.downhill(), [radius, height] = this.rim, out = radius + this.reach(angle);
+    return target.set(out * Math.cos(angle), height, out * Math.sin(angle)).applyMatrix4(this.matrixWorld);
   }
 
   /** How far the lip pulls the rim out in a direction. */
