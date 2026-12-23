@@ -96,29 +96,31 @@ const SETTINGS: Record<ExtraName, () => Setting> = {
     return { parts: [burner, flame], shades: [burner], moves: [flame], turn: { Gas: gas, Air: (value) => { flame.air = value; } }, height: 0.19, y: 0.2 };
   },
   Plume() {
-    const water = new Beaker(), dropper = new Dropper(), clear = water.color.clone();
+    const water = new Beaker(), dropper = new Dropper(), pour = new Pour(dropper, water), clear = water.color.clone();
     const restart = () => {
       water.volume = 170;
       water.color.copy(clear);
       dropper.volume = 1.5;
+      pour.reset();
     };
     restart();
     dropper.position.y = 0.11;
-    const pour = new Pour(dropper, water), plume = new Plume(water, dropper.color);
+    const plume = new Plume(water, dropper.color);
     return {
       parts: [water, dropper, pour, plume], shades: [water], tinted: [dropper], moves: [pour, plume], restart, spent: () => dropper.volume < 0.01,
       turn: { Squeeze: (value) => { dropper.open = value; } }, height: 0.19, y: 0.075, warm: 4,
     };
   },
   Precipitate() {
-    const silver = new Beaker(), salt = new Burette();
+    const silver = new Beaker(), salt = new Burette(), pour = new Pour(salt, silver);
     const restart = () => {
       silver.contents = new Solution({ AgNO3: 0.1 }, 100);
       salt.contents = new Solution({ NaCl: 0.1 }, 50);
+      pour.reset();
     };
     restart();
     salt.position.y = 0.11;
-    const pour = new Pour(salt, silver), solid = new Precipitate(silver);
+    const solid = new Precipitate(silver);
     return {
       parts: [silver, salt, pour, solid], shades: [silver], moves: [pour, solid], restart, spent: () => salt.volume < 0.01,
       turn: { Tap: (value) => { salt.open = value; } }, height: 0.19, y: 0.075, warm: 6,

@@ -39,6 +39,7 @@ export class Dripping extends Act {
   fill() {
     this.from.volume = this.full;
     this.to.volume = 0;
+    this.pour.reset();
     this.open = 0;
   }
 

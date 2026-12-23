@@ -45,7 +45,6 @@ export class Pouring extends Act {
   private hand: keyof typeof HINTS = "free";
   private quiet = 0;
   private readonly pours = new Set<Pour>();
-  private lostBefore = 0;
 
   /** `canvas` lies over the view and takes the mouse and the fingers. */
   constructor(canvas: HTMLCanvasElement) {
@@ -107,7 +106,7 @@ export class Pouring extends Act {
   get together() { return [...this.pours].reduce((sum, { inFlight }) => sum + inFlight, this.beaker.volume + this.flask.volume); }
 
   /** What was lost since the beaker was filled, in mL. */
-  get missed() { return this.lost - this.lostBefore; }
+  get missed() { return [...this.pours].reduce((sum, { spilled }) => sum + spilled, 0); }
 
   get hint() { return HINTS[this.hand][this.hands.focused ? 1 : 0]; }
 
@@ -115,7 +114,7 @@ export class Pouring extends Act {
   fill() {
     this.beaker.volume = FULL;
     this.flask.volume = 0;
-    this.lostBefore = this.lost;
+    for (const pour of this.pours) pour.reset();
     if (this.by !== "hand") {
       this.by = "itself";
       this.angle.jump(READY);
@@ -137,8 +136,6 @@ export class Pouring extends Act {
     if (astray) this.tilt = READY;
     return astray || this.quiet < LINGER;
   }
-
-  private get lost() { return [...this.pours].reduce((sum, { spilled }) => sum + spilled, 0); }
 
   /** Plays on for a while. */
   private stir() {
