@@ -2,6 +2,8 @@
 
 Glass has almost no colour of its own. You see it because of what it reflects and bends. So the light around it matters more than anything else on this page.
 
+![Two beakers on a dark background, one with clear orange liquid and one with white chalk in water](look.png)
+
 The samples use the `renderer` and `scene` from [Getting started](getting-started.md).
 
 ## Light
