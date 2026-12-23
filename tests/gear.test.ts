@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Box3, Mesh, Vector3, type BufferGeometry, type MeshStandardMaterial, type Object3D } from "three";
-import { BunsenBurner, Burette, ConicalFlask, Stand, TestTube, TestTubeRack, Tripod } from "../src/index.ts";
+import { Beaker, BunsenBurner, Burette, ConicalFlask, Hotplate, RoundBottomFlask, Stand, TestTube, TestTubeRack, Tripod } from "../src/index.ts";
 import { CORK } from "../src/gear/parts.ts";
 
 const near = (got: number, want: number, within = 1e-6) => assert.ok(Math.abs(got - want) <= within, `${got} is not ${want}`);
@@ -29,11 +29,13 @@ function gap(item: Object3D, material: MeshStandardMaterial) {
 }
 
 test("gear stands on the bench, and carries things on its top", () => {
-  for (const gear of [new Stand(), new TestTubeRack(), new Tripod(), new BunsenBurner()]) near(new Box3().setFromObject(gear).min.y, 0, 2e-4);
-  const tripod = new Tripod(), flask = new ConicalFlask();
-  tripod.hold(flask);
-  near(place(flask).y, tripod.top);
-  near(new Box3().setFromObject(new Tripod()).max.y, tripod.top);
+  for (const gear of [new Stand(), new TestTubeRack(), new Tripod(), new BunsenBurner(), new Hotplate()]) near(new Box3().setFromObject(gear).min.y, 0, 2e-4);
+  for (const gear of [new Tripod(), new Hotplate()]) {
+    const flask = new ConicalFlask();
+    gear.hold(flask);
+    near(place(flask).y, gear.top);
+  }
+  near(new Box3().setFromObject(new Tripod()).max.y, new Tripod().top);
 });
 
 test("a stand holds an item at a height, wherever the stand is", () => {
@@ -127,4 +129,52 @@ test("a burner says where its flame stands, and keeps the gas between off and fu
 
 test("a burner fits under a tripod", () => {
   assert.ok(new BunsenBurner().flame.y + 0.03 < new Tripod().top);
+});
+
+const barIn = (item: Object3D) => item.getObjectByName("stirring bar");
+
+test("a stirring bar lies inside the glass, on a flat floor or a round one", () => {
+  for (const item of [new Beaker(50), new Beaker(), new Beaker(1000), new ConicalFlask(), new RoundBottomFlask(100), new RoundBottomFlask(2000)]) {
+    const plate = new Hotplate(), at = new Vector3();
+    plate.position.y = 0.8;
+    plate.hold(item);
+    plate.updateWorldMatrix(true, true);
+    const [bar] = meshes(barIn(item)!), points = bar.geometry.getAttribute("position");
+    let lowest = Infinity;
+    for (let i = 0; i < points.count; i++) {
+      assert.ok(item.catches(at.fromBufferAttribute(points, i).applyMatrix4(bar.matrixWorld)), `outside ${item.constructor.name} ${item.size}`);
+      lowest = Math.min(lowest, at.y);
+    }
+    assert.ok(lowest - item.level < 0.0025, `${lowest - item.level} above the floor`);
+  }
+});
+
+test("a tube too narrow for the bar gets none, and the bar moves on with the next item", () => {
+  const plate = new Hotplate(), tube = new TestTube(), first = new Beaker(), second = new Beaker();
+  plate.hold(tube);
+  assert.ok(!barIn(tube));
+  plate.hold(first);
+  assert.ok(barIn(first));
+  plate.hold(second);
+  assert.ok(barIn(second) && !barIn(first));
+});
+
+test("a hotplate turns its bar at the speed it is set to", () => {
+  const plate = new Hotplate(), beaker = new Beaker();
+  plate.hold(beaker);
+  plate.stir = 0.5;
+  plate.update(0.01);
+  near(barIn(beaker)!.rotation.y, -0.5 * 25 * 2 * Math.PI * 0.01);
+  const copy = plate.clone(), before = barIn(beaker)!.rotation.y;
+  copy.update(0.01);
+  near(barIn(beaker)!.rotation.y, before);
+  near(barIn(copy)!.rotation.y, 2 * before);
+});
+
+test("each hotplate lights its own lamp", () => {
+  const cold = new Hotplate(), hot = new Hotplate(), glow = (plate: Hotplate) => (plate.getObjectByName("lamp") as Mesh<BufferGeometry, MeshStandardMaterial>).material.emissiveIntensity;
+  hot.heat = 7;
+  assert.equal(hot.heat, 1);
+  assert.ok(glow(hot) > 1 && glow(cold) === 0);
+  assert.ok(glow(hot.clone()) > 1);
 });
