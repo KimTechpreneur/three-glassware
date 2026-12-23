@@ -43,10 +43,11 @@ export abstract class Act extends EventDispatcher<{ frame: object; wake: object 
   light(studio: Texture, dark: boolean) {
     this.scene.environment = studio;
     this.dark = dark;
-    for (const part of this.scene.children) {
+    // Equipment holds glass, so not everything is a child of the scene.
+    this.scene.traverse((part) => {
       if ("dark" in part) part.dark = dark;
       if ("marks" in part) (part.marks as Color).copy(PRINT[dark ? "dark" : "light"]);
-    }
+    });
   }
 
   /** Takes everything off the stage. */

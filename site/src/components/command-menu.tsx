@@ -3,6 +3,7 @@ import { Dialog } from "radix-ui";
 import type { ReactNode } from "react";
 import { INSTALL } from "@/content/commands.ts";
 import { GUIDES } from "@/content/guides.ts";
+import { EFFECTS, EQUIPMENT, tallOf } from "@/content/extras.ts";
 import { ITEMS } from "@/content/items.ts";
 import { SCENES } from "@/content/scenes.ts";
 import { range } from "@/content/sizes.ts";
@@ -48,6 +49,11 @@ export default function CommandMenu({ open, onOpenChange }: { open: boolean; onO
               <Command.Group heading="Items" className={group}>
                 {ITEMS.map(({ slug, name, title }) => <Entry key={slug} aside={range(name)} onSelect={go(to(`items/${slug}/`))}>{title}</Entry>)}
               </Command.Group>
+              {Object.entries({ Equipment: EQUIPMENT, Effects: EFFECTS }).map(([heading, extras]) => (
+                <Command.Group key={heading} heading={heading} className={group}>
+                  {extras.map(({ slug, name, title }) => <Entry key={slug} aside={tallOf(name)} onSelect={go(to(`items/${slug}/`))}>{title}</Entry>)}
+                </Command.Group>
+              ))}
               <Command.Group heading="Scenes" className={group}>
                 {SCENES.map(({ name, title }) => <Entry key={name} aside="React" onSelect={go(to(`scenes/${name}/`))}>{title}</Entry>)}
               </Command.Group>

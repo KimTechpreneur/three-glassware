@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { CodePanel } from "@/components/code-panel.tsx";
 import { Footer } from "@/components/footer.tsx";
+import { GuideLinks } from "@/components/guide-links.tsx";
 import { LiquidPicker } from "@/components/liquid-picker.tsx";
 import { Nav } from "@/components/nav.tsx";
 import { NoGlass } from "@/components/no-glass.tsx";
-import { Shelf, ShelfItem } from "@/components/shelf-item.tsx";
+import { PieceEnd } from "@/components/piece-end.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { CopyLabel } from "@/components/ui/copy-label.tsx";
 import { Figure } from "@/components/ui/figure.tsx";
@@ -13,7 +14,7 @@ import { Segmented } from "@/components/ui/segmented.tsx";
 import { Slider } from "@/components/ui/slider.tsx";
 import { View } from "@/components/view.tsx";
 import { GUIDES } from "@/content/guides.ts";
-import { facts, itemOf, ITEMS, make, whole, type Item } from "@/content/items.ts";
+import { facts, make, whole, type Item } from "@/content/items.ts";
 import { LIQUIDS, type Liquid } from "@/content/liquids.ts";
 import { SIZES } from "@/content/sizes.ts";
 import { to } from "@/lib/base.ts";
@@ -39,7 +40,7 @@ export function ItemPage({ item }: { item: Item }) {
   const [asked, setAsked] = useState(snap(full * 0.6)), [turn, setTurn] = useState(0), [closed, setClosed] = useState(!!cover && tips);
   const running = !tips && turn > 0, left = useLive(act, (now) => snap(now.volume), asked), volume = running ? left : asked;
   const liquid = useLiquid(), colour = fillOf(liquid, useTheme()), { copied, copy } = useCopy(() => location.href);
-  const at = ITEMS.indexOf(item), unit = across ? "mm" : "mL", kind = tips ? "tips" : "opens", view = whole(name, size, ROOM[kind], STAND[kind]);
+  const unit = across ? "mm" : "mL", kind = tips ? "tips" : "opens", view = whole(name, size, ROOM[kind], STAND[kind]);
 
   const resize = (next: number) => {
     const { full: room } = facts(name, next), { step } = ticks(room);
@@ -129,9 +130,7 @@ export function ItemPage({ item }: { item: Item }) {
             <Button kind="line" size="s" className="w-fit" onClick={copy}>
               {copied ? <CopyLabel copied /> : `Copy a link to this ${short}`}
             </Button>
-            <p className="flex flex-wrap gap-x-8 gap-y-2 text-small">
-              {[GUIDES.items, GUIDES.pouring, GUIDES.react].map(({ title, href }) => <a key={title} href={href} className="py-1 font-medium underline decoration-line underline-offset-4 hover:decoration-ink">{title}</a>)}
-            </p>
+            <GuideLinks guides={[GUIDES.items, GUIDES.pouring, GUIDES.react]} />
             <div className="grid grid-cols-3 gap-4 border-t border-line pt-8">
               <Figure caption="sold as">{size}&nbsp;{unit}</Figure>
               <Figure caption="to the brim">{brim < 10 ? brim : Math.round(brim)}&nbsp;mL</Figure>
@@ -139,13 +138,7 @@ export function ItemPage({ item }: { item: Item }) {
             </div>
           </div>
         </div>
-        <section className="border-t border-line py-section">
-          <h2 className="mb-10 text-title font-semibold">Goes well with</h2>
-          <Shelf gap={false}>{pairs.map((pair) => <ShelfItem key={pair} item={itemOf(pair)} />)}</Shelf>
-        </section>
-        <nav aria-label="Items beside this one" className="flex justify-between border-t border-line py-6 font-medium">
-          {[ITEMS[at - 1], ITEMS[at + 1]].map((other, i) => (other ? <a key={other.slug} href={to(`items/${other.slug}/`)} className="py-2 text-soft hover:text-ink">{["Previous", "Next"][i]}: {other.title}</a> : <span key={i} />))}
-        </nav>
+        <PieceEnd slug={slug} pairs={pairs} />
       </main>
       <Footer />
     </>

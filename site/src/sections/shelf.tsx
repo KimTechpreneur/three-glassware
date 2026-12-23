@@ -1,9 +1,10 @@
 import { stop } from "@/components/rail.tsx";
-import { Shelf, ShelfItem } from "@/components/shelf-item.tsx";
+import { Shelf, ShelfExtra, ShelfItem } from "@/components/shelf-item.tsx";
+import { EXTRAS } from "@/content/extras.ts";
 import { GUIDES } from "@/content/guides.ts";
 import { ITEMS } from "@/content/items.ts";
 
-/** All items, one place each, and a last place for what a visitor makes. */
+/** All glass, one place each, and a place for what a visitor makes. Below it, what goes with the glass. */
 export const ShelfSection = () => (
   <section id="items" {...stop(21)} className="pt-24 lg:pt-32">
     <Shelf>
@@ -21,6 +22,16 @@ export const ShelfSection = () => (
       </li>
     </Shelf>
     <p className="past mt-12 text-soft">Most come in several sizes. A beaker goes from 50 to 1000&nbsp;mL.</p>
+    <h2 className="past mt-section mb-8 max-w-[27.5rem] text-title font-semibold">What holds it, heats it and happens in it</h2>
+    <Shelf>
+      {EXTRAS.map((extra) => <ShelfExtra key={extra.slug} extra={extra} />)}
+      <li className="flex flex-col justify-end md:col-span-2">
+        <div className="border-t border-line pt-4 pr-6 lg:min-h-40">
+          <p className="max-w-[27.5rem] text-soft">Every effect is an object that you add to a scene and move on in each frame. Show one heavy effect at a time on small computers.</p>
+          <p className="pt-2"><a href={GUIDES.effects.href} className="text-small font-medium underline decoration-line underline-offset-4 hover:decoration-ink">{GUIDES.effects.title}</a></p>
+        </div>
+      </li>
+    </Shelf>
   </section>
 );
 

@@ -7,8 +7,12 @@ import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 
 const SITE = "http://127.0.0.1:5217/three-glassware/";
-const SLUGS = [...(await readFile("src/content/items.ts", "utf8")).matchAll(/slug: "([^"]+)"/g)].map(([, slug]) => slug);
-const PAGES = ["", "kit/", ...SLUGS.map((slug) => `items/${slug}/`), "scenes/pouring-beaker/", "scenes/glassware-shelf/"];
+const named = async (file, key) => [...(await readFile(`src/content/${file}.ts`, "utf8")).matchAll(new RegExp(`${key}: "([^"]+)"`, "g"))].map(([, name]) => name);
+const PAGES = [
+  "", "kit/", "items/",
+  ...[...await named("items", "slug"), ...await named("extras", "slug")].map((slug) => `items/${slug}/`),
+  ...(await named("scenes", "name")).map((name) => `scenes/${name}/`),
+];
 const wanted = process.argv[2] ?? "";
 const CHROME = process.env.CHROME_PATH ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 

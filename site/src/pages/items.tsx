@@ -1,15 +1,24 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Footer } from "@/components/footer.tsx";
 import { SearchIcon } from "@/components/icons.tsx";
 import { Nav } from "@/components/nav.tsx";
 import { NoGlass } from "@/components/no-glass.tsx";
-import { Shelf, ShelfItem } from "@/components/shelf-item.tsx";
-import { ITEMS } from "@/content/items.ts";
+import { Shelf, ShelfPiece } from "@/components/shelf-item.tsx";
+import { EFFECTS, EQUIPMENT, type Extra } from "@/content/extras.ts";
+import { ITEMS, type Item } from "@/content/items.ts";
 
-/** Every item on one page, with a field to find one. */
+const GROUPS: { title: string; line: ReactNode; pieces: (Item | Extra)[] }[] = [
+  { title: "Glass", line: <>Most come in several sizes. A beaker goes from 50 to 1000&nbsp;mL.</>, pieces: ITEMS },
+  { title: "Equipment", line: "It holds the glass and heats it, at real size.", pieces: EQUIPMENT },
+  { title: "Effects", line: "They move by themselves. Point at one, or open it.", pieces: EFFECTS },
+];
+const COUNT = GROUPS.flatMap(({ pieces }) => pieces).length;
+
+/** Everything in the kit on one page, with a field to find a piece. */
 export function Items() {
   const [asked, setAsked] = useState(""), words = asked.toLowerCase().trim().split(/\s+/);
-  const found = ITEMS.filter(({ name, title, short, line }) => words.every((word) => `${name} ${title} ${short} ${line}`.toLowerCase().includes(word)));
+  const groups = GROUPS.map((group) => ({ ...group, pieces: group.pieces.filter(({ name, title, line }) => words.every((word) => `${name} ${title} ${line} ${group.title}`.toLowerCase().includes(word))) }));
+  const found = groups.flatMap(({ pieces }) => pieces).length;
   return (
     <>
       <Nav />
@@ -17,7 +26,6 @@ export function Items() {
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
           <div>
             <h1 className="text-title font-semibold">What is on the shelf</h1>
-            <p className="mt-4 text-lead text-soft">Most come in several sizes. A beaker goes from 50 to 1000&nbsp;mL.</p>
             <NoGlass className="mt-2" />
           </div>
           <label className="flex h-12 w-full items-center gap-3 rounded-m border border-line bg-raised px-4 focus-within:outline-2 focus-within:outline-offset-3 focus-within:outline-ink md:w-80">
@@ -26,8 +34,14 @@ export function Items() {
             <input type="search" value={asked} onChange={(event) => setAsked(event.target.value)} placeholder="Find an item" className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-soft" />
           </label>
         </div>
-        <p role="status" className={found.length ? "sr-only" : "pt-20 text-lead text-soft"}>{found.length ? `${found.length} of ${ITEMS.length} items` : "Nothing by that name. Try beaker or burette."}</p>
-        <div className="pt-12"><Shelf gap={false}>{found.map((item) => <ShelfItem key={item.slug} item={item} />)}</Shelf></div>
+        <p role="status" className={found ? "sr-only" : "pt-20 text-lead text-soft"}>{found ? `${found} of ${COUNT} items` : "Nothing by that name. Try beaker or burette."}</p>
+        {groups.map(({ title, line, pieces }) => pieces.length > 0 && (
+          <section key={title} className="pt-14 first-of-type:pt-10 lg:pt-24 lg:first-of-type:pt-12">
+            <h2 className="text-lead font-semibold">{title}</h2>
+            <p className="mb-6 text-soft">{line}</p>
+            <Shelf gap={false}>{pieces.map(({ slug, name }) => <ShelfPiece key={slug} name={name} />)}</Shelf>
+          </section>
+        ))}
       </main>
       <Footer />
     </>

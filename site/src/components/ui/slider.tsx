@@ -4,6 +4,7 @@ import { useId } from "react";
 interface Props {
   label: string;
   value: number;
+  min?: number;
   max: number;
   step: number;
   onChange: (value: number) => void;
@@ -11,13 +12,13 @@ interface Props {
 }
 
 /** A slider in one line: its name, the track and the value. */
-export function Slider({ label, value, max, step, onChange, format }: Props) {
+export function Slider({ label, value, min = 0, max, step, onChange, format }: Props) {
   const name = useId();
   return (
     <div className="grid grid-cols-[5.5rem_1fr_4.5rem] items-center text-body">
       <span id={name} className="text-soft">{label}</span>
       <Base.Root
-        value={[value]} max={max} step={step} onValueChange={([next]) => onChange(next)}
+        value={[value]} min={min} max={max} step={step} onValueChange={([next]) => onChange(next)}
         className="relative flex h-11 touch-none items-center select-none"
       >
         <Base.Track className="relative h-0.5 flex-1 bg-line">
