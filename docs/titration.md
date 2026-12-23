@@ -2,7 +2,7 @@
 
 In a titration you find out how strong an acid is. You add a base of known strength, drop by drop, until the colour changes. Then you read the burette and do one line of maths.
 
-At the end of this page you have the whole experiment in your browser, with a tap to turn, a scale to read and an answer to find. It takes about 60 lines of code.
+At the end of this page you have the whole experiment in your browser, with a tap to turn, a scale to read and an answer to find. It takes about 50 lines of code.
 
 > **This is a model for teaching. It is never a guide for real laboratory work.** Do not use it to choose amounts, strengths or safety measures.
 
@@ -13,6 +13,7 @@ Start from the [empty scene](getting-started.md#2-an-empty-scene). Put each bloc
 A stand holds the burette above the flask. The flask is 145 mm tall, so a tip at 160 mm above the plate leaves a small gap. The clamp closes 110 mm above the tip, below the scale, so it hides no line.
 
 ```ts
+import { BoxGeometry, Mesh, MeshBasicMaterial } from "three";
 import { Burette, ConicalFlask, Hands, Shade, Solution, Stand } from "three-glassware";
 import { camera, everyFrame, renderer, scene } from "./scene.ts";
 
@@ -20,27 +21,32 @@ const stand = new Stand();
 const burette = new Burette();
 const flask = new ConicalFlask();
 stand.hold(burette, stand.top + 0.16, 0.11);
-flask.position.y = stand.top;
-scene.add(stand, flask, new Shade(stand), new Shade(flask));
+flask.position.y = stand.top + 0.001;
+
+const paper = new Mesh(new BoxGeometry(0.11, 0.001, 0.11), new MeshBasicMaterial({ color: "white" }));
+paper.position.y = stand.top + 0.0005;
+scene.add(stand, paper, flask, new Shade(stand));
 ```
+
+The first pink is faint. A sheet of white paper under the flask helps you see it, as in a real laboratory.
 
 ## 2. What is in it
 
 A `Solution` is water with something dissolved in it. Strengths are in mol/L and volumes in mL.
 
-The acid gets a strength that nobody knows, not even you. Then three drops of phenolphthalein go into the flask. This indicator is clear in acid and pink in base.
+The acid gets a strength that nobody knows, not even you. Three drops of phenolphthalein go into it. This indicator is clear in acid and pink in base.
 
 ```ts
 const secret = 0.08 + Math.random() * 0.04;
 const acid = new Solution({ HCl: secret }, 25);
-flask.contents = acid;
 acid.drip("phenolphthalein");
+flask.contents = acid;
 
 burette.contents = new Solution({ NaOH: 0.1 }, 50);
 burette.reading = 0;
 ```
 
-A vessel with `contents` takes its volume and its colour from them. When you change a solution that is already in a glass, the glass shows it at once. When two solutions meet, they mix and react.
+A vessel with `contents` takes its volume and its colour from them. When two solutions meet, they mix and react.
 
 `reading` fills the burette up to a line on its scale. 0 is at the top.
 
@@ -67,7 +73,7 @@ A small panel goes over the scene. Its box moves the camera to the scale.
 
 ```ts
 document.body.insertAdjacentHTML("beforeend", `
-  <div style="position: fixed; left: 24px; bottom: 16px; font: 18px system-ui">
+  <div style="position: fixed; left: 16px; bottom: 16px; padding: 0 16px; border-radius: 8px; background: white; font: 18px system-ui">
     <p>pH <span id="acidity"></span></p>
     <p><label><input id="near" type="checkbox"> Read the scale</label></p>
     <p><label>Strength of the acid <input id="answer" type="number" step="0.0001" min="0" style="width: 5em"></label> mol/L</p>
@@ -95,11 +101,15 @@ For a long time nothing seems to happen. The pH climbs slowly from 1. When it pa
 
 Nobody wrote a line that says "turn pink now". The colour follows from the pH, and the pH follows from what is in the flask.
 
-![The flask is pink and the tap is closed](titration.png)
+![The flask on its white paper is pink and the tap is closed](titration.png)
 
 ## 5. Read the burette
 
-Tick the box. There is a line every 0.1 mL, and you can guess the last digit between two lines. The number on the scale is what you let out.
+Tick the box.
+
+![The scale of the burette at eye level](titration-scale.png)
+
+There is a line every 0.1 mL, and you can guess the last digit between two lines. The number on the scale is what you let out.
 
 In a real burette the surface curves up at the glass. That curve is the meniscus, and you read its lowest point. Here the surface is flat. Seen from the side it is a thin grey band, and you read the middle of it.
 
