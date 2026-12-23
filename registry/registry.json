@@ -74,6 +74,30 @@
           "type": "registry:component"
         }
       ]
+    },
+    {
+      "name": "boiling-flask",
+      "type": "registry:block",
+      "title": "Boiling flask",
+      "description": "A round flask over a Bunsen burner, with flame, bubbles and steam, and one dial for the heat.",
+      "dependencies": [
+        "three-glassware",
+        "three",
+        "@react-three/fiber"
+      ],
+      "devDependencies": [
+        "@types/three"
+      ],
+      "files": [
+        {
+          "path": "boiling-flask.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "glass-stage.tsx",
+          "type": "registry:component"
+        }
+      ]
     }
   ]
 }
