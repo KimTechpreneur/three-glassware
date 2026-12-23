@@ -24,6 +24,10 @@ function dyed(bottle: keyof typeof BOTTLES, at: number) {
   return new Solution(acid > 0 ? { HCl: acid } : { NaOH: -acid }, 25).drip(bottle).color(5);
 }
 
+test("a strength has to be a number that is not below zero", () => {
+  for (const strength of [NaN, -0.1]) assert.throws(() => new Solution({ HCl: strength }, 25), /strength of HCl/);
+});
+
 test("pH of common solutions", () => {
   // Textbook values, from the constants alone.
   const known: [Recipe, number, number][] = [

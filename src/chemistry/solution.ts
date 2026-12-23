@@ -49,6 +49,7 @@ export class Solution {
     for (const [name, strength] of Object.entries(recipe)) {
       const parts = reagents[name] ?? (indicators[name] && { [name]: 1 });
       if (!parts) throw new Error(`Unknown reagent "${name}"`);
+      if (!(strength! >= 0)) throw new RangeError(`The strength of ${name} is ${strength}`);
       for (const part in parts) this.strengths[part] = this.strength(part) + parts[part] * strength;
     }
     this.settle();
