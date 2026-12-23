@@ -72,6 +72,14 @@ export class Pour extends Group<PourEvents> {
     for (let left = Math.min(seconds, LONGEST); left > 1e-6; left -= STEP) this.step(Math.min(left, STEP));
   }
 
+  /** Takes away what is in the air and counts what is lost from zero again, for a scene that starts over. */
+  reset() {
+    this.falling.reset();
+    this.running.reset();
+    this.hanging = this.surplus = this.spilled = 0;
+    this.load = undefined;
+  }
+
   private step(dt: number) {
     const { from, to, jet, falling } = this;
     this.unit = from.getWorldScale(moved).y || 1e-9;

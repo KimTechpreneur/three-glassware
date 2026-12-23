@@ -117,6 +117,20 @@ test("a slow computer pours as fast as a quick one", () => {
   for (const volume of landed) near(volume, landed[0], landed[0] * 0.01);
 });
 
+test("a reset takes away what is in the air and the count of what was lost", () => {
+  const { beaker, flask, pour } = overFlask(150, 1.2);
+  run(pour, 0.3);
+  pour.spilled = 3;
+  assert.ok(pour.inFlight > 1);
+  beaker.volume = flask.volume = 0;
+  pour.reset();
+  run(pour, 1);
+  assert.deepEqual([pour.inFlight, pour.spilled, flask.volume], [0, 0, 0]);
+  beaker.volume = 150;
+  run(pour, 0.5);
+  near(total(pour), 150, 1e-9);
+});
+
 test("an empty vessel takes the colour that is poured in", () => {
   const flask = new ConicalFlask(), teal = new Color("teal");
   flask.receive(10, teal);

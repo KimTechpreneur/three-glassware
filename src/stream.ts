@@ -153,6 +153,12 @@ export class Stream extends Group {
     this.begun = false;
   }
 
+  /** Takes everything out of the air. */
+  reset() {
+    this.length = this.pending = this.clock = this.flow = 0;
+    this.begun = false;
+  }
+
   /** Lets go of a whole drop, `age` seconds ago. */
   drop(jet: Jet, volume: number, age: number) {
     this.push(jet.lip, jet.velocity, volume, age).from.y -= 1.3 * ballRadius(volume) * this.unit;
