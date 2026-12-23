@@ -146,7 +146,7 @@ export function whole(name: ItemName, size: number, room = 1.13, stand = 0.08): 
 
 /** Makes one item. The kit and Three.js load on the first call. */
 export async function make(name: ItemName, size: number = SIZES[name][0]): Promise<Sized> {
-  const kit = await import("three-glassware");
+  const kit = await import("@/stage/glass.ts");
   return new (kit[name] as new (size: number) => Sized)(size);
 }
 

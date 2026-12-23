@@ -20,7 +20,7 @@ interface Setting {
   /** What takes the colour that the visitor chose. */
   tinted?: Vessel[];
   /** What moves by itself. */
-  moves?: { update(seconds: number): void }[];
+  moves?: { update(seconds: number): void; calm?: boolean }[];
   /** Dials by their label. */
   turn: Record<string, (value: number) => void>;
   restart?: () => void;
@@ -140,6 +140,8 @@ export class Showing extends Act {
     const setting = SETTINGS[name](), { parts, shades, y, width = 0, warm = 1 } = setting, height = setting.height * room;
     this.setting = setting;
     this.ahead = warm;
+    // For people who ask for less motion the act holds everything still, so effects need no slow pace of their own.
+    for (const part of this.moves) part.calm = false;
     this.scene.add(new Bench(Math.max(0.42, height * 2), ...shades), ...parts);
     if (lamp) this.scene.add(new Wall().behind(y, height, YAW, PITCH));
     this.cut({ y, height, width: width * room, yaw: YAW, pitch: PITCH });

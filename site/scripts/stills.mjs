@@ -50,8 +50,9 @@ const alone = (name, theme, width, height) => `(async () => {
   </style>\`);
   scrollTo(0, 0);
   dispatchEvent(new Event("scroll"));
-  await new Promise((done) => setTimeout(done, 1500));
-  for (let i = 0; i < 40 && !("live" in view.dataset); i++) await new Promise((done) => setTimeout(done, 100));
+  await new Promise((done) => setTimeout(done, 700));
+  for (let i = 0; i < 100 && !("live" in view.dataset); i++) await new Promise((done) => setTimeout(done, 100));
+  await new Promise((done) => setTimeout(done, 700));
   return "live" in view.dataset;
 })()`;
 
@@ -62,7 +63,7 @@ for (const theme of ["dark", "light"]) {
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }, { name: "prefers-reduced-motion", value: "reduce" }] });
   for (const page of PAGES) {
     await send("Page.navigate", { url: SITE + page });
-    await wait(5000);
+    for (let i = 0; i < 100 && !(await run('!!document.querySelector("[data-still]")')); i++) await wait(100);
     for (const name of await run("[...new Set([...document.querySelectorAll('[data-still]')].map((view) => view.dataset.still))]")) {
       const file = `${name}-${theme}.webp`;
       if (done.has(file) || !file.includes(wanted)) continue;
