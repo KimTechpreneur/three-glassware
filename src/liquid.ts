@@ -174,10 +174,10 @@ const BODY = /* glsl */ `
     way = reflect(way, more > 0.0 ? vSurface.xyz : exit);
     float again = traverse(at, way, exit);
     again = mix(whole, again, under);
-    exit = normalize(mix(exit, vSurface.xyz, under));
     vec3 deep = pow(dye, vec3(depth(run + again, wide)));
     // Half of it, since the room is seldom as bright as the light that was set up for the glass.
-    light = mix(light, 0.5 * beyond(at + way * again, way, exit, d, deep, 0.3), back);
+    // It goes straight on, or the edges between the faces that it leaves by would show.
+    light = mix(light, 0.5 * beyond(at + way * again, way, way, d, deep, 0.3), back);
     through = mix(through, deep, back);
     run += again * back;
   }
