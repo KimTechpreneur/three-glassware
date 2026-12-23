@@ -8,6 +8,8 @@ import { bar, CORK, cut, IRON, screw, slab, STEEL } from "./parts.ts";
 /** Plate of 210 by 130 mm and rod of 750 by 12 mm. The rod stands behind what is held, and a little to the right, so that the arm passes it. */
 const PLATE = 0.008;
 const ROD = { x: 0.018, z: -0.125, radius: 0.006, height: 0.75 };
+/** Where the highest clamp still has the rod through all of its boss head. */
+const HIGHEST = ROD.height - 0.02;
 /** A clamp's shaft, 150 by 12 mm. */
 const SHAFT = { radius: 0.006, length: 0.15 };
 /** Metres from what is held to the pin that the jaws turn on. */
@@ -101,8 +103,11 @@ export class Stand extends Gear {
     this.build(stand().clone());
   }
 
-  /** Holds an item with its origin at `height`, and returns the clamp. It closes near the top of the item, or `grip` metres above the item's origin. */
-  hold(item: Object3D, height: number, grip = neckOf(item)) {
+  /**
+   * Holds an item with its origin at `height`, and returns the clamp. It closes near the top of the item, or as high as the rod goes.
+   * `grip` picks another place, in metres above the item's origin.
+   */
+  hold(item: Object3D, height: number, grip = Math.min(neckOf(item), HIGHEST - height)) {
     const clamp = new Clamp();
     this.add(clamp);
     clamp.hold(item, grip);

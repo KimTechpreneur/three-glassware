@@ -56,6 +56,12 @@ test("a clamp slides with what it holds", () => {
   near(place(flask).y, 0.15);
 });
 
+test("a clamp for a tall item stays on the rod", () => {
+  const stand = new Stand(), rod = new Box3().setFromObject(stand).max.y, burette = new Burette();
+  assert.ok(stand.hold(burette, 0.27).position.y < rod - 0.013);
+  near(place(burette).y, 0.27);
+});
+
 test("a clamp closes to the width of what it holds", () => {
   // Half the width of the tube and of the necks.
   for (const [item, radius] of [[new Burette(), 0.0067], [new ConicalFlask(), 0.017], [new ConicalFlask(1000), 0.021]] as const) {
