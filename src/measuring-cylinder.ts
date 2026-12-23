@@ -1,4 +1,4 @@
-import { OpenItem, remembered } from "./item.ts";
+import { measuresOf, OpenItem, remembered } from "./item.ts";
 import { GLASS } from "./materials.ts";
 import { blown, outline } from "./outline.ts";
 import { Print } from "./print.ts";
@@ -18,7 +18,7 @@ const foot = (flat: number, tube: number) => seeThroughMesh(sixSided(outline([
 ]), tube, flat), GLASS);
 
 const design = remembered((size: keyof typeof SIZES) => {
-  const [width, height, step, error] = SIZES[size], radius = width / 2, thick = 0.001 + width * 0.013, bore = radius - thick;
+  const [width, height, step, error] = measuresOf(SIZES, size), radius = width / 2, thick = 0.001 + width * 0.013, bore = radius - thick;
   const neck = height - 0.006, flare = 0.0016, bead = thick * 0.48;
   const shape = blown(
     [[0, FLOOR], [bore, FLOOR, bore * 0.35], [bore, neck, 0.012], [bore + flare, height, bead]],

@@ -1,4 +1,4 @@
-import { OpenItem, remembered } from "./item.ts";
+import { measuresOf, OpenItem, remembered } from "./item.ts";
 import { blown } from "./outline.ts";
 import { Print } from "./print.ts";
 
@@ -9,7 +9,7 @@ const SIZES = {
 } as const;
 
 const design = remembered((size: keyof typeof SIZES) => {
-  const [width, height, step] = SIZES[size], radius = width / 2, thick = 0.0011 + width * 0.005, foot = width * 0.11;
+  const [width, height, step] = measuresOf(SIZES, size), radius = width / 2, thick = 0.0011 + width * 0.005, foot = width * 0.11;
   const flare = 0.0022, neck = height - 0.008, bead = thick * 0.48;
   const shape = blown(
     [[0, thick * 1.5], [radius - thick, thick * 1.5, foot - thick], [radius - thick, neck, 0.014], [radius - thick + flare, height, bead]],

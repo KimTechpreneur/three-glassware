@@ -1,6 +1,6 @@
 import type { Object3D, Vector3 } from "three";
 import { socket, stopper } from "./ground-joint.ts";
-import { flowThrough, remembered } from "./item.ts";
+import { flowThrough, measuresOf, remembered } from "./item.ts";
 import { GLASS } from "./materials.ts";
 import { blown, outline, shoulder, type Corner } from "./outline.ts";
 import { Print } from "./print.ts";
@@ -23,7 +23,7 @@ function pear(pipe: number, low: number, ball: number, middle: number, neck: num
 }
 
 const design = remembered((size: keyof typeof SIZES) => {
-  const [height, width, thick, across, bore, joint] = SIZES[size], ball = width / 2, pipe = across / 2, neck = ball * 0.33, top = START + height;
+  const [height, width, thick, across, bore, joint] = measuresOf(SIZES, size), ball = width / 2, pipe = across / 2, neck = ball * 0.33, top = START + height;
   const mouth = socket(joint, neck, top, thick), middle = top - ball * 1.08 - 0.04, low = START + 0.009;
   const shape = blown(
     [[bore / 2, START], [bore / 2, START + 0.003, 0.002], ...pear(pipe - thick, low, ball - thick, middle, neck - thick), ...mouth.inner],

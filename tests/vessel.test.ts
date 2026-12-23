@@ -9,6 +9,10 @@ test("a volume that is not a number counts as empty", () => {
   assert.equal(beaker.volume, 0);
 });
 
+test("a size that is not made names the ones that are", () => {
+  assert.throws(() => new Beaker(300 as 250), /No size 300.*50, 100, 150, 250/);
+});
+
 test("receiving an amount that is not a number changes nothing", () => {
   const beaker = new Beaker();
   beaker.volume = 50;

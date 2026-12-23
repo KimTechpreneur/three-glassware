@@ -1,4 +1,4 @@
-import { flowThrough, remembered, TipItem } from "./item.ts";
+import { flowThrough, measuresOf, remembered, TipItem } from "./item.ts";
 import { GLASS } from "./materials.ts";
 import { blown } from "./outline.ts";
 import { seeThroughMesh, slanted } from "./shapes.ts";
@@ -7,7 +7,7 @@ import { seeThroughMesh, slanted } from "./shapes.ts";
 const SIZES = { 35: [0.06, 0.006, 0.035], 70: [0.125, 0.008, 0.07] } as const;
 
 const design = remembered((size: keyof typeof SIZES) => {
-  const [height, across, stem] = SIZES[size], rim = size / 2000, thick = 0.001 + size * 0.000008, pipe = across / 2, bore = pipe - 0.001;
+  const [height, across, stem] = measuresOf(SIZES, size), rim = size / 2000, thick = 0.001 + size * 0.000008, pipe = across / 2, bore = pipe - 0.001;
   const shape = blown(
     [[bore, 0], [bore, stem + 0.002, 0.012], [rim - thick, height, thick * 0.45]],
     [[pipe, 0], [pipe, stem, 0.012], [rim, height - thick, thick * 0.45], [rim, height, thick * 0.45]],

@@ -21,6 +21,12 @@ export function remembered<Size = void, Result = unknown>(make: (size: Size) => 
   };
 }
 
+/** The measures of one size. A size that is not made gives an error that names the others. */
+export function measuresOf<Sizes extends object>(sizes: Sizes, size: keyof Sizes) {
+  if (!(size in sizes)) throw new RangeError(`No size ${String(size)}. There are ${Object.keys(sizes).join(", ")}.`);
+  return sizes[size];
+}
+
 /** Flow in cm³ per second through a bore under a column of liquid, both in metres. Friction and the narrow stream take 40 %. */
 export const flowThrough = (bore: number, column: number) => 0.6 * Math.PI * (bore / 2) ** 2 * Math.sqrt(2 * GRAVITY * column) * 1e6;
 

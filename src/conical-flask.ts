@@ -1,4 +1,4 @@
-import { OpenItem, remembered } from "./item.ts";
+import { measuresOf, OpenItem, remembered } from "./item.ts";
 import { blown, rolledRim } from "./outline.ts";
 import { Print } from "./print.ts";
 
@@ -9,7 +9,7 @@ const SIZES = {
 } as const;
 
 const design = remembered((size: keyof typeof SIZES) => {
-  const [width, across, height, step] = SIZES[size], neck = across / 2, thick = 0.0009 + width * 0.005;
+  const [width, across, height, step] = measuresOf(SIZES, size), neck = across / 2, thick = 0.0009 + width * 0.005;
   const foot = width * 0.13, floor = thick * 1.6, waist = height * 0.74, rim = rolledRim(neck, height, thick);
   // Rounding the foot of a cone takes some of its width away, and the flask should still measure `width`.
   const lean = Math.atan((width / 2 - neck) / waist), base = width / 2 + foot * (Math.tan(Math.PI / 4 + lean / 2) - 1);

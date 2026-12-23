@@ -1,5 +1,5 @@
 import { socket, stopper } from "./ground-joint.ts";
-import { CoveredItem, remembered } from "./item.ts";
+import { CoveredItem, measuresOf, remembered } from "./item.ts";
 import { blown } from "./outline.ts";
 import { Print } from "./print.ts";
 
@@ -7,7 +7,7 @@ import { Print } from "./print.ts";
 const SIZES = { 100: [0.052, 0.096, "14/15"], 250: [0.07, 0.13, "19/26"], 500: [0.086, 0.164, "24/29"] } as const;
 
 const design = remembered((size: keyof typeof SIZES) => {
-  const [width, height, joint] = SIZES[size], body = width / 2, thick = 0.0016 + width * 0.008, neck = width * 0.2, top = socket(joint, neck, height, thick);
+  const [width, height, joint] = measuresOf(SIZES, size), body = width / 2, thick = 0.0016 + width * 0.008, neck = width * 0.2, top = socket(joint, neck, height, thick);
   const foot = width * 0.09, arch = width * 0.22, high = height - width * 0.58;
   const shape = blown(
     [[0, thick * 1.7], [body - thick, thick * 1.7, foot], [body - thick, high - width * 0.12, arch], [neck - thick, high, 0.005], ...top.inner],

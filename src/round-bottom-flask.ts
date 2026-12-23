@@ -1,4 +1,4 @@
-import { OpenItem, remembered } from "./item.ts";
+import { measuresOf, OpenItem, remembered } from "./item.ts";
 import { blown, rolledRim, shoulder } from "./outline.ts";
 import { Print } from "./print.ts";
 
@@ -8,7 +8,7 @@ const SIZES = {
 } as const;
 
 const design = remembered((size: keyof typeof SIZES) => {
-  const [width, across, height] = SIZES[size], ball = width / 2, neck = across / 2, thick = 0.0009 + width * 0.005, rim = rolledRim(neck, height, thick);
+  const [width, across, height] = measuresOf(SIZES, size), ball = width / 2, neck = across / 2, thick = 0.0009 + width * 0.005, rim = rolledRim(neck, height, thick);
   const shape = blown(
     [[0, thick], [ball - thick, thick, ball - thick], ...shoulder(ball - thick, ball, neck - thick, 0.007), ...rim.inner],
     [[0, 0], [ball, 0, ball], ...shoulder(ball, ball, neck, 0.006), ...rim.outer],
