@@ -8,17 +8,18 @@ const LINES = Array.from({ length: 51 }, (_, ml) => ml);
 const TUBE = `M-9 -42Q-6.7 -40 -6.7 -34V${END + 12}L-3 ${END + 34}V${END + 60}L-1.2 ${END + 106}H1.2L3 ${END + 60}V${END + 34}L6.7 ${END + 12}V-34Q6.7 -40 9 -42`;
 
 /** The burette as a drawing, for browsers without WebGL. It follows the page as the real one does. */
-export function FlatRail({ find }: { find: () => { stops: Stop[] } }) {
-  const drawing = useRef<SVGGElement>(null), liquid = useRef<SVGRectElement>(null);
+export function FlatRail({ find }: { find: (tall: number) => { stops: Stop[] } }) {
+  const paper = useRef<SVGSVGElement>(null), drawing = useRef<SVGGElement>(null), liquid = useRef<SVGRectElement>(null);
   useEffect(() => {
-    let path = trace(find().stops);
+    const tall = () => paper.current!.clientHeight;
+    let path = trace(find(tall()).stops);
     const draw = () => {
       const { x, middle, scale, reading } = path(scrollY);
-      drawing.current!.setAttribute("transform", `translate(${x} ${innerHeight / 2 - (ZERO - middle) * scale}) scale(${scale / 1000})`);
+      drawing.current!.setAttribute("transform", `translate(${x} ${tall() / 2 - (ZERO - middle) * scale}) scale(${scale / 1000})`);
       liquid.current!.setAttribute("y", String(reading * ML));
     };
     const watcher = new ResizeObserver(() => {
-      path = trace(find().stops);
+      path = trace(find(tall()).stops);
       draw();
     });
     watcher.observe(document.body);
@@ -29,7 +30,7 @@ export function FlatRail({ find }: { find: () => { stops: Stop[] } }) {
     };
   }, [find]);
   return (
-    <svg className="size-full">
+    <svg ref={paper} className="size-full">
       <clipPath id="tube"><path d={TUBE} /></clipPath>
       <g ref={drawing}>
         <rect ref={liquid} x="-9" width="18" height="600" clipPath="url(#tube)" className="fill-liquid" />

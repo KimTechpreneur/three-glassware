@@ -4,14 +4,15 @@ import type { Rail as RailAct } from "@/stage/acts/rail.ts";
 import { StageContext } from "@/stage/open-stage.ts";
 import { BENCH, ZERO, type Row, type Stop } from "@/stage/path.ts";
 import { BESIDE } from "@/lib/use-media.ts";
+import { FirstStill } from "./first-still.tsx";
 import { FlatRail } from "./flat-rail.tsx";
 
 /** Attributes for a section: what the burette reads when the section fills the screen, and how far down the surface sits then, from 0 to 1. */
 export const stop = (reading: number, at = 0.5) => ({ "data-reading": reading, "data-at": at });
 
-/** Reads the stops from the sections on the page. `row` is for the view of all items at real size, which also gets its measures as style variables. */
-function survey(): { stops: Stop[]; row: Row } {
-  const { innerWidth: wide, innerHeight: tall } = window, phone = wide < 700, beside = !phone && matchMedia(BESIDE).matches;
+/** Reads the stops from the sections on the page. `tall` is the height of the picture, and `row` is for the view of all items at real size, which also gets its measures as style variables. */
+function survey(tall: number): { stops: Stop[]; row: Row } {
+  const wide = innerWidth, phone = wide < 700, beside = !phone && matchMedia(BESIDE).matches;
   const scale = phone ? 2600 : beside ? 4600 : 3600, x = phone ? 40 : beside ? document.documentElement.clientWidth / 2 : 76;
   const topOf = (element: Element) => element.getBoundingClientRect().top + scrollY;
   const stops: Stop[] = [...document.querySelectorAll<HTMLElement>("[data-reading]")].map((section) => ({
@@ -50,7 +51,7 @@ export function Rail({ onAct }: { onAct: (act: RailAct) => void }) {
   useEffect(() => {
     let hide: (() => void) | undefined, gone = false;
     const watcher = new ResizeObserver(() => {
-      const { stops, row } = survey();
+      const { stops, row } = survey(box.current!.clientHeight);
       act.current?.follow(stops, row);
     });
     const aim = ({ pointerType, clientX, clientY }: PointerEvent) => {
@@ -63,7 +64,7 @@ export function Rail({ onAct }: { onAct: (act: RailAct) => void }) {
       open.window = pane.current!;
       hide = open.show(box.current!, async () => {
         const { Rail } = await import("@/stage/acts/rail.ts");
-        const { stops, row } = survey();
+        const { stops, row } = survey(box.current!.clientHeight);
         act.current = new Rail(stops, row);
         act.current.colour = wanted.current;
         watcher.observe(document.body);
@@ -81,7 +82,8 @@ export function Rail({ onAct }: { onAct: (act: RailAct) => void }) {
 
   return (
     <>
-      <div ref={box} aria-hidden className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-lvh">{flat && <FlatRail find={survey} />}</div>
+      <div ref={box} aria-hidden className="peer pointer-events-none fixed inset-x-0 top-0 -z-10 h-lvh">{flat && <FlatRail find={survey} />}</div>
+      <FirstStill />
       {/* Here the burette runs up through the bar, which covers all else. */}
       <canvas ref={pane} aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-41 mx-auto hidden h-16 w-24 mask-x-from-80% lg:block" />
     </>

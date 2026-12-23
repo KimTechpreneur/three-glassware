@@ -15,6 +15,8 @@ const PAGES = [
 ];
 /** Sizes in pixels. A scene with controls keeps the height that it has on the page. */
 const SIZES = { pairs: [1920, 640], titration: [1268, 528], "boiling-flask": [1268, 528] };
+/** The first screen: a phone with sharp pixels, and a window with words beside the glass. Both are wider than most screens, which cut the rest off. */
+const FIRST = { first: [480, 950, 1.5], "first-wide": [2100, 900, 1] };
 const wanted = process.argv[2] ?? "";
 const CHROME = process.env.CHROME_PATH ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 
@@ -79,8 +81,31 @@ for (const theme of ["dark", "light"]) {
   }
 }
 
-// The section with both kinds of light, with other words, is the card.
 await send("Emulation.setScrollbarsHidden", { hidden: true });
+// The live glass must take over without a jump, so its picture shows the very start, before the pour. All stops there.
+const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", { source: `{
+  const next = requestAnimationFrame;
+  let over = false;
+  window.requestAnimationFrame = (draw) => (over ? 0 : next(draw));
+  new MutationObserver(() => { over = true; }).observe(document, { subtree: true, attributeFilter: ["data-live"] });
+}` });
+for (const theme of ["dark", "light"]) {
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
+  for (const [name, [width, height, deviceScaleFactor]] of Object.entries(FIRST)) {
+    const file = `${name}-${theme}.webp`;
+    if (!file.includes(wanted)) continue;
+    await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor, mobile: false });
+    await send("Page.navigate", { url: SITE });
+    for (let i = 0; i < 100 && !(await run('!!document.querySelector("[data-live]")')); i++) await wait(100);
+    await run('document.head.insertAdjacentHTML("beforeend", "<style>canvas ~ div { visibility: hidden }</style>")');
+    const { data } = await send("Page.captureScreenshot", { format: "webp", quality: 78 });
+    await writeFile(join("public/stills", file), Buffer.from(data, "base64"));
+    console.log(file);
+  }
+}
+await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+
+// The section with both kinds of light, with other words, is the card.
 await send("Emulation.setDeviceMetricsOverride", { width: 1200, height: 630, deviceScaleFactor: 1, mobile: false });
 await send("Page.navigate", { url: SITE });
 await wait(5000);
