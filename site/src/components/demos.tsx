@@ -2,9 +2,7 @@ import { useEffect, useState } from "react";
 import type { Dripping } from "@/stage/acts/dripping.ts";
 import type { Mixing } from "@/stage/acts/mixing.ts";
 import type { Specimen } from "@/stage/acts/specimen.ts";
-import { LIQUIDS } from "@/content/liquids.ts";
 import { ITEMS, specimen } from "@/content/items.ts";
-import { useTheme } from "@/lib/look.ts";
 import { useLiquidColour } from "@/lib/use-liquid-colour.ts";
 import { LiveNumber } from "./live-number.tsx";
 import { Cell } from "./ui/bento.tsx";
@@ -71,16 +69,20 @@ export function Level({ className }: { className?: string }) {
 
 const mixing = async () => new (await import("@/stage/acts/mixing.ts")).Mixing();
 
-/** Blue with some pink in it. */
+/** Colours of the two liquids. Together they let green through. */
+const BLUE = "#0a6fb8";
+const YELLOW = "#f2c200";
+
+/** Blue with some yellow in it. */
 export function Mix({ className }: { className?: string }) {
-  const [act, setAct] = useState<Mixing>(), [pink, setPink] = useState(25), theme = useTheme();
-  useEffect(() => act?.mix(LIQUIDS.blue[theme], LIQUIDS.pink[theme], pink), [act, theme, pink]);
+  const [act, setAct] = useState<Mixing>(), [yellow, setYellow] = useState(45);
+  useEffect(() => act?.mix(BLUE, YELLOW, yellow), [act, yellow]);
   return (
     <Cell
-      className={className} title="Colours mix by volume" line={`${pink}\u00a0mL of pink in 75\u00a0mL of blue.`}
-      stage={<View act={mixing} onAct={setAct} still="mix" label="A beaker of mixed liquid." className="absolute inset-0" />}
+      className={className} title="Yellow and blue make green" line={`${yellow}\u00a0mL of yellow in 75\u00a0mL of blue. Both let green light through.`}
+      stage={<View act={mixing} onAct={setAct} still="mix" label="A beaker of green liquid." className="absolute inset-0" />}
     >
-      <Slider label="Pink" value={pink} max={75} step={1} format={(volume) => `${volume} mL`} onChange={setPink} />
+      <Slider label="Yellow" value={yellow} max={75} step={1} format={(volume) => `${volume} mL`} onChange={setYellow} />
     </Cell>
   );
 }
