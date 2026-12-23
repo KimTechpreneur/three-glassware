@@ -9,7 +9,7 @@ export const ShelfSection = () => (
   <section id="items" {...stop(21)} className="pt-24 lg:pt-32">
     <Shelf>
       {ITEMS.map((item) => <ShelfItem key={item.slug} item={item} />)}
-      <li className="flex flex-col justify-end md:col-span-2">
+      <li className="flex flex-col justify-end md:col-span-2 side:col-span-1">
         <Outline />
         <div className="flex-1 border-t border-ink pt-4 pr-6">
           <h3 className="text-heading font-semibold"><a href={GUIDES.own.href} className="hover:underline hover:underline-offset-4">Your own</a></h3>
@@ -25,7 +25,7 @@ export const ShelfSection = () => (
     <h2 className="past mt-section mb-8 max-w-[27.5rem] text-title font-semibold">What holds it, heats it and happens in it</h2>
     <Shelf>
       {EXTRAS.map((extra) => <ShelfExtra key={extra.slug} extra={extra} />)}
-      <li className="flex flex-col justify-end md:col-span-2">
+      <li className="flex flex-col justify-end md:col-span-2 side:col-span-1">
         <div className="border-t border-line pt-4 pr-6 lg:min-h-40">
           <p className="max-w-[27.5rem] text-soft">Every effect is an object that you add to a scene and move on in each frame. Show one heavy effect at a time on small computers.</p>
           <p className="pt-2"><a href={GUIDES.effects.href} className="text-small font-medium underline decoration-line underline-offset-4 hover:decoration-ink">{GUIDES.effects.title}</a></p>

@@ -12,7 +12,13 @@ import { View } from "./view.tsx";
 
 /** Items side by side on long shelves. With `gap` the burette of the page runs between the second and the third. */
 export const Shelf = ({ children, gap = true }: { children: ReactNode; gap?: boolean }) => (
-  <ul className={cn("grid gap-y-14 md:grid-cols-2 lg:gap-y-20", gap ? "past lg:grid-cols-[1fr_1fr_12.5rem_1fr_1fr] lg:[&>:nth-child(4n+3)]:col-start-4" : "lg:grid-cols-4")}>{children}</ul>
+  <ul
+    className={cn("grid gap-y-14 md:grid-cols-2 lg:gap-y-20", gap
+      ? "past lg:grid-cols-[1fr_1fr_12.5rem_1fr_1fr] lg:[&>:nth-child(4n+3)]:col-start-4 side:grid-cols-[1fr_12.5rem_1fr] side:[&>:nth-child(odd)]:col-start-1 side:[&>:nth-child(even)]:col-start-3"
+      : "lg:grid-cols-4 side:grid-cols-2")}
+  >
+    {children}
+  </ul>
 );
 
 interface PlaceProps<A extends Act> {
@@ -39,7 +45,7 @@ function Place<A extends Act>({ piece: { slug, name, title, line }, act, onAct, 
           <p className="shrink-0 text-small text-soft">{aside}</p>
         </div>
         <p className="mt-1 text-soft">{line}</p>
-        <p className="mt-auto flex items-center justify-between gap-4 pt-1">
+        <p className="mt-auto flex flex-wrap items-center justify-between gap-x-4 pt-1">
           <code className="text-code whitespace-nowrap">{code}</code>
           <button type="button" onClick={copy} aria-label={`Copy ${code}`} className="-mr-2 rounded-s px-2 py-2.5 text-small font-medium text-soft hover:text-ink"><CopyLabel copied={copied} /></button>
         </p>

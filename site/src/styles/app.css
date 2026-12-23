@@ -6,6 +6,8 @@
 
 /* Room for words beside the burette: large windows, and phones that lie on their side. */
 @custom-variant lg (@media (min-width: 62.5rem) or ((min-width: 43.75rem) and (max-height: 35rem)));
+/* The latter alone, and a page at twice its size on a laptop. It comes after `lg` and corrects it. */
+@custom-variant side (@media (min-width: 43.75rem) and (max-width: 62.49rem) and (max-height: 35rem));
 
 @theme inline {
   --breakpoint-*: initial;
