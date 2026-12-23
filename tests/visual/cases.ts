@@ -71,23 +71,24 @@ function titration(): Case {
   flask.volume = 60;
   stand.hold(burette, 0.17);
   stand.add(flask);
-  return { framed: [stand] };
+  return { framed: [stand], around: [new Shade(stand), new Shade(flask)] };
 }
 
 function held<T extends Hotplate | Tripod>(gear: T, item: Vessel): Case {
   holding(item, 0.4);
   gear.hold(item);
-  return { framed: [gear] };
+  return { framed: [gear], around: [new Shade(gear), new Shade(item)] };
 }
 
 function rack(): Case {
-  const wood = new TestTubeRack();
+  const wood = new TestTubeRack(), shades = [new Shade(wood)];
   for (let place = 0; place < 6; place++) {
     const tube = new TestTube();
     holding(tube, (place + 1) / 8);
     wood.hold(tube, place);
+    shades.push(new Shade(tube));
   }
-  return { framed: [wood] };
+  return { framed: [wood], around: shades };
 }
 
 function stoppered(): Case {
