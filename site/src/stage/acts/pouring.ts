@@ -94,6 +94,9 @@ export class Pouring extends Act {
     return pourAngle(this.trial);
   }
 
+  /** What is in both and in the air between them, in mL. */
+  get together() { return [...this.pours].reduce((sum, { inFlight }) => sum + inFlight, this.beaker.volume + this.flask.volume); }
+
   /** What was lost since the beaker was filled, in mL. */
   get missed() { return this.lost - this.lostBefore; }
 
