@@ -36,7 +36,8 @@ const TRACE = /* glsl */ `
   uniform vec2 uRipple;
   uniform float uLens;
   uniform mat4 modelViewMatrix, projectionMatrix;
-  varying vec3 vAt, vRay, vMiddle;
+  centroid varying vec3 vAt;
+  varying vec3 vRay, vMiddle;
   varying vec4 vSurface;
 
   // The way out of the inside at a point, where the glass leans by an angle from upright.
@@ -68,7 +69,7 @@ const TRACE = /* glsl */ `
       if (up ? b.y < o.y - 2e-5 : a.y > o.y + 2e-5) continue;
       if (b.y <= a.y) {
         float t = (a.y - o.y) / d.y, r = length(o.xz + d.xz * t);
-        if (t > 1e-6 && r > min(a.x, b.x) && r < max(a.x, b.x)) return t;
+        if (t > 2e-5 && r > min(a.x, b.x) && r < max(a.x, b.x)) return t;
         continue;
       }
       float k = (b.x - a.x) / (b.y - a.y), r = a.x + k * (o.y - a.y);
@@ -283,7 +284,8 @@ export class Liquid {
         .replace("void main() {", `
           uniform vec3 uPoint, uNormal;
           uniform float uUnit;
-          varying vec3 vAt, vRay, vMiddle;
+          centroid varying vec3 vAt;
+          varying vec3 vRay, vMiddle;
           varying vec4 vSurface;
           void main() {`)
         .replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERTEX}`);
