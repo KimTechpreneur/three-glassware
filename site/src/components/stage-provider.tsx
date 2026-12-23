@@ -1,13 +1,17 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { openStage, StageContext, type Opening } from "@/stage/open-stage.ts";
+import { useState, type ReactNode } from "react";
+import { openStage, StageContext } from "@/stage/open-stage.ts";
 
 /** Puts one canvas behind the whole page for every `View` in `children`. */
 export function StageProvider({ children }: { children: ReactNode }) {
-  const canvas = useRef<HTMLCanvasElement>(null), [stage, setStage] = useState<Opening>();
-  useEffect(() => setStage(openStage(canvas.current!)), []);
+  // It is there from the first render on. A new value later would make React wake the whole page at once.
+  const [{ stage, start }] = useState(() => {
+    let start!: (canvas: HTMLCanvasElement | null) => void;
+    const stage = new Promise<HTMLCanvasElement | null>((there) => { start = there; }).then((canvas) => openStage(canvas!));
+    return { stage, start };
+  });
   return (
     <StageContext value={stage}>
-      <canvas ref={canvas} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-lvh w-full" />
+      <canvas ref={start} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-lvh w-full" />
       <div className="relative">{children}</div>
     </StageContext>
   );
