@@ -37,12 +37,12 @@ export function RealSize({ rail }: { rail: Rail | undefined }) {
   }, [rail]);
   return (
     <section data-row className="h-[200svh] lg:mt-[40svh]">
-      <div className="sticky top-0 h-svh">
-        <div data-words className="past pt-20 lg:max-w-[27.5rem] lg:pt-28">
+      <div className="sticky top-0 h-svh overflow-x-clip">
+        <div data-words className="past pt-20 lg:max-w-[27.5rem] lg:pt-28 side:max-w-[42%] side:pt-18">
           <h2 className="text-title font-semibold">What is on the shelf</h2>
           <p className="mt-4 text-lead text-soft lg:mt-5">The burette you have been reading is 69&nbsp;cm tall. One unit is one metre, so every item fits the others at its real size.</p>
         </div>
-        <ul ref={names} className="absolute inset-x-0 top-(--bench) hidden pt-3 text-center opacity-0 [--step:var(--pitch)] focus-within:opacity-100! lg:not-in-data-flat:block">
+        <ul ref={names} className="absolute inset-x-0 top-(--bench) hidden pt-3 text-center opacity-0 [--step:var(--pitch)] focus-within:opacity-100! lg:not-in-data-flat:block side:hidden!">
           {PLACES.map(([place, name]) => (
             <li key={name} style={{ left: `calc(50% + ${place} * var(--step))` }} className="absolute w-(--pitch) -translate-x-1/2"><Name name={name} /></li>
           ))}

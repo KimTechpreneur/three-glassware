@@ -46,9 +46,9 @@ export function Titration() {
         </p>
       </div>
       <div ref={section} className="h-[380svh]">
-        <div ref={card} className="card sticky top-16 grid h-[calc(100svh-5rem)] grid-rows-[minmax(0,1fr)_auto] p-2 lg:top-18 lg:max-h-[52rem] lg:grid-cols-[1.1fr_1fr] lg:grid-rows-1">
+        <div ref={card} className="card sticky top-16 grid h-[calc(100svh-5rem)] grid-rows-[minmax(0,1fr)_auto] p-2 lg:top-18 lg:max-h-[52rem] lg:grid-cols-[1.1fr_1fr] lg:grid-rows-1 side:grid-cols-[1fr_1.4fr]">
           <div data-crop className="window"><View act={titration} onAct={setAct} still="end-point" label="A burette over a flask. The flask turns pink." className="absolute inset-0" /></div>
-          <div className="flex min-w-0 flex-col justify-center gap-5 px-4 pt-5 pb-3 md:px-8 md:py-8 lg:gap-8">
+          <div className="flex min-w-0 flex-col justify-center gap-5 px-4 pt-5 pb-3 md:px-8 md:py-8 lg:gap-8 side:gap-3 side:px-6 side:py-0">
             <div className="flex gap-10">
               <Figure caption="base added">{added.toFixed(2)}&nbsp;mL</Figure>
               <Figure caption="in the flask">pH&nbsp;{pH.toFixed(1)}</Figure>
@@ -81,7 +81,7 @@ const LINE = `M${TITRATION.map(([ml, pH]) => `${ml * X} ${(14 - pH) * Y}`).join(
 
 /** The curve that every chemistry book has, drawn as far as the base has gone in. */
 const Curve = ({ added, pH }: { added: number; pH: number }) => (
-  <svg viewBox={`-22 -4 ${MOST * X + 30} ${14 * Y + 8}`} role="img" aria-label="The pH stays low, jumps between 24.9 and 25.1 mL and then stays high." className="w-full max-w-[34rem] overflow-visible max-md:hidden">
+  <svg viewBox={`-22 -4 ${MOST * X + 30} ${14 * Y + 8}`} role="img" aria-label="The pH stays low, jumps between 24.9 and 25.1 mL and then stays high." className="w-full max-w-[34rem] overflow-visible max-md:hidden side:hidden">
     {[0, 7, 14].map((step) => (
       <g key={step}>
         <path d={`M0 ${(14 - step) * Y}H${MOST * X}`} strokeWidth="1" className="stroke-line" />

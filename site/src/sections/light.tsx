@@ -34,7 +34,7 @@ function Half({ theme, rail }: { theme: Theme; rail: Rail | undefined }) {
     <>
       <Tube rail={rail} />
       {/* Both halves say the same, so one is enough to hear. */}
-      <div aria-hidden={theme === "dark"} className="page relative pt-24 lg:pt-32">
+      <div aria-hidden={theme === "dark"} className="page relative pt-24 lg:pt-32 side:pt-20">
         <div className="beside">
           <h2 className="text-title font-semibold">Change the light. The glass answers.</h2>
           <p className="mt-5 max-w-[27.5rem] text-lead text-soft">
@@ -42,7 +42,7 @@ function Half({ theme, rail }: { theme: Theme; rail: Rail | undefined }) {
           </p>
         </div>
       </div>
-      <View act={pairs} onAct={setAct} still="pairs" label="A flask, a beaker and a round flask on each side of the burette." className="absolute inset-x-0 bottom-0 h-1/2 lg:h-[56%]" />
+      <View act={pairs} onAct={setAct} still="pairs" label="A flask, a beaker and a round flask on each side of the burette." className="absolute inset-x-0 bottom-0 h-1/2 lg:h-[56%] side:h-[42%]" />
     </>
   );
 }
@@ -80,7 +80,7 @@ export function Light({ rail }: { rail: Rail | undefined }) {
       <NavPicture theme="light" ref={bars.light} />
       <NavPicture theme="dark" ref={bars.dark} />
       <div ref={pane}>
-        <Split share={share} onShare={setShare} className="h-[calc(100svh-5.5rem)] min-h-140 max-md:h-160">{(side) => <Half theme={side} rail={rail} />}</Split>
+        <Split share={share} onShare={setShare} className="h-[calc(100svh-5.5rem)] min-h-140 max-md:h-160 side:h-160">{(side) => <Half theme={side} rail={rail} />}</Split>
       </div>
       <div className="page relative flex flex-wrap items-center gap-x-12 gap-y-4 bg-page py-5">
         <div className="flex items-center gap-4"><span className="text-soft">Liquid</span><LiquidPicker /></div>
