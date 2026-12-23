@@ -56,13 +56,18 @@ const TRACE = /* glsl */ `
 
   // How far a ray inside runs before it leaves, and the way out there. Exact, since the inside is a stack of cones and flat rings.
   float leave(vec3 o, vec3 d, out vec3 n) {
-    float far = ((d.y < 0.0 ? uOutline[0].y : uOutline[uPoints - 1].y) - o.y) / d.y;
-    n = vec3(0.0, sign(d.y), 0.0);
-    for (int i = 1; i < uPoints; i++) {
+    bool up = d.y > 0.0;
+    float end = ((up ? uOutline[uPoints - 1].y : uOutline[0].y) - o.y) / d.y;
+    n = vec3(0.0, up ? 1.0 : -1.0, 0.0);
+    // Pieces are tried in the order that the ray passes them, so the first hit is the way out.
+    for (int tried = 1; tried < uPoints; tried++) {
+      int i = up ? tried : uPoints - tried;
       vec2 a = uOutline[i - 1], b = uOutline[i];
+      // Pieces overlap by a hair, and a ray may leave where it starts. Otherwise some would slip out between two pieces.
+      if (up ? b.y < o.y - 2e-5 : a.y > o.y + 2e-5) continue;
       if (b.y <= a.y) {
         float t = (a.y - o.y) / d.y, r = length(o.xz + d.xz * t);
-        if (t > 1e-6 && t < far && r > min(a.x, b.x) && r < max(a.x, b.x)) { far = t; n = vec3(0.0, sign(d.y), 0.0); }
+        if (t > 1e-6 && r > min(a.x, b.x) && r < max(a.x, b.x)) return t;
         continue;
       }
       float k = (b.x - a.x) / (b.y - a.y), r = a.x + k * (o.y - a.y);
@@ -72,10 +77,12 @@ const TRACE = /* glsl */ `
       s = sqrt(s);
       float t = B > 0.0 ? -C / (B + s) : (s - B) / A;
       vec3 p = o + d * t;
-      // Pieces overlap by a hair, and a ray may leave where it starts. Otherwise some would slip out between two pieces.
-      if (t > -2e-5 && t < far && p.y > a.y - 2e-5 && p.y < b.y + 2e-5) { far = t; n = facing(p, mix(uLean[i].x, uLean[i].y, (p.y - a.y) / (b.y - a.y))); }
+      if (t > -2e-5 && t < end && p.y > a.y - 2e-5 && p.y < b.y + 2e-5) {
+        n = facing(p, mix(uLean[i].x, uLean[i].y, (p.y - a.y) / (b.y - a.y)));
+        return max(t, 0.0);
+      }
     }
-    return max(far, 0.0);
+    return max(end, 0.0);
   }
 
   // The same, but stopping at the surface too.
