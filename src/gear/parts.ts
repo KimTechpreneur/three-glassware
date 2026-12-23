@@ -23,7 +23,10 @@ export function spun(corners: readonly Corner[], material: Material) {
 /** A flat mark, printed on something that lies on the bench. */
 export const printed = (width: number, long: number, material: Material) => new Mesh(new PlaneGeometry(width, long).rotateX(-Math.PI / 2), material);
 
-/** A sheet `tall` metres thick that lies on the bench, with soft edges. The shape is seen from above, with its y axis pointing back. */
+/**
+ * A sheet `tall` metres thick that lies on the bench, with soft edges. The shape is seen from above, with its y axis pointing back.
+ * Its corners have to be rounder than `edge`, or three.js fills the holes.
+ */
 export function cut(shape: Shape, tall: number, material: Material, edge = 0.0007) {
   const sheet = new ExtrudeGeometry(shape, {
     depth: tall - 2 * edge, bevelThickness: edge, bevelSize: edge, bevelOffset: -edge, bevelSegments: Math.ceil(edge / 0.001), curveSegments: 12,

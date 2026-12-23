@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  Box3, CylinderGeometry, Mesh, Scene, Vector3, type BufferGeometry, type Camera, type DataTexture, type Group, type MeshStandardMaterial, type Object3D, type WebGLRenderer,
+  Box3, CylinderGeometry, Mesh, Object3D, Scene, Vector3, type BufferGeometry, type Camera, type DataTexture, type Group, type MeshStandardMaterial, type WebGLRenderer,
 } from "three";
 import { Beaker, BunsenBurner, Burette, ConicalFlask, Hotplate, RoundBottomFlask, Shade, Stand, TestTube, TestTubeRack, Tripod } from "../src/index.ts";
+import { meet } from "../src/gear/gear.ts";
 import { CORK } from "../src/gear/parts.ts";
 
 const near = (got: number, want: number, within = 1e-6) => assert.ok(Math.abs(got - want) <= within, `${got} is not ${want}`);
@@ -63,6 +64,18 @@ test("a clamp slides with what it holds", () => {
   const flask = new ConicalFlask(), clamp = new Stand().hold(flask, 0.1);
   clamp.position.y += 0.05;
   near(place(flask).y, 0.15);
+});
+
+test("every hole of a rack is open down to the hollow under it", () => {
+  for (const [size, radius] of [[20, 0.011], [70, 0.0165], [100, 0.0195]] as const) for (let place = 0; place < 6; place++) {
+    const rack = new TestTubeRack(size), spot = new Object3D();
+    rack.hold(spot, place);
+    const { x, y, z } = spot.position;
+    for (let turn = 0; turn < 12; turn++) {
+      const at = [x + 0.85 * radius * Math.cos(turn), z + 0.85 * radius * Math.sin(turn)], [first] = meet(rack, new Vector3(at[0], 0.2, at[1]), new Vector3(at[0], 0, at[1]));
+      assert.ok(0.2 - first < y + 0.006, `hole ${place} for ${size} mL is shut at ${0.2 - first}`);
+    }
+  }
 });
 
 test("a clamp for a tall item stays on the rod", () => {

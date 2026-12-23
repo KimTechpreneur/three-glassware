@@ -57,14 +57,14 @@ const design = remembered((size: Size) => {
   const radius = HOLES[size] / 2, material = wood(), { inner, deep } = boardOf(size);
   const places = Array.from({ length: PLACES }, (_, place) => across(size, place));
   const board = (depth: number, back: number) => {
-    const shape = slab(inner + 0.002, depth, 0.001);
+    const shape = slab(inner + 0.002, depth, 0.0015);
     shape.holes.push(...places.map((x) => hole(x, back, radius)));
     return grained(cut(shape, BOARD, material, 0.001));
   };
   const base = board(deep, -FRONT), shelf = board(deep - 2 * FRONT, 0);
   shelf.position.set(0, SHELF, FRONT);
   const ends = [-1, 1].map((side) => {
-    const foot = -HEIGHT / 2, end = grained(cut(plan([[foot, -deep / 2, 0.001], [-foot, -deep / 2, 0.012], [-foot, deep / 2, 0.012], [foot, deep / 2, 0.001]]), BOARD, material, 0.001));
+    const foot = -HEIGHT / 2, end = grained(cut(plan([[foot, -deep / 2, 0.0015], [-foot, -deep / 2, 0.012], [-foot, deep / 2, 0.012], [foot, deep / 2, 0.0015]]), BOARD, material, 0.001));
     end.rotation.z = Math.PI / 2;
     end.position.set((side * (inner + BOARD)) / 2 + BOARD / 2, HEIGHT / 2, 0);
     return end;
