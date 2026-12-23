@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { Quaternion, Vector3 } from "three";
 import { Burette } from "../burette.ts";
 import { TipVessel } from "../tip-vessel.ts";
 import type { Vessel } from "../vessel.ts";
@@ -111,8 +111,9 @@ export class Labels {
   /** Puts a button on its vessel and tells its state. */
   private describe(vessel: Vessel, button: HTMLElement, right: Vector3) {
     const { camera } = this.hands, { top, bottom, width } = new Outline(vessel), base = vessel.getWorldPosition(new Vector3());
+    const axis = new Vector3(0, 1, 0), forward = right.clone().cross(axis), across = axis.applyQuaternion(vessel.getWorldQuaternion(new Quaternion())).clone().cross(forward);
     const corners = [-1, 1].flatMap((side) => [top, bottom].map((height) =>
-      base.clone().addScaledVector(right, side * width).setY(base.y + height).project(camera)));
+      base.clone().addScaledVector(across, side * width).addScaledVector(axis, height).project(camera)));
     const [xs, ys] = [corners.map(({ x }) => 50 + 50 * x), corners.map(({ y }) => 50 - 50 * y)], percent = (value: number) => `${value.toFixed(1)}%`;
     const [left, upper] = [Math.min(...xs), Math.min(...ys)];
     Object.assign(button.style, { left: percent(left), top: percent(upper), width: percent(Math.max(...xs) - left), height: percent(Math.max(...ys) - upper) });

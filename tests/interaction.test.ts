@@ -552,6 +552,10 @@ test("the keyboard picks up, carries, pours and puts down, and says so", () => {
   assert.equal(says(), "Beaker over Flask. Arrow up pours");
   press("ArrowUp", 10);
   assert.equal(says(), "Beaker, 150 mL, pouring into Flask");
+  // The frame of the button goes along when the glass tips.
+  const middle = new Vector3(0, 0.05, 0).applyMatrix4(beaker.matrixWorld).project(hands.camera), { left, top, width, height } = button.style;
+  near(parseFloat(left) + parseFloat(width) / 2, 50 + 50 * middle.x, 2);
+  near(parseFloat(top) + parseFloat(height) / 2, 50 - 50 * middle.y, 2);
   go(3);
   assert.match(says(), /^Flask, \d+ mL$/);
   press("ArrowDown", 6);
