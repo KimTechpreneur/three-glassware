@@ -106,9 +106,9 @@ const look = (uniforms: Record<string, IUniform>) => shaded("precipitate", unifo
       deep = mix(deep, seen, weight);
       // Clumps catch the light on the side where the solid thins out.
       vec3 seat = drift(middle / weight), slope = vec3(lumps(seat + vec3(0.05, 0.0, 0.0)), lumps(seat + vec3(0.0, 0.05, 0.0)), lumps(seat + vec3(0.0, 0.0, 0.05))) - lumps(seat);
-      local = normalize(uRest * 0.5 - way * 1.3 - slope * mix(0.6, 2.3, ragged));
-      // Light finds its way through loose solid, most of all where there is little of it.
-      shade = 1.0 + mix(0.12, 0.6, ragged) * (smoothstep(0.3, 0.7, lumps(seat * 1.6)) - 0.5) + 0.35 * clear;
+      local = normalize(uRest * 0.5 - way * 1.3 - slope * mix(0.4, 1.0, ragged));
+      // Light finds its way through loose solid, most of all where there is little of it, so its hollows are never dark.
+      shade = 1.22 + mix(0.06, 0.2, ragged) * (smoothstep(0.3, 0.7, lumps(seat * 1.6)) - 0.5) + 0.15 * clear;
     }
     float taken = clear * bed * (1.0 - exp((found - most) * uHides)), share = taken / max(weight + taken, 1e-4);
     if (share > 0.0) {
@@ -116,7 +116,7 @@ const look = (uniforms: Record<string, IUniform>) => shaded("precipitate", unifo
       // Against the glass it faces the way the glass does.
       vec3 packed = found == 0.0 ? normalize(vec3(met.x, (radiusAt(met.y - 0.001) - radiusAt(met.y + 0.001)) * length(met.xz) / 0.002, met.z)) : normalize(uRest + 0.5 * bump);
       local = normalize(mix(local, packed, share));
-      shade = mix(shade, 0.89 + 0.22 * lumps(ASKEW * met * 170.0), share);
+      shade = mix(shade, 1.12 + 0.16 * lumps(ASKEW * met * 260.0), share);
       clear -= taken;
     }
     if (clear > 0.996) discard;
