@@ -86,12 +86,25 @@ test("the further it tips, the less it keeps", () => {
 
 test("colours mix by volume", () => {
   const flask = new ConicalFlask();
-  flask.color.set("#ff0000");
+  flask.color.set("#ffd400");
   flask.volume = 75;
-  flask.receive(25, new Color("#0000ff"));
-  near(flask.color.r, 0.75, 1e-9);
-  near(flask.color.b, 0.25, 1e-9);
+  flask.receive(25, new Color("#1565c0"));
   assert.equal(flask.volume, 100);
+  // Light goes through three parts of one and one part of the other.
+  const yellow = new Color("#ffd400"), blue = new Color("#1565c0");
+  near(flask.color.r, yellow.r ** 0.75 * blue.r ** 0.25, 1e-9);
+  near(flask.color.g, yellow.g ** 0.75 * blue.g ** 0.25, 1e-9);
+  near(flask.color.b, 0.002 ** 0.75 * blue.b ** 0.25, 1e-9);
+  assert.ok(flask.color.g > flask.color.r && flask.color.g > flask.color.b, "yellow and blue give green");
+});
+
+test("water thins a colour out, and more of the same colour changes nothing", () => {
+  const flask = new ConicalFlask(), red = new Color("#ff0000");
+  flask.receive(5, red);
+  flask.receive(5, red);
+  assert.equal(flask.color.getHexString(), "ff0000");
+  flask.receive(190, new Color("white"));
+  assert.ok(flask.color.g > 0.7 && flask.color.g < 0.8);
 });
 
 test("an empty vessel takes the colour that is poured in", () => {

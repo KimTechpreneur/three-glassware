@@ -6,6 +6,8 @@ import { levelOf, radiusAt, sine, surfaceArea, tiltLeft, volumeBelow, type Profi
 
 /** Thickness of the glass, in metres, for liquid that runs down the outside. */
 const GLASS_WALL = 0.0025;
+/** The least light that a colour lets through, the same as when it is drawn. Without it, no water could thin out a pure red. */
+const DARKEST = 0.002;
 
 export interface VesselEvents extends Object3DEventMap {
   /** The last of the liquid has left. */
@@ -40,6 +42,10 @@ export interface Jet {
   /** Whether a hanging drop stays when the flow stops. */
   clings: boolean;
 }
+
+/** Light through two liquids that share a vessel, when `share` of it is the second. */
+const through = (one: number, other: number, share: number) =>
+  (share < 1 && one !== other ? Math.max(one, DARKEST) ** (1 - share) * Math.max(other, DARKEST) ** share : other);
 
 /** A surface worked out for one volume and tilt, kept until either changes. */
 const unknown = () => ({ volume: -1, up: 0, level: NaN });
@@ -131,15 +137,15 @@ export abstract class Vessel extends Group<VesselEvents> {
   /** How fast liquid leaves now, in cm³ per second. */
   abstract get outflow(): number;
 
-  /** Adds liquid and returns what did not fit, in cm³. Contents mix, with plain liquid as water. Without any, colours mix by volume. */
+  /** Adds liquid and returns what did not fit, in cm³. Contents mix, with plain liquid as water. Without any, colours mix as light through both. */
   receive(cm3: number, color: Color, contents?: Contents) {
     if (!(cm3 > 0)) return 0;
-    const spare = this.capacity - this.volume;
-    this.made = this.made ? this.made.add(contents ?? cm3) : contents?.clone().add(this.volume);
+    const { volume, color: mine, capacity } = this, share = cm3 / (volume + cm3);
+    this.made = this.made ? this.made.add(contents ?? cm3) : contents?.clone().add(volume);
     if (this.made) this.tint(this.made);
-    else this.color.lerp(color, cm3 / (this.volume + cm3));
-    this.volume += cm3;
-    return Math.max(0, cm3 - spare);
+    else mine.setRGB(through(mine.r, color.r, share), through(mine.g, color.g, share), through(mine.b, color.b, share));
+    this.volume = volume + cm3;
+    return Math.max(0, volume + cm3 - capacity);
   }
 
   /** Takes out what leaves in `seconds` and returns it, in cm³. */

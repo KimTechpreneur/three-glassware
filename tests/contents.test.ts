@@ -51,7 +51,7 @@ test("plain coloured liquid has no contents and mixes by colour", () => {
   flask.color.set("white");
   for (let i = 0; i < 60; i++) pour.update(1 / 60);
   assert.deepEqual([beaker.contents, flask.contents], [undefined, undefined]);
-  near(flask.color.r, 20 / flask.volume);
+  near(flask.color.r, 0.002 ** (1 - 20 / flask.volume));
 });
 
 test("contents and plain water mix either way round", () => {
