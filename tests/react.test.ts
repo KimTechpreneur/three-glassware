@@ -36,7 +36,7 @@ function rig() {
   const scene = (pouring = true, source = true) => h(Fragment, null,
     // Ahead of both vessels, so their refs are empty when it first renders.
     pouring && h(Pour, { key: "pour", from: beaker, to: flask, ref: stream }),
-    source && h(Beaker, { key: "beaker", ref: beaker, defaultVolume: 150, color: "royalblue", position: [0.1, 0.174, 0], rotation: [0, 0, 1.2] }),
+    source && h(Beaker, { key: "beaker", ref: beaker, defaultVolume: 150, color: "royalblue", position: [0.117, 0.168, 0], rotation: [0, 0, 1.2] }),
     h(ConicalFlask, { key: "flask", ref: flask }));
   return { beaker, flask, stream, scene };
 }
@@ -154,7 +154,7 @@ test("a vessel that suspends arrives later and still gets poured into", async ()
     return h(ConicalFlask, { ref: flask });
   };
   const renderer = await render(h(Fragment, null,
-    h(Beaker, { ref: beaker, defaultVolume: 150, position: [0.1, 0.174, 0], rotation: [0, 0, 1.2] }),
+    h(Beaker, { ref: beaker, defaultVolume: 150, position: [0.117, 0.168, 0], rotation: [0, 0, 1.2] }),
     h(Suspense, { fallback: null }, h(Late)),
     h(Pour, { from: beaker, to: flask, ref: stream })));
   await frames(renderer, 0.5);
