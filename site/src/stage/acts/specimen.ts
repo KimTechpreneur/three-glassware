@@ -50,14 +50,10 @@ export class Specimen extends Act {
       this.pour = join(vessel, below);
       scene.add(this.pour);
     }
-    if (wall) {
-      wall.uniforms.pool.value.set(Math.min(0.02, height * 0.12), y + height * 0.08);
-      wall.uniforms.reach.value = height / 0.14;
-      wall.uniforms.edge.value = 0.9;
-      scene.add(wall);
-    }
+    const shot = { y, height, yaw: tips ? 0.12 : 0, pitch: tips ? pitch : 0 };
+    if (wall) scene.add(wall.behind(y, height, shot.yaw, shot.pitch));
     this.level();
-    this.direct(tips ? { y, height, pitch } : { y, height, pitch: 0, yaw: 0 });
+    this.direct(shot);
   }
 
   /** What it holds, in mL. A burette counts what lies above its last line. */

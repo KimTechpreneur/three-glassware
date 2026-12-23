@@ -1,14 +1,16 @@
 import { AdditiveBlending, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from "three";
-import { Shade, type Vessel } from "three-glassware";
+import { Shade } from "three-glassware";
 
 /** What the lamp adds to the colour of a dark and of a light page, as the screen shows it. */
 const DARK = new Vector3(0.26, 0.36, 0.35);
 const LIGHT = new Vector3(0.06, 0.055, 0.055);
 
-/** The bench: a pool of lamp light, and the shade of each vessel that stands in it. */
+/** The bench: a pool of lamp light, and the shade of each item that stands in it. */
 export class Bench extends Group {
   private readonly pool = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new ShaderMaterial({
     blending: AdditiveBlending,
+    // Only then does it come after the wall.
+    transparent: true,
     depthWrite: false,
     toneMapped: false,
     uniforms: { lamp: { value: DARK } },
@@ -26,11 +28,11 @@ export class Bench extends Group {
   }));
 
   /** `size` is the width of the light in metres. */
-  constructor(size: number, ...vessels: Vessel[]) {
+  constructor(size: number, ...items: ConstructorParameters<typeof Shade>[0][]) {
     super();
     this.pool.scale.setScalar(size);
     this.pool.renderOrder = -2;
-    this.add(this.pool, ...vessels.map((vessel) => new Shade(vessel)));
+    this.add(this.pool, ...items.map((item) => new Shade(item)));
   }
 
   set dark(dark: boolean) {

@@ -3,6 +3,8 @@ import type { Beaker } from "three-glassware";
 
 /** How far the wall is behind the glass, in metres. */
 const BEHIND = 0.09;
+/** The same for a single piece. Equipment is deeper than glass. */
+const FAR = 0.4;
 /** On a dark and on a light page: the light of the lamp, how much of the light on the page comes from it, and how bright coloured light is beside it. */
 const DARK = { lamp: new Color(0.085, 0.142, 0.138), share: 0, gather: 1 };
 const LIGHT = { lamp: new Color(0.62, 0.64, 0.63), share: 0.55, gather: 0.3 };
@@ -82,11 +84,21 @@ export class Wall extends Mesh<PlaneGeometry, ShaderMaterial> {
         }`,
     });
     this.position.z = -BEHIND;
-    this.renderOrder = -2;
+    this.renderOrder = -3;
     this.onBeforeRender = (renderer: WebGLRenderer) => {
       renderer.getClearColor(this.uniforms.page.value);
       this.uniforms.ratio.value = renderer.getPixelRatio();
     };
+  }
+
+  /** Lights a view of this height round a middle, and fades out before its edges. The angles are those of the camera, in radians. */
+  behind(y: number, height: number, yaw: number, pitch: number) {
+    const { pool, reach, edge } = this.uniforms;
+    pool.value.set(Math.min(0.02, height * 0.12) - FAR * Math.tan(yaw), y + height * 0.08 - FAR * Math.tan(pitch));
+    reach.value = height / 0.14;
+    edge.value = 0.9;
+    this.position.z = -FAR;
+    return this;
   }
 
   set dark(dark: boolean) {
