@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { fill, type Snippet, type Values } from "@/content/snippet.ts";
 import { cn } from "@/lib/utils.ts";
 import { useCopy } from "@/lib/use-copy.ts";
@@ -13,6 +13,9 @@ interface Props {
   className?: string;
 }
 
+/** React writes HTML again on every render, which would drop what a visitor has selected. This one waits for a change. */
+const Html = memo(({ html }: { html: string }) => <div dangerouslySetInnerHTML={{ __html: html }} />);
+
 /** Code in tabs. The numbers that a visitor changed stand out, and `Copy` takes them along. */
 export function CodePanel({ tabs, values = {}, className }: Props) {
   const names = Object.keys(tabs), [open, setOpen] = useState(names[0]), { copied, copy } = useCopy(() => fill(tabs[open].text, values));
@@ -24,7 +27,7 @@ export function CodePanel({ tabs, values = {}, className }: Props) {
       </div>
       {names.map((name) => (
         <TabPanel key={name} value={name} className="overflow-x-auto px-4 py-5 text-code focus-visible:-outline-offset-4">
-          <div dangerouslySetInnerHTML={{ __html: fill(tabs[name].html, values, (value) => `<b class="font-medium text-liquid-text">${value}</b>`) }} />
+          <Html html={fill(tabs[name].html, values, (value) => `<b class="font-medium text-liquid-text">${value}</b>`)} />
         </TabPanel>
       ))}
     </Tabs>
