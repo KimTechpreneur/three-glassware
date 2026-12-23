@@ -1,8 +1,8 @@
 import { DataTexture, Float32BufferAttribute, Group, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Mesh, type Object3D } from "three";
 import { remembered } from "../item.ts";
-import { fused, solid } from "../shapes.ts";
-import { Gear } from "./gear.ts";
-import { cut, hole, plan, slab } from "./parts.ts";
+import { fused } from "../shapes.ts";
+import { area, Gear } from "./gear.ts";
+import { cut, hole, plan, slab, spun } from "./parts.ts";
 
 /** Width of the holes in metres, for test tubes of each size in mL. A rolled rim has to pass. */
 const HOLES = { 20: 0.022, 70: 0.033, 100: 0.039 };
@@ -15,6 +15,8 @@ const HEIGHT = 0.114;
 const FLOOR = 0.005;
 /** How far the holes are in front of the middle. The pegs stand behind them. */
 const FRONT = 0.012;
+/** Width and depth of the board that the tubes stand in. */
+const boardOf = (size: Size) => ({ inner: PLACES * (HOLES[size] + 0.017) - 0.006, deep: HOLES[size] + 0.042 });
 const across = (size: Size, place: number) => (place - (PLACES - 1) / 2) * (HOLES[size] + 0.017);
 
 /** Pale beech, with uneven lines that run along the boards. */
@@ -52,30 +54,30 @@ function grained(part: Mesh, upright = false) {
 }
 
 const design = remembered((size: Size) => {
-  const radius = HOLES[size] / 2, material = wood(), inner = PLACES * (HOLES[size] + 0.017) - 0.006, deep = HOLES[size] + 0.042;
+  const radius = HOLES[size] / 2, material = wood(), { inner, deep } = boardOf(size);
   const places = Array.from({ length: PLACES }, (_, place) => across(size, place));
   const board = (depth: number, back: number) => {
-    const shape = slab(inner + 0.002, depth, 0.001);
+    const shape = slab(inner + 0.002, depth, 0.0015);
     shape.holes.push(...places.map((x) => hole(x, back, radius)));
     return grained(cut(shape, BOARD, material, 0.001));
   };
   const base = board(deep, -FRONT), shelf = board(deep - 2 * FRONT, 0);
   shelf.position.set(0, SHELF, FRONT);
   const ends = [-1, 1].map((side) => {
-    const foot = -HEIGHT / 2, end = grained(cut(plan([[foot, -deep / 2, 0.001], [-foot, -deep / 2, 0.012], [-foot, deep / 2, 0.012], [foot, deep / 2, 0.001]]), BOARD, material, 0.001));
+    const foot = -HEIGHT / 2, end = grained(cut(plan([[foot, -deep / 2, 0.0015], [-foot, -deep / 2, 0.012], [-foot, deep / 2, 0.012], [foot, deep / 2, 0.0015]]), BOARD, material, 0.001));
     end.rotation.z = Math.PI / 2;
     end.position.set((side * (inner + BOARD)) / 2 + BOARD / 2, HEIGHT / 2, 0);
     return end;
   });
   const hollows = places.flatMap((x) => {
-    const wide = radius + 0.0005, hollow = solid([[wide, BOARD - 0.0008], [wide, FLOOR, 0.0028], [0, FLOOR]], material), under = solid([[0, 0.0004], [wide, 0.0004]], material);
+    const wide = radius + 0.0005, hollow = spun([[wide, BOARD - 0.0008], [wide, FLOOR, 0.0028], [0, FLOOR]], material), under = spun([[0, 0.0004], [wide, 0.0004]], material);
     return [hollow, under].map((part) => {
       part.position.set(x, 0, FRONT);
       return grained(part);
     });
   });
   const pegs = places.map((x) => {
-    const peg = grained(solid([[0, 0.005], [0.004, 0.005], [0.004, 0.1, 0.0035], [0, 0.1]], material), true);
+    const peg = grained(spun([[0, 0.005], [0.004, 0.005], [0.004, 0.1, 0.0035], [0, 0.1]], material), true);
     peg.position.set(x, 0, 0.011 - deep / 2);
     return peg;
   });
@@ -84,11 +86,15 @@ const design = remembered((size: Size) => {
 
 /** A wooden rack for six test tubes of 20, 70 or 100 mL, with pegs behind them to dry six more. */
 export class TestTubeRack extends Gear {
+  override readonly top = BOARD;
+  override readonly surface;
   readonly size: Size;
 
   constructor(size: Size = 20) {
     super();
+    const { inner, deep } = boardOf(size);
     this.size = size;
+    this.surface = area(inner, deep);
     this.build(design(size).clone());
   }
 

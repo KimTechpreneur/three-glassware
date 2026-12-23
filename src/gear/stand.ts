@@ -1,12 +1,13 @@
 import { Box3, Group, Mesh, Shape, Vector2, Vector3, type Object3D } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { remembered } from "../item.ts";
-import { fused, solid } from "../shapes.ts";
-import { Gear, meet } from "./gear.ts";
-import { bar, CORK, cut, IRON, screw, slab, STEEL } from "./parts.ts";
+import { fused } from "../shapes.ts";
+import { area, Gear, meet } from "./gear.ts";
+import { bar, CORK, cut, IRON, screw, slab, spun, STEEL } from "./parts.ts";
 
 /** Plate of 210 by 130 mm and rod of 750 by 12 mm. The rod stands behind what is held, and a little to the right, so that the arm passes it. */
 const PLATE = 0.008;
+const SURFACE = { width: 0.13, deep: 0.21, z: -0.045 };
 const ROD = { x: 0.018, z: -0.125, radius: 0.006, height: 0.75 };
 /** Where the highest clamp still has the rod through all of its boss head. */
 const HIGHEST = ROD.height - 0.02;
@@ -26,7 +27,7 @@ function bow(radius: number, thick: number, back: number, front: number, tab = 0
   return shape;
 }
 
-const mirrored = (shape: Shape) => new Shape(shape.getPoints(24).map(({ x, y }) => new Vector2(-x, y)));
+const mirrored = (shape: Shape) => new Shape(shape.getPoints(12).map(({ x, y }) => new Vector2(-x, y)));
 
 /** Two equal parts, left and right, halfway up at height zero. */
 function pair(shape: Shape, tall: number, material: Mesh["material"]) {
@@ -87,10 +88,10 @@ function neckOf(item: Object3D) {
 }
 
 const stand = remembered(() => {
-  const plate = cut(slab(0.13, 0.21, 0.012), PLATE, IRON, 0.0015), rod = bar(ROD.radius, PLATE - 0.003, ROD.height);
-  const nut = solid([[0.005, PLATE - 0.001], [0.0115, PLATE - 0.001], [0.0115, PLATE + 0.006, 0.002], [0.005, PLATE + 0.006]], STEEL);
+  const plate = cut(slab(SURFACE.width, SURFACE.deep, 0.012), PLATE, IRON, 0.0015), rod = bar(ROD.radius, PLATE - 0.003, ROD.height);
+  const nut = spun([[0.005, PLATE - 0.001], [0.0115, PLATE - 0.001], [0.0115, PLATE + 0.006, 0.002], [0.005, PLATE + 0.006]], STEEL);
   // Between the rod and what is held, so that neither looks out of place.
-  plate.position.set(ROD.x / 2, 0, -0.045);
+  plate.position.set(ROD.x / 2, 0, SURFACE.z);
   for (const part of [rod, nut]) part.position.set(ROD.x, 0, ROD.z);
   return new Group().add(plate, fused(rod, nut));
 });
@@ -98,7 +99,8 @@ const stand = remembered(() => {
 /** A stand with a rod. Its origin is on the bench, right under what its clamps hold. */
 export class Stand extends Gear {
   /** Height of the plate, for something that stands on it. */
-  readonly top = PLATE;
+  override readonly top = PLATE;
+  override readonly surface = area(SURFACE.width, SURFACE.deep, ROD.x / 2, SURFACE.z);
 
   constructor() {
     super();

@@ -1,14 +1,15 @@
 import { Group, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three";
 import { remembered } from "../item.ts";
-import { RED, RUBBER, WHITE } from "../materials.ts";
-import { fused, solid } from "../shapes.ts";
+import { RED, WHITE } from "../materials.ts";
+import { fused } from "../shapes.ts";
 import { share } from "../tip-vessel.ts";
-import { Gear, meet } from "./gear.ts";
-import { BLACK, cut, knob, plan, slab } from "./parts.ts";
+import { area, Gear, meet } from "./gear.ts";
+import { BLACK, cut, knob, plan, printed, slab, spun } from "./parts.ts";
 
 /** Height of the plate, and width of the housing that carries it, in metres. */
 const TOP = 0.105;
 const WIDTH = 0.22;
+const PLATE = 0.18;
 /** The sloping panel in front, from its upper to its lower edge, as distance to the front and height. */
 const PANEL = { from: [0.11, 0.086], to: [0.205, 0.044] } as const;
 const SLOPE = Math.atan2(PANEL.from[1] - PANEL.to[1], PANEL.to[0] - PANEL.from[0]);
@@ -21,16 +22,23 @@ const FASTEST = 25;
 const BAR = { half: 0.0125, radius: 0.003, ring: 0.0035 };
 const BAR_NAME = "stirring bar";
 
-const CASE = new MeshStandardMaterial({ color: "#bcc1c7", roughness: 0.45 });
+const CASE = new MeshStandardMaterial({ color: "#9ba0a7", roughness: 0.3 });
 const LAMP = new MeshStandardMaterial({ color: "#5a1410", emissive: "#ff3a1c", emissiveIntensity: 0, roughness: 0.2 });
 
+/** Lays something that was made flat on the sloping panel. */
+function onPanel<Part extends Object3D>(part: Part) {
+  part.rotation.x = SLOPE;
+  part.position.set(0, (PANEL.from[1] + PANEL.to[1]) / 2, (PANEL.from[0] + PANEL.to[0]) / 2);
+  return part;
+}
+
 /** Marks round a knob, longer at both ends and in the middle. */
-const dial = (x: number, material: MeshStandardMaterial) => Array.from({ length: 11 }, (_, i) => {
-  const turn = TURN * (1 - i / 5), long = i % 5 ? 0.003 : 0.0055, mark = cut(slab(0.0011, long, 0.0003), 0.0004, material, 0.0001), away = 0.0235 + long / 2;
+const dial = (x: number, material: MeshStandardMaterial) => onPanel(fused(...Array.from({ length: 11 }, (_, i) => {
+  const turn = TURN * (1 - i / 5), long = i % 5 ? 0.003 : 0.0055, mark = printed(0.0011, long, material), away = 0.0235 + long / 2;
   mark.rotation.y = turn;
   mark.position.set(x - Math.sin(turn) * away, 0.0014, -Math.cos(turn) * away);
   return mark;
-});
+})));
 
 const design = remembered(() => {
   const side = plan([[-0.105, 0.004, 0.006], [0.225, 0.004, 0.006], [0.225, 0.036, 0.008], [...PANEL.to, 0.012], [...PANEL.from, 0.012], [-0.105, 0.086, 0.008]]);
@@ -38,12 +46,12 @@ const design = remembered(() => {
   // From lying flat to standing on its edge.
   box.rotation.set(Math.PI / 2, -Math.PI / 2, 0, "YXZ");
   box.position.x = WIDTH / 2;
-  const skirt = cut(slab(0.168, 0.168, 0.008), 0.013, BLACK), plate = cut(slab(0.18, 0.18, 0.01), 0.008, WHITE, 0.0016);
+  const skirt = cut(slab(0.168, 0.168, 0.008), 0.013, BLACK), plate = cut(slab(PLATE, PLATE, 0.01), 0.008, WHITE, 0.0016);
   skirt.position.y = 0.0855;
   plate.position.y = TOP - 0.008;
-  const target = solid([[0.0512, TOP + 0.0001], [0.0503, TOP + 0.0001]], CASE), panel = new Group();
+  const target = spun([[0.0512, TOP + 0.0001], [0.0503, TOP + 0.0001]], CASE), panel = onPanel(cut(slab(0.2, 0.086, 0.006), 0.0012, BLACK, 0.0004));
   const feet = [-1, 1].flatMap((x) => [-0.085, 0.2].map((z) => {
-    const foot = solid([[0, 0], [0.008, 0, 0.0008], [0.009, 0.005], [0, 0.005]], RUBBER);
+    const foot = spun([[0, 0], [0.008, 0, 0.0008], [0.009, 0.005], [0, 0.005]], BLACK);
     foot.position.set(x * 0.09, 0, z);
     return foot;
   }));
@@ -52,20 +60,17 @@ const design = remembered(() => {
     turned.position.set(x, 0.001, 0);
     return turned;
   });
-  const lamp = new Mesh(solid([[0, 0], [0.0032, 0], [0.003, 0.0016, 0.001], [0, 0.0026]], LAMP).geometry, LAMP);
-  lamp.position.set(0, 0.0008, 0);
+  const lamp = spun([[0, 0], [0.0032, 0], [0.003, 0.0016, 0.001], [0, 0.0026]], LAMP);
+  lamp.position.y = 0.0008;
   heat.name = "heat";
   stir.name = "stir";
   lamp.name = "lamp";
-  panel.rotation.x = SLOPE;
-  panel.position.set(0, (PANEL.from[1] + PANEL.to[1]) / 2, (PANEL.from[0] + PANEL.to[0]) / 2);
-  panel.add(cut(slab(0.2, 0.086, 0.006), 0.0012, BLACK, 0.0004), fused(...dial(-APART, RED)), fused(...dial(APART, WHITE)), heat, stir, lamp);
-  return new Group().add(box, skirt, plate, target, fused(...feet), panel);
+  return new Group().add(fused(box, target), fused(skirt, panel, ...feet), fused(plate, dial(APART, WHITE)), dial(-APART, RED), onPanel(new Group().add(heat, stir, lamp)));
 });
 
 const stirringBar = remembered(() => {
   const { half, radius, ring } = BAR;
-  const bar = solid([[0, -half], [radius, -half, 0.0026], [radius, -0.0016, 0.0004], [ring, -0.0011, 0.0004], [ring, 0.0011, 0.0004], [radius, 0.0016, 0.0004], [radius, half, 0.0026], [0, half]], RED);
+  const bar = spun([[0, -half], [radius, -half, 0.0026], [radius, -0.0016, 0.0004], [ring, -0.0011, 0.0004], [ring, 0.0011, 0.0004], [radius, 0.0016, 0.0004], [radius, half, 0.0026], [0, half]], RED);
   bar.rotation.z = Math.PI / 2;
   const whole = new Group().add(bar);
   whole.name = BAR_NAME;
@@ -82,7 +87,8 @@ function floorOf(item: Object3D, off: number) {
 /** A hotplate that stirs. What it holds gets a stirring bar, if the bar fits. */
 export class Hotplate extends Gear {
   /** Height of the plate. */
-  readonly top = TOP;
+  override readonly top = TOP;
+  override readonly surface = area(PLATE, PLATE);
   private readonly lamp: MeshStandardMaterial;
   private bar = stirringBar().clone();
   private readonly shares = { heat: 0, stir: 0 };

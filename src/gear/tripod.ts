@@ -3,9 +3,9 @@ import {
 } from "three";
 import { RUBBER } from "../materials.ts";
 import { remembered } from "../item.ts";
-import { fused, solid } from "../shapes.ts";
-import { Gear } from "./gear.ts";
-import { bar, cut, slab, STEEL } from "./parts.ts";
+import { fused } from "../shapes.ts";
+import { area, Gear } from "./gear.ts";
+import { bar, cut, slab, spun, STEEL } from "./parts.ts";
 
 /** Height of the ring, half its inner and outer width, and how thick it is, in metres. */
 const RING = { top: 0.21, inner: 0.06, outer: 0.075, thick: 0.004 };
@@ -40,7 +40,7 @@ const wires = remembered(() => {
 
 const design = remembered(() => {
   const { top, inner, outer, thick } = RING, middle = (inner + outer) / 2, low = top - thick, lean = Math.atan((FOOT - middle) / low), length = low / Math.cos(lean);
-  const ring = solid([[middle, low], [outer, low, 0.001], [outer, top, 0.001], [inner, top, 0.001], [inner, low, 0.001], [middle, low]], STEEL);
+  const ring = spun([[middle, low], [outer, low, 0.001], [outer, top, 0.001], [inner, top, 0.001], [inner, low, 0.001], [middle, low]], STEEL);
   const place = (part: Mesh, turn: number) => {
     part.rotation.set(0, turn, lean, "YXZ");
     part.position.set(Math.cos(turn) * middle, low, -Math.sin(turn) * middle);
@@ -49,7 +49,7 @@ const design = remembered(() => {
   const turns = [0.5, 0.5 + 2 / 3, 0.5 + 4 / 3].map((half) => half * Math.PI);
   const legs = turns.map((turn) => place(bar(0.004, 0.002 - length, 0.001), turn));
   // A leaning foot reaches a little lower than its middle.
-  const sole = 0.0004 - length, feet = turns.map((turn) => place(solid([[0, sole], [0.0062, sole, 0.0015], [0.0056, 0.014 - length, 0.001], [0.0038, 0.014 - length]], RUBBER), turn));
+  const sole = 0.0004 - length, feet = turns.map((turn) => place(spun([[0, sole], [0.0062, sole, 0.0015], [0.0056, 0.014 - length, 0.001], [0.0038, 0.014 - length]], RUBBER), turn));
   const sheet = new Mesh(new PlaneGeometry(GAUZE.width, GAUZE.width).rotateX(-Math.PI / 2), wires());
   sheet.position.y = GAUZE.y;
   // Before the glass that stands on it.
@@ -58,7 +58,7 @@ const design = remembered(() => {
   hem.holes.push(slab(GAUZE.width - 0.007, GAUZE.width - 0.007, 0.001));
   const edge = cut(hem, 0.0014, STEEL, 0.0004);
   edge.position.y = GAUZE.y - 0.0006;
-  const { radius, thick: out } = CENTRE, centre = solid([[0, -out], [radius, -out, out], [radius, out, out], [0, out]], CERAMIC);
+  const { radius, thick: out } = CENTRE, centre = spun([[0, -out], [radius, -out, out], [radius, out, out], [0, out]], CERAMIC);
   centre.position.y = GAUZE.y;
   return new Group().add(fused(ring, edge, ...legs), fused(...feet), sheet, centre);
 });
@@ -66,7 +66,8 @@ const design = remembered(() => {
 /** A tripod with a wire gauze on it, high enough for a burner underneath. */
 export class Tripod extends Gear {
   /** Height of the gauze. */
-  readonly top = TOP;
+  override readonly top = TOP;
+  override readonly surface = area(GAUZE.width, GAUZE.width);
 
   constructor() {
     super();
