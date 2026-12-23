@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Footer } from "@/components/footer.tsx";
 import { Gauge } from "@/components/gauge.tsx";
 import { Nav } from "@/components/nav.tsx";
@@ -25,17 +25,18 @@ export function Home() {
       <main id="page">
         <div className="page">
           <Hero />
-          <Pour />
-          <RealSize rail={rail} />
-          <ShelfSection />
-          <Titration />
+          {/* React wakes the page one boundary at a time, so nobody waits for all of it. */}
+          <Suspense><Pour /></Suspense>
+          <Suspense><RealSize rail={rail} /></Suspense>
+          <Suspense><ShelfSection /></Suspense>
+          <Suspense><Titration /></Suspense>
         </div>
-        <Light rail={rail} />
+        <Suspense><Light rail={rail} /></Suspense>
         <div className="page">
-          <OneNumber />
-          <Scenes />
-          <Questions />
-          <Ending />
+          <Suspense><OneNumber /></Suspense>
+          <Suspense><Scenes /></Suspense>
+          <Suspense><Questions /></Suspense>
+          <Suspense><Ending /></Suspense>
         </div>
       </main>
       <Footer />
