@@ -2,6 +2,7 @@ import { Euler, MathUtils, Quaternion, Vector3 } from "three";
 import { TipVessel } from "../tip-vessel.ts";
 import type { Jet, Vessel } from "../vessel.ts";
 import { GRAVITY } from "../water.ts";
+import { Ground, holderOf } from "./ground.ts";
 import { Outline } from "./outline.ts";
 import { Spring } from "./spring.ts";
 
@@ -12,6 +13,9 @@ const GAP = 0.004;
 /** The most it leans with speed, and the most it tips, in radians. */
 const LEAN = 0.12;
 const MOST = 2;
+/** What stands this far off the bench and all surfaces, in metres, is held some other way. It goes back there from this close. */
+const OFF = 0.002;
+const HOME = 0.02;
 /** Less tilt than this counts as upright. */
 const UPRIGHT = 0.12;
 /** Fastest flow that a hand asks for, in cm³ per second, and the radius in metres of a mouth that gets it. Narrower ones get less. */
@@ -71,6 +75,11 @@ export class Carry {
   private readonly leanX = new Spring(0);
   private readonly leanZ = new Spring(0);
   private readonly facing: number;
+  private readonly ground: Ground;
+  /** Where it was held some other way, such as in a rack, by a clamp or on a shelf. */
+  private readonly home?: Vector3;
+  /** It is down in a hole of its gear, so it can only go straight up. */
+  boxed = false;
   /** Vessels it stood inside of when it was taken, such as a flask round the jet of a burette. */
   private readonly inside: Vessel[];
   /** From the vessel below towards this one. */
@@ -90,6 +99,10 @@ export class Carry {
     [this.x, this.y, this.z, this.yaw, this.tilt] = [at.x, at.y, at.z, turned.y, turned.z].map((value) => new Spring(value));
     this.facing = turned.y;
     this.landing = at.clone();
+    this.ground = new Ground(vessel, room.bench);
+    const off = (at.y - this.ground.floor(this.outline, at)) / this.outline.unit;
+    if (Math.abs(off) > OFF) this.home = at;
+    this.boxed = off < -OFF;
     this.inside = [];
     this.inside = this.neighbours(room).filter((near) => this.short(near, this.y.value) > 0).map((near) => near.vessel);
   }
@@ -105,6 +118,32 @@ export class Carry {
   follow(at: Vector3, bench: number) {
     this.want.copy(at).setY(Math.max(at.y, bench - this.outline.bottom) + LIFT * this.outline.unit);
   }
+
+  /** Where the hand has it, clear of what is below. */
+  get goal() {
+    const { want } = this;
+    return this.boxed && !this.leaves(want) ? want : want.clone().setY(Math.max(want.y, this.skim));
+  }
+
+  /** The hand has not left the rack, clamp or shelf yet. Let go there, it goes back. */
+  get atHome() {
+    const { want, home, outline: { unit } } = this;
+    return !!home && level(want, home) < HOME * unit && want.y > home.y - HOME * unit;
+  }
+
+  /** How high the hand lifts it off what is below. */
+  get lifted() { return this.goal.y - this.ground.floor(this.outline, this.want); }
+
+  /** Moves the hand by `way`, just above what is there. */
+  shift(way: Vector3) {
+    this.want.add(way);
+    this.want.y = this.skim;
+  }
+
+  private get skim() { return this.ground.floor(this.outline, this.want) + LIFT * this.outline.unit; }
+
+  /** Whether the way to a place leads out of the hole it is in. */
+  private leaves(to: Vector3) { return level(to, this.home!) > (HOME / 4) * this.outline.unit; }
 
   letGo() {
     this.held = false;
@@ -140,15 +179,17 @@ export class Carry {
       this.steady = Math.hypot(x.value - to.x, y.value - to.y, z.value - to.z) < 0.005 * unit;
       this.ready ||= this.steady && this.over === this.aim;
     } else {
-      this.landing = this.free(this.want.clone().setY(rest), near);
-      to = this.held ? this.want : this.landing;
+      this.landing = this.free(near);
+      to = this.held ? this.goal : this.landing;
       if (!this.held) fall = 0.5;
     }
-    x.toward(to.x, rate, seconds);
+    const next = this.ready ? to : this.ground.around(this.outline, before, to);
+    x.toward(next.x, rate, seconds);
     y.toward(this.ready ? to.y : this.hop(to, near), rate * fall, seconds);
-    z.toward(to.z, rate, seconds);
+    z.toward(next.z, rate, seconds);
     yaw.toward(yaw.value + turn(yaw.value, facing), rate / 2, seconds);
-    if (!this.ready && tilt.value < UPRIGHT) this.keepClear(near, before);
+    if (this.home) this.climb(to, this.home);
+    if (!this.boxed && !this.ready && tilt.value < UPRIGHT) this.keepClear(near, before);
     if (y.value < rest) y.stopAt(rest);
 
     const speed = Math.hypot(x.speed, z.speed) / unit;
@@ -157,13 +198,34 @@ export class Carry {
     this.leanX.toward(x.speed * share, 14, seconds);
     this.leanZ.toward(z.speed * share, 14, seconds);
 
-    this.landed = !this.held && !this.over && y.value - rest < 1e-4 * unit && speed < 2e-3 && Math.abs(turn(yaw.value, facing)) < 2e-3;
+    this.landed = !this.held && !this.over && Math.abs(y.value - this.landing.y) < 1e-4 * unit && speed < 2e-3 && Math.abs(turn(yaw.value, facing)) < 2e-3;
     if (this.landed) {
-      y.stopAt(rest);
+      y.stopAt(this.landing.y);
       yaw.stopAt(facing);
       for (const spring of [tilt, this.leanX, this.leanZ]) spring.stopAt(0);
     }
     this.place();
+  }
+
+  /** Hands it to the gear that it stands on, so that it goes along with it and its shadow falls there. */
+  settle() {
+    const { vessel, landing } = this, holder = holderOf(vessel);
+    if (landing === this.home) return;
+    const gear = this.ground.carrier(this.outline, landing) || undefined;
+    let last = holder;
+    while (last && holderOf(last)) last = holderOf(last);
+    if (gear !== (holder ?? undefined)) (gear ?? last?.parent)?.attach(vessel);
+  }
+
+  /** Straight up out of a hole, and straight down into it again. */
+  private climb(to: Vector3, home: Vector3) {
+    const { x, y, z, ground, outline } = this, top = ground.floor(outline, home), down = to === home;
+    if (home.y > top) return;
+    if (this.boxed || (down && level(new Vector3(x.value, 0, z.value), home) < 1e-3 * outline.unit)) {
+      x.stopAt(home.x);
+      z.stopAt(home.z);
+      this.boxed = down || y.value < top;
+    }
   }
 
   private neighbours({ vessels }: Room): Neighbour[] {
@@ -189,7 +251,8 @@ export class Carry {
     // Higher up it comes closer to the axis below, so what it needs is worked out twice.
     for (let step = 0; step < 18; step++) {
       const at = this.lipOver(over, (step % 9) * (MOST / 8), bench);
-      this.raise += this.blocked(at.addScaledVector(this.away, this.aside(at, over)), others);
+      at.addScaledVector(this.away, this.aside(at, over));
+      this.raise += Math.max(this.blocked(at, others), this.sunk(at));
     }
     this.yaw.value = yaw;
   }
@@ -204,6 +267,15 @@ export class Carry {
       if (shape.above(low) > apart) raise = Math.max(raise, shape.topAt(apart) - low);
     }
     return raise;
+  }
+
+  /** The same for the gear below. */
+  private sunk(at: Vector3) {
+    const { axis, outline: { slices, unit } } = this, lying = Math.sqrt(Math.max(0, 1 - axis.y ** 2)), gap = GAP * unit;
+    return Math.max(...slices.map(({ height, radius }) => {
+      const middle = at.clone().addScaledVector(axis, height);
+      return this.ground.sunk(middle.setY(middle.y - radius * lying - gap), radius + gap);
+    }));
   }
 
   /** Its long axis as it is placed now. */
@@ -248,19 +320,29 @@ export class Carry {
     return low * Math.min(1, pull / READY);
   }
 
-  /** The nearest place on the bench with room for it. */
-  private free(at: Vector3, near: Neighbour[]) {
+  /** The nearest place with room for it, on the bench or on gear. */
+  private free(near: Neighbour[]) {
+    const { ground, outline, want, home } = this, { unit } = outline;
+    if (home && this.atHome && !near.some(({ at, shape }) => outline.spacing(shape, home.y - at.y) > level(home, at))) return home;
     // It has to come straight down there, so its widest part may meet any part of the other one that is higher.
-    const taken = near.map(({ at: spot, shape }) => {
-      const meets = this.outline.slices.map(({ height, radius }) => (shape.above(at.y + height - spot.y) && radius + shape.above(at.y + height - spot.y)));
-      return { at: spot, apart: Math.max(...meets) + GAP * shape.unit };
+    const gaps = new Map<number, number[]>(), measure = (y: number) => near.map(({ at, shape }) => {
+      const meets = outline.slices.map(({ height, radius }) => (shape.above(y + height - at.y) && radius + shape.above(y + height - at.y)));
+      return Math.max(...meets) + GAP * shape.unit;
     });
-    const spot = at.clone(), blocked = (place: Vector3) => taken.find((other) => level(place, other.at) < other.apart - 1e-6);
-    for (let round = 0, other = blocked(spot); other && round < 8; round++, other = blocked(spot)) spot.add(out(spot, other.at).multiplyScalar(other.apart - level(spot, other.at)));
+    /** The other vessel that is in the way, and how far to go. */
+    const blocked = (spot: Vector3) => {
+      const y = spot.y = ground.floor(outline, spot), apart = gaps.get(y) ?? measure(y);
+      gaps.set(y, apart);
+      const i = near.findIndex(({ at }, i) => level(spot, at) < apart[i] - 1e-6);
+      return i < 0 ? undefined : out(spot, near[i].at).multiplyScalar(apart[i] - level(spot, near[i].at));
+    };
+    let spot = ground.settle(outline, want);
+    for (let round = 0, way = blocked(spot); way && round < 8; round++, way = blocked(spot)) spot = ground.settle(outline, spot.add(way));
     // Shoved to and fro between two others, so look round about.
-    for (let far = 0.01; blocked(spot) && far < 1; far += 0.01) {
-      for (let turned = 0; blocked(spot) && turned < Math.PI * 2; turned += Math.PI / 8) {
-        spot.copy(at).add(new Vector3(Math.cos(turned), 0, Math.sin(turned)).multiplyScalar(far * this.outline.unit));
+    const taken = () => blocked(spot) || ground.carrier(outline, spot) === false;
+    for (let far = 0.01; taken() && far < 1; far += 0.01) {
+      for (let turned = 0; taken() && turned < Math.PI * 2; turned += Math.PI / 8) {
+        spot.copy(want).add(new Vector3(Math.cos(turned), 0, Math.sin(turned)).multiplyScalar(far * unit));
       }
     }
     return spot;
@@ -270,6 +352,10 @@ export class Carry {
   private hop(to: Vector3, near: Neighbour[]) {
     const { x: { value: x }, z: { value: z }, outline } = this, dx = to.x - x, dz = to.z - z, far = dx * dx + dz * dz;
     let height = to.y;
+    if (!this.boxed || this.leaves(to)) for (let share = 0; share < 1; share += 1 / 8) {
+      const floor = this.ground.floor(outline, new Vector3(x + dx * share, 0, z + dz * share));
+      if (floor > to.y + 1e-6) height = Math.max(height, floor + GAP * outline.unit);
+    }
     for (const { vessel, at, shape } of near) {
       const along = far ? ((at.x - x) * dx + (at.z - z) * dz) / far : 0;
       if (vessel instanceof TipVessel) continue;
@@ -284,12 +370,19 @@ export class Carry {
     return this.outline.spacing(shape, height - at.y) - Math.hypot(this.x.value - at.x, this.z.value - at.z);
   }
 
-  /** Slides along its neighbours instead of going through them. `before` is where it was one step ago. */
+  /** Slides along its neighbours and the gear instead of going through them. `before` is where it was one step ago. */
   private keepClear(near: Neighbour[], before: Vector3) {
-    const { x, y, z } = this, meets = (limit = 1e-4) => near.find((other) => this.short(other, y.value) > limit * other.shape.unit);
+    const { x, y, z, ground, outline } = this, here = () => new Vector3(x.value, y.value, z.value);
+    const meets = (limit = 1e-4) => near.find((other) => this.short(other, y.value) > limit * other.shape.unit);
+    const touches = () => {
+      const other = meets();
+      return other ? { side: out(here(), other.at), short: this.short(other, y.value) } : ground.hit(outline, here());
+    };
+    const floor = ground.floor(outline, here());
+    if (y.value < floor && before.y > floor - 1e-4) y.stopAt(floor);
     // A lot of overlap on the way down means that it came down on something.
     if (y.value < before.y && meets(2 * GAP)) y.stopAt(before.y);
-    for (let round = 0, other = meets(); other; round++, other = meets()) {
+    for (let round = 0, hit = touches(); hit; round++, hit = touches()) {
       if (round === 12) {
         // No way out to the side, so it stays there and climbs out.
         this.wedged = true;
@@ -298,7 +391,7 @@ export class Carry {
         if (y.value < before.y) y.stopAt(before.y);
         return;
       }
-      const side = out(new Vector3(x.value, 0, z.value), other.at), into = Math.min(0, x.speed * side.x + z.speed * side.z), short = this.short(other, y.value);
+      const { side, short } = hit, into = Math.min(0, x.speed * side.x + z.speed * side.z);
       x.value += side.x * short;
       z.value += side.z * short;
       x.speed -= side.x * into;

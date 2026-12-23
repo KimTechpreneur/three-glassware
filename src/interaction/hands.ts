@@ -128,6 +128,7 @@ export class Hands extends Group<HandsEvents> {
       const { ready } = carry;
       for (let left = Math.min(seconds, 0.1); left > 1e-6; left -= STEP) carry.update(Math.min(left, STEP), room);
       if (carry.ready && !ready) this.dispatchEvent({ type: "aim", vessel, below: carry.over! });
+      if (carry.landed) carry.settle();
       marks.update(carry, seconds);
       if (carry.landed || !room.vessels.includes(vessel)) this.forget(vessel);
     }
@@ -165,9 +166,10 @@ export class Hands extends Group<HandsEvents> {
     if (right && over && !ready) return;
     if (over && right) {
       const { x, z } = over.getWorldPosition(new Vector3());
-      want.set(x, want.y, z).addScaledVector(across, right * 1.5 * (outline.width + new Outline(over).width));
+      want.set(x, want.y, z);
+      carry.shift(across.multiplyScalar(right * 1.5 * (outline.width + new Outline(over).width)));
     } else if (over) carry.pull = MathUtils.clamp(carry.pull + up * NOTCH, 0, 1);
-    else want.addScaledVector(across, right * PACE * outline.unit).addScaledVector(UP.clone().cross(across), up * PACE * outline.unit);
+    else carry.shift(across.clone().multiplyScalar(right).addScaledVector(UP.clone().cross(across), up).multiplyScalar(PACE * outline.unit));
   }
 
   /** What Enter does: picks a vessel up or puts it down, closes a tap or opens it to single drops. */
@@ -314,16 +316,17 @@ export class Hands extends Group<HandsEvents> {
   }
 
   /** The vessel that a carried one is brought over, judged by what the screen shows. */
-  private below(carry: Carry, { bench, vessels, right }: Room, byKeys: boolean) {
+  private below(carry: Carry, { vessels, right }: Room, byKeys: boolean) {
+    if (carry.boxed || carry.atHome) return;
     const { width, height } = this.canvas.getBoundingClientRect(), steep = Math.abs(this.camera.getWorldDirection(new Vector3()).y);
     const onScreen = (point: Vector3) => new Vector2(width / 2, height / 2).multiply(point.clone().project(this.camera) as unknown as Vector2);
-    const { want, outline } = carry, { unit } = outline, lifted = (want.y + outline.bottom - bench) / unit, rim = onScreen(want.clone().setY(want.y + outline.top)), away = UP.clone().cross(right);
+    const { goal, outline } = carry, { unit } = outline, lifted = carry.lifted / unit, rim = onScreen(goal.clone().setY(goal.y + outline.top)), away = UP.clone().cross(right);
     let best: Vessel | undefined, least = Infinity;
     for (const vessel of vessels) {
       const other = this.carries.get(vessel)?.carry, shape = new Outline(vessel), mouth = vessel.getMouth(new Vector3());
       // One that tips itself, or that is on its way down, is no place to pour into. Neither is one with a funnel or a tip in its mouth.
       if (vessel === carry.vessel || squeezed(vessel) || other?.over || other?.held === false || vessels.some((above) => standsIn(above, vessel))) continue;
-      const deep = Math.abs(want.clone().sub(mouth).dot(away)), at = onScreen(mouth), metre = onScreen(mouth.clone().addScaledVector(right, 0.01)).distanceTo(at) * 100;
+      const deep = Math.abs(goal.clone().sub(mouth).dot(away)), at = onScreen(mouth), metre = onScreen(mouth.clone().addScaledVector(right, 0.01)).distanceTo(at) * 100;
       const there = carry.aim === vessel, rise = (rim.y - at.y) / metre / unit;
       // Side by side on the bench, two vessels have to overlap. Once lifted, it is enough to come near.
       // Once there, it takes a larger move to leave, and more so while it pours, as a hand that goes up drifts sideways too.

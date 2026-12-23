@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CylinderGeometry, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, ShaderMaterial, Vector3, type Camera } from "three";
+import { CylinderGeometry, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, Scene, ShaderMaterial, Vector3, type Camera } from "three";
 import { calm, Element } from "./page.ts";
 import {
-  Beaker, Burette, ConicalFlask, Dropper, Funnel, Hands, MeasuringCylinder, OpenVessel, PetriDish, Pipette, ReagentBottle, RoundBottomFlask, SeparatingFunnel,
-  TestTube, VolumetricFlask, WatchGlass, type HandsEvents, type Vessel,
+  Beaker, BunsenBurner, Burette, ConicalFlask, Dropper, Funnel, Hands, Hotplate, MeasuringCylinder, OpenVessel, PetriDish, Pipette, ReagentBottle, RoundBottomFlask,
+  SeparatingFunnel, Stand, TestTube, TestTubeRack, Tripod, VolumetricFlask, WatchGlass, type HandsEvents, type Vessel,
 } from "../src/index.ts";
 import { Outline } from "../src/interaction/outline.ts";
 import { Spring } from "../src/interaction/spring.ts";
+import type { Gear } from "../src/gear/gear.ts";
 import { GLASS } from "../src/materials.ts";
 
 const near = (got: number, want: number, within: number) => assert.ok(Math.abs(got - want) <= within, `${got} is not ${want}`);
@@ -601,4 +602,160 @@ test("dispose lets go and stops listening", () => {
   assert.equal(canvas.style.cursor, "");
   point("pointerdown", at(-0.05, 0.03, 0.03));
   assert.deepEqual(heard, ["grab", "release"]);
+});
+
+/** How far the corners of a piece of gear reach into a vessel, in metres. */
+function sunk(vessel: Vessel, gear: Gear) {
+  const { bottom, slices } = new Outline(vessel), corner = new Vector3();
+  vessel.updateWorldMatrix(true, false);
+  let most = 0;
+  for (const mesh of gear.meshes) {
+    const { position } = mesh.geometry.attributes;
+    for (let i = 0; i < position.count; i++) {
+      vessel.worldToLocal(corner.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld));
+      const slice = slices[Math.floor((corner.y - bottom) / 0.004)];
+      if (corner.y > bottom && slice) most = Math.max(most, Math.min(slice.radius - Math.hypot(corner.x, corner.z), corner.y - bottom));
+    }
+  }
+  return most;
+}
+
+/** A piece of gear in the middle of a scene with the beaker to its right, moved with the keys. */
+function bench(gear: Gear, vessel: Vessel = new Beaker()) {
+  const setup = lab({ others: [vessel] }), scene = new Scene().add(gear, setup.beaker, setup.flask, vessel);
+  setup.beaker.position.set(0, 0, 1);
+  setup.flask.position.set(0.3, 0, 1);
+  scene.updateMatrixWorld(true);
+  const where = () => vessel.getWorldPosition(new Vector3());
+  /** Moves it by a number of key presses, and hands back the deepest it was in the gear. */
+  const walk = (right: number, up = 0) => {
+    let deepest = 0;
+    for (let i = 0; i < Math.max(Math.abs(right), Math.abs(up)); i++) {
+      setup.hands.nudge(vessel, Math.sign(right), Math.sign(up));
+      for (let frame = 0; frame < 6; frame++) {
+        setup.hands.update(1 / 60);
+        deepest = Math.max(deepest, sunk(vessel, gear));
+      }
+    }
+    setup.run(0.6);
+    return deepest;
+  };
+  const drop = () => {
+    setup.hands.release(vessel);
+    setup.run(2);
+    return where();
+  };
+  return { ...setup, scene, vessel, where, walk, drop };
+}
+
+test("a vessel let go over gear stands on its surface, elsewhere on the bench, and never in the gear", () => {
+  for (const Kind of [Hotplate, Tripod, Stand, TestTubeRack, BunsenBurner]) {
+    const stood = new Set<string>();
+    for (const steps of [6, 10, 14, 17, 20, 23, 26, 34]) {
+      const gear = new Kind(), { vessel, scene, walk, drop } = bench(gear), { top, surface } = gear as Gear;
+      vessel.position.x = 0.3;
+      const deepest = walk(-steps), { x, y, z } = drop(), on = top !== undefined && y > 0.004;
+      assert.ok(deepest < 0.003, `${Kind.name} is ${deepest} into the beaker after ${steps} steps`);
+      assert.ok(sunk(vessel, gear) < 0.001, `${Kind.name} is in the beaker that was let go after ${steps} steps`);
+      near(y, on ? top : 0, 1e-6);
+      assert.equal(vessel.parent, on ? gear : scene, `${Kind.name} after ${steps} steps`);
+      if (on) assert.ok(x - 0.03 > surface!.min.x && x + 0.03 < surface!.max.x && z - 0.03 > surface!.min.y && z + 0.03 < surface!.max.y, `${Kind.name}: ${x} is over the edge`);
+      stood.add(on ? "gear" : "bench");
+    }
+    // The shelf of a rack covers its board, and a burner has no surface.
+    assert.deepEqual([...stood].sort(), Kind === TestTubeRack || Kind === BunsenBurner ? ["bench"] : ["bench", "gear"], Kind.name);
+  }
+});
+
+test("a flask comes off a hotplate and goes back on to it", () => {
+  const plate = new Hotplate(), flask = new ConicalFlask(), { scene, where, walk, drop } = bench(plate, flask);
+  plate.hold(flask);
+  walk(-16);
+  near(drop().y, 0, 1e-6);
+  assert.equal(flask.parent, scene);
+  walk(16);
+  near(drop().y, plate.top, 1e-6);
+  assert.equal(flask.parent, plate);
+  plate.position.x = 0.2;
+  assert.ok(where().x > 0.15, "it goes along with the plate");
+});
+
+test("a test tube comes straight up out of a rack, and goes back if it is let go over its hole", () => {
+  const rack = new TestTubeRack(), tube = new TestTube(), { hands, scene, where, walk, drop, run } = bench(rack, tube);
+  rack.hold(tube, 2);
+  const start = where();
+  hands.take(tube);
+  run(0.5);
+  near(where().y, start.y + 0.012, 1e-3);
+  near(drop().distanceTo(start), 0, 1e-6);
+  hands.nudge(tube, 0, -1);
+  let aside = 0;
+  for (let i = 0; i < 90; i++) {
+    hands.update(1 / 60);
+    if (where().y < 0.1) aside = Math.max(aside, Math.hypot(where().x - start.x, where().z - start.z));
+  }
+  near(aside, 0, 1e-6);
+  assert.ok(where().z > start.z + 0.01);
+  near(drop().distanceTo(start), 0, 1e-6);
+  assert.equal(tube.parent, rack);
+  walk(0, -6);
+  near(drop().y, 0, 1e-6);
+  assert.equal(tube.parent, scene);
+  assert.ok(sunk(tube, rack) < 0.001);
+});
+
+test("a stand has a clamp to pass under, and a rod to go round", () => {
+  const stand = new Stand(), { hands, vessel, where, walk, drop, run } = bench(stand);
+  stand.hold(new Burette(), 0.2);
+  vessel.position.set(0.3, 0, -0.125);
+  assert.ok(walk(-34) < 0.003);
+  assert.ok(where().x < -0.15, `it is held up at ${where().x}`);
+  drop();
+  vessel.position.set(0.3, 0, 0);
+  walk(-20);
+  const { x, y } = drop();
+  near(y, stand.top, 1e-6);
+  near(x, 0, 0.03);
+
+  // The beaker below is no reason to go there before it is moved.
+  const round = new RoundBottomFlask(), clamp = stand.hold(round, 0.15), held = round.getWorldPosition(new Vector3());
+  hands.vessels.push(round);
+  hands.take(round);
+  run(0.3);
+  hands.release(round);
+  run(1);
+  near(round.getWorldPosition(new Vector3()).distanceTo(held), 0, 1e-6);
+  assert.equal(round.parent, clamp);
+});
+
+test("pouring works on gear, and clear of it", () => {
+  for (const [gear, Tall] of [[new Hotplate(), Beaker], [new Tripod(), Beaker], [new Hotplate(), MeasuringCylinder]] as const) {
+    const flask = new ConicalFlask(), tall = new Tall(), { hands, run } = bench(gear, flask), poured: number[] = [];
+    gear.hold(flask);
+    gear.parent!.add(tall);
+    hands.vessels.push(tall);
+    tall.position.x = 0.25;
+    tall.volume = 0.7 * tall.capacity;
+    hands.addEventListener("pourend", ({ volume, spilled, to }) => {
+      assert.equal(to, flask);
+      near(spilled, 0, 1e-9);
+      poured.push(volume);
+    });
+    let ready = false, deepest = 0;
+    hands.addEventListener("aim", ({ below }) => { ready ||= below === flask; });
+    for (let i = 0; i < 20 && !ready; i++) {
+      hands.nudge(tall, -1, 0);
+      run(0.15);
+    }
+    assert.ok(ready, `${gear.constructor.name} and ${Tall.name}`);
+    for (let i = 0; i < 12; i++) {
+      hands.nudge(tall, 0, 1);
+      run(0.1);
+      deepest = Math.max(deepest, sunk(tall, gear));
+    }
+    hands.release(tall);
+    run(3);
+    assert.ok(poured.length && poured[0] > 1, `${poured} poured`);
+    assert.ok(deepest < 0.001 && sunk(tall, gear) < 0.001, `${deepest} into ${gear.constructor.name}`);
+  }
 });

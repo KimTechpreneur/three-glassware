@@ -77,6 +77,20 @@ export class Outline {
     return (this.shape.bottom + this.shape.widest.filter((widest) => widest * this.unit > radius).length * SLICE) * this.unit;
   }
 
+  /** Radius of the part it stands on. */
+  get foot() { return this.shape.radii[0] * this.unit; }
+
+  /** The largest radius below a height. */
+  below(height: number) {
+    return Math.max(0, ...this.shape.radii.slice(0, Math.max(0, Math.ceil((height / this.unit - this.shape.bottom) / SLICE - 1e-6)))) * this.unit;
+  }
+
+  /** Height of the lowest part that is further than `radius` from the axis, or Infinity. */
+  under(radius: number) {
+    const slice = this.shape.radii.findIndex((own) => own * this.unit > radius);
+    return slice < 0 ? Infinity : (this.shape.bottom + slice * SLICE) * this.unit;
+  }
+
   /** Middle height and radius of every slice. */
   get slices() {
     return this.shape.radii.map((radius, i) => ({ height: (this.shape.bottom + (i + 0.5) * SLICE) * this.unit, radius: radius * this.unit }));
