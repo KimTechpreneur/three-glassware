@@ -46,7 +46,7 @@ export function View<A extends Act>({ act: load, still, label, turns, className,
   return (
     <div
       ref={box} data-still={still} aria-label={turns ? `${label} Turn it with the arrow keys.` : label}
-      className={cn("group/view relative", className)}
+      className={cn("group/view relative overflow-clip", className)}
       {...(turns ? turning(act) : glancing(act))}
     >
       <Still name={still} className="group-data-live/view:invisible" />
