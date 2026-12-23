@@ -99,6 +99,16 @@ test("a stopper keeps the liquid in, and clones keep the stopper", () => {
   assert.equal(new ReagentBottle().closed, true);
 });
 
+test("nothing gets past a stopper or a lid", () => {
+  for (const item of [new VolumetricFlask(), new ReagentBottle(), new SeparatingFunnel(), new PetriDish()]) {
+    const above = item.getMouth(new Vector3()).add(new Vector3(0, 0.05, 0));
+    item.closed = false;
+    assert.equal(item.catches(above), true, item.constructor.name);
+    item.closed = true;
+    assert.equal(item.catches(above), false, item.constructor.name);
+  }
+});
+
 test("dishes hold what their size gives", () => {
   assert.ok(new PetriDish().capacity > 100 && new PetriDish().capacity < 125);
   // A ball's cap 80 mm wide and 10.7 mm deep holds 27.6 mL, less the glass.

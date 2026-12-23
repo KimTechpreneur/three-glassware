@@ -1,8 +1,9 @@
-import { Color, type BufferGeometry, type Object3D } from "three";
+import { Color, type BufferGeometry, type Object3D, type Vector3 } from "three";
 import { OpenVessel } from "./open-vessel.ts";
 import type { Blown } from "./outline.ts";
 import { inked } from "./print.ts";
 import { TipVessel } from "./tip-vessel.ts";
+import { GRAVITY } from "./water.ts";
 
 /** What equal items share: outlines, shapes of the parts, and the print. */
 export interface Design extends Blown { parts?: Object3D[]; print?: BufferGeometry }
@@ -21,7 +22,7 @@ export function remembered<Size = void, Result = unknown>(make: (size: Size) => 
 }
 
 /** Flow in cm³ per second through a bore under a column of liquid, both in metres. Friction and the narrow stream take 40 %. */
-export const flowThrough = (bore: number, column: number) => 0.6 * Math.PI * (bore / 2) ** 2 * Math.sqrt(2 * 9.81 * column) * 1e6;
+export const flowThrough = (bore: number, column: number) => 0.6 * Math.PI * (bore / 2) ** 2 * Math.sqrt(2 * GRAVITY * column) * 1e6;
 
 /** One item's own copies of the parts. The copies share their shapes. */
 const copies = ({ parts = [], print }: Design, marks: Color) => [...parts.map((part) => part.clone()), ...(print ? [inked(print, marks)] : [])];
@@ -49,7 +50,7 @@ export abstract class OpenItem extends OpenVessel {
   }
 }
 
-/** An open item with a stopper or a lid. Nothing leaves while it is closed. */
+/** An open item with a stopper or a lid. Nothing leaves or gets in while it is closed. */
 export abstract class CoveredItem extends OpenItem {
   private readonly cover: Object3D;
 
@@ -70,6 +71,8 @@ export abstract class CoveredItem extends OpenItem {
   set closed(on: boolean) { this.cover.visible = on; }
 
   override get outflow() { return this.closed ? 0 : super.outflow; }
+
+  override catches(point: Vector3) { return !this.closed && super.catches(point); }
 }
 
 /** A vessel from the catalogue that empties through its tip. */
