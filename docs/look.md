@@ -4,18 +4,22 @@ Glass has almost no colour of its own. You see it because of what it reflects an
 
 ![Two beakers on a dark background, one with clear orange liquid and one with white chalk in water](look.png)
 
-The samples use the `renderer` and `scene` from [Getting started](getting-started.md).
+Start from the [empty scene](getting-started.md#2-an-empty-scene). Put each sample in `src/main.ts`, below the one before.
 
 ## Light
 
 ```ts
 import { ACESFilmicToneMapping, Color, NeutralToneMapping } from "three";
-import { Beaker, Shade, Solution, studio } from "three-glassware";
+import { Beaker, Shade, Solution } from "three-glassware";
+import { renderer, scene } from "./scene.ts";
 
-scene.environment = studio(renderer);
+const beaker = new Beaker();
+beaker.volume = 120;
+beaker.color.set("teal");
+scene.add(beaker, new Shade(beaker));
 ```
 
-`studio` is a small photo studio, built in code. It is pale all round, with dark cards that draw the outlines and tall lamps that make the highlights. There is no image to load.
+The light comes from one line in `scene.ts`, `scene.environment = studio(renderer)`. `studio` is a small photo studio, built in code. It is pale all round, with dark cards that draw the outlines and tall lamps that make the highlights. There is no image to load.
 
 Any other environment works too, such as an HDR photo or the `RoomEnvironment` from Three.js. With no environment, glass looks flat and grey.
 
@@ -28,13 +32,6 @@ scene.environmentIntensity = 0.9;
 
 ## Shade
 
-```ts
-const beaker = new Beaker();
-beaker.volume = 120;
-beaker.color.set("orange");
-scene.add(beaker, new Shade(beaker));
-```
-
 `Shade` is the shadow on the bench. Liquid in a round glass works like a lens, so the shadow has a bright, coloured patch in it. It follows the beaker when you move it. A beaker on a stand, a tripod, a hotplate or a rack throws its shade there.
 
 Equipment can have a shade too, with `new Shade(stand)`. On a laptop it took about 60 ms when it first appeared and 10 ms each time the piece turned, so do not spin equipment in every frame.
@@ -44,7 +41,7 @@ Its own `position.y` is the height of the bench. `beaker.dispose()` removes it a
 ## Colour
 
 ```ts
-beaker.color.set("#e08a00");
+beaker.color.set("darkorange");
 ```
 
 The colour is what you see when light goes straight through the widest part. The liquid is paler where it is thin and deeper where the path is long, as in a real glass. If a liquid looks too dark, start with a lighter colour.
@@ -53,7 +50,7 @@ Water is the default colour, `#f4f7fc`.
 
 ## Marks
 
-The print on the glass has a colour too. The blue reads well on white and on dark. A thin outline goes round every mark, so it stays readable over liquid.
+The print on the glass has a colour too. The blue is clear on a white or a dark page, and over orange or red liquid. Over blue liquid it is hard to read, and white print is better there. White print is faint on a white page.
 
 ```ts
 beaker.marks.set("white");
@@ -107,6 +104,6 @@ scene.background = new Color("#10131a");
 ## Things to know
 
 - Glass bends the environment, but not the objects in your scene. A ruler behind a beaker is coloured by the liquid and stays straight.
-- Something clear inside the liquid, such as a bubble of your own, needs a `renderOrder` below 1.
+- A test tube that stands in a beaker of water needs `tube.renderOrder = -1`. Without it, the water hides what is in the tube. The same goes for a bubble of your own, or anything else that is clear and stands in liquid.
 - `Shade` treats every vessel as round and upright. Under a tipped flask it is a likeness.
 - It uses no transmission pass. That is the usual way to make glass in Three.js, and it draws every solid object a second time in each frame.

@@ -10,12 +10,19 @@ Five effects bring a scene to life. Each one is an object that you add to the sc
 | `Plume` | Colour that sinks and folds where liquid lands | Starts by itself when the vessel receives liquid |
 | `Precipitate` | A solid that clouds the liquid and settles | Follows the `contents` of the vessel, or `share` |
 
-The samples use the `scene` and `renderer` from [Getting started](getting-started.md), and `seconds` is the length of the frame.
+Start from the [empty scene](getting-started.md#2-an-empty-scene). Put each sample in `src/main.ts`, below the one before.
 
 ## Boil water
 
 ```ts
+import { Color, Vector3 } from "three";
 import { Bubbles, BunsenBurner, Flame, RoundBottomFlask, Stand, Steam } from "three-glassware";
+import { camera, everyFrame, scene } from "./scene.ts";
+
+// Steam and flames show best on a dark page.
+scene.background = new Color("#20242e");
+camera.position.set(0.1, 0.3, 0.9);
+camera.lookAt(0, 0.18, 0);
 
 const stand = new Stand();
 const burner = new BunsenBurner();
@@ -39,15 +46,12 @@ function heat(share: number) {
 }
 
 heat(0.8);
+everyFrame((seconds) => {
+  for (const effect of [flame, bubbles, steam]) effect.update(seconds);
+});
 ```
 
 `burner.flame` is the place where a flame stands. `roof` is what the flame heats, so that it spreads under the glass.
-
-Call this in every frame:
-
-```ts
-for (const effect of [flame, bubbles, steam]) effect.update(seconds);
-```
 
 There is no temperature in the kit. You decide when the water boils.
 
@@ -63,14 +67,17 @@ const dropper = new Dropper();
 const pour = new Pour(dropper, water);
 const plume = new Plume(water, dropper.color);
 water.volume = 150;
+water.position.x = 0.18;
 dropper.volume = 1;
 dropper.color.set("crimson");
-dropper.position.y = 0.11;
+dropper.position.set(0.18, 0.11, 0);
 dropper.open = 0.3;
 scene.add(water, dropper, pour, plume);
 
-pour.update(seconds);
-plume.update(seconds);
+everyFrame((seconds) => {
+  pour.update(seconds);
+  plume.update(seconds);
+});
 ```
 
 ## Let a solid settle
@@ -78,21 +85,23 @@ plume.update(seconds);
 `Precipitate` reads the `contents` of its vessel. When two [solutions](titration.md) meet and make a solid, a cloud forms and sinks to the floor.
 
 ```ts
-import { Vector3 } from "three";
 import { Precipitate, Solution } from "three-glassware";
 
 const silver = new Beaker();
+silver.position.x = -0.2;
 silver.contents = new Solution({ AgNO3: 0.1 }, 50);
 const salt = new Beaker();
 salt.contents = new Solution({ NaCl: 0.1 }, 50);
-salt.tip(1.7, new Vector3(0, 0.11, 0));
+salt.tip(1.7, new Vector3(-0.2, 0.11, 0));
 
 const meeting = new Pour(salt, silver);
 const solid = new Precipitate(silver);
 scene.add(silver, salt, meeting, solid);
 
-meeting.update(seconds);
-solid.update(seconds);
+everyFrame((seconds) => {
+  meeting.update(seconds);
+  solid.update(seconds);
+});
 ```
 
 Without chemistry, set `color` and `share` yourself. `share` is how many mL of settled solid each mL that comes in makes.
@@ -102,4 +111,3 @@ Without chemistry, set `color` and `share` yourself. `share` is how many mL of s
 - **Show one heavy effect at a time on small computers.** Many plumes at once, or a solid while it forms, took 13 to 15 ms of a frame on a laptop with Intel UHD 630 graphics. A frame has about 16.
 - **People can ask their device for less motion.** Effects then start with `calm` on, which makes them slower and stops the flicker. You can set `calm` yourself too.
 - **The same `seed` gives the same picture.** It is the last argument of every effect, and helps when you compare pictures in a test.
-- White steam is hard to see on a white page. Give the scene a darker background.

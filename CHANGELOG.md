@@ -7,11 +7,14 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 - 14 items in real sizes, from a 1.5 mL dropper to a 2 litre round bottom flask, with marks in mL
 - `OpenVessel`, for glassware from your own outlines
 - `volume`, with the right height for the shape at any tilt
-- `Pour`, which carries liquid as a stream or as drops, and counts what misses in `spilled`
+- `Pour`, which carries liquid as a stream or as drops, counts what misses in `spilled`, and starts over with `reset`
+- The same pace of pouring on slow and quick computers, down to 2 frames a second
+- Colours that mix as light through both liquids: yellow and blue give green
 - `update`, which lets the surface swing when a vessel moves
 - `Solution` and `contents`, for pH, indicators, solids and gas from what is dissolved
 - `studio` light for glass and `Shade` for the bench, with coloured light through the liquid
 - Components for React Three Fiber in `three-glassware/react`
 - `Stand` with clamps, `TestTubeRack`, `Tripod`, `BunsenBurner` and `Hotplate`
 - `Bubbles`, `Steam`, `Flame`, `Plume` and `Precipitate`
-- `Hands`, to pick up, carry and pour with a mouse, a finger or the keyboard
+- `Hands`, to pick up, carry and pour with a mouse, a finger or the keyboard. Screen readers hear what happens, and `describe` adds your own words
+- Errors that help: `new Beaker(300)` names the sizes there are

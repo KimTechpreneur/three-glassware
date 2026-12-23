@@ -2,7 +2,7 @@
 
 Lab glassware for Three.js that knows how much it holds: set a volume in mL and the liquid finds its height, pours when you tip the glass, and drips from a tap.
 
-![A tipped beaker pours blue liquid into a conical flask](docs/demo.png)
+![A tipped beaker pours into a conical flask](docs/demo.png)
 
 ## Install
 
@@ -15,6 +15,7 @@ npm install three-glassware three
 ```ts
 import { Vector3 } from "three";
 import { Beaker, ConicalFlask, Pour, Shade, studio } from "three-glassware";
+import { everyFrame, renderer, scene } from "./scene.ts";
 
 // Glass needs something to reflect.
 scene.environment = studio(renderer);
@@ -22,17 +23,17 @@ scene.environment = studio(renderer);
 const flask = new ConicalFlask();
 const beaker = new Beaker();
 beaker.volume = 150;
-beaker.color.set("royalblue");
+beaker.color.set("darkorange");
 beaker.tip(1.6, new Vector3(0.012, 0.16, 0));
 
 const pour = new Pour(beaker, flask);
 scene.add(flask, beaker, pour, new Shade(flask));
-
-// Every frame, with the seconds since the last one:
-pour.update(seconds);
+everyFrame((seconds) => pour.update(seconds));
 ```
 
-Two seconds later the flask holds all 150 mL. No scene yet? [Getting started](docs/getting-started.md) has a whole page to copy.
+Two seconds later the flask holds all 150 mL.
+
+[Getting started](docs/getting-started.md) has the empty scene, `scene.ts`, to copy. If you have a scene of your own, call `pour.update` in its loop.
 
 ## Items
 

@@ -3,7 +3,7 @@ import { Vector3 } from "three";
 import { Beaker, Burette, ConicalFlask, Pipette, Pour, type Vessel } from "../src/index.ts";
 import { shadow, stand } from "./stand.ts";
 
-export const COLOURS = { Water: "#f4f7fc", Red: "#c1121f", Blue: "#0b4f8a", Amber: "#e08a00", Green: "#1f7a4d" };
+export const COLOURS = { Water: "#f4f7fc", Red: "#c1121f", Blue: "#0b4f8a", Orange: "#ff8c00", Green: "#1f7a4d" };
 
 export interface Station {
   name: string;
@@ -90,7 +90,7 @@ function pouring(): Station {
     reading: () => `${cm3(flask.volume)} in the flask`,
     reset: () => {
       source.volume = 150;
-      source.color.set(COLOURS.Blue);
+      source.color.set(COLOURS.Orange);
       flask.volume = 0;
     },
     update: (seconds) => { for (const part of [source, flask, pour]) part.update(seconds); },
@@ -99,7 +99,7 @@ function pouring(): Station {
 
 export const stations = [
   pouring(),
-  filled("Beaker", new Beaker(), 0.083, 200, COLOURS.Amber),
+  filled("Beaker", new Beaker(), 0.083, 200, COLOURS.Red),
   filled("Flask", new ConicalFlask(), 0.144, 150, COLOURS.Green),
   burette(),
   pipette(),
