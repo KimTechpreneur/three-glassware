@@ -255,7 +255,6 @@ export class Stream extends Group {
     if (level > 0.01 * speed) side.set(velocity.z, 0, -velocity.x).normalize();
     out.subVectors(lip, edge.copy(crest)).cross(side).normalize();
     if (!out.lengthSq()) return;
-    if (out.dot(velocity) < 0) out.negate();
     way.crossVectors(velocity, side);
     lip.addScaledVector(way, (Math.min(this.thread(this.flow, speed) / Math.sqrt(flat), this.room(velocity)) * this.unit) / speed);
   }
@@ -439,7 +438,7 @@ export class Stream extends Group {
 
   /** Draws the thread between two bends, and the drops that it turns into where it breaks. */
   private drawTo(from: Bend, to: Bend) {
-    const { slice, age } = from, took = to.age - age, parts = Math.max(2, Math.ceil(from.way.angleTo(to.way) / TURN));
+    const { slice, age } = from, took = to.age - age, turn = Math.max(1e-6, from.way.angleTo(to.way)), parts = Math.max(2, Math.ceil(turn / TURN));
     if (slice && to.age > BREAKING * slice.breaks) {
       const size = ballRadius(slice.flow / slice.beat);
       for (let n = Math.floor(slice.count), share; (share = (slice.count - n) / (slice.beat * took)) < 1; n--) {
@@ -447,8 +446,10 @@ export class Stream extends Group {
         this.bead(at, size * Math.cbrt(1 - this.whole(slice, age + share * took) ** 2));
       }
     }
+    // A slow stream turns most at the start, so the rings are even in angle and not in time.
+    const slow = from.way.length(), fast = to.way.length();
     for (let i = 1; i <= parts; i++) {
-      const share = i / parts;
+      const near = slow * Math.sin((turn * i) / parts), share = near / (near + fast * Math.sin(turn * (1 - i / parts)));
       this.between(from, to, share);
       this.ring(from.wide + (to.wide - from.wide) * share, from.thick + (to.thick - from.thick) * share, 0);
     }

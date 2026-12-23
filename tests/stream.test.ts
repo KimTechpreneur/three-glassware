@@ -91,6 +91,19 @@ test("a stream begins at the mouth, not inside the liquid", () => {
   assert.ok(Math.abs(inside) < 0.004, `${inside} m inside`);
 });
 
+test("a stream comes over the lip at every tilt, and never starts below it", () => {
+  const beaker = new Beaker(), pour = new Pour(beaker, new ConicalFlask()), lip = new Vector3(0.012, 0.16, 0);
+  beaker.volume = 150;
+  for (let angle = 0.3; angle < 1.6; angle += 1 / 120) {
+    beaker.tip(angle, lip);
+    pour.update(1 / 60);
+    if (!pour["falling"]["flow"]) continue;
+    const { position } = (pour.children[0].children[0] as Mesh).geometry.attributes;
+    const lowest = Math.min(...Array.from({ length: 12 }, (_, i) => position.getY(i)));
+    assert.ok(lowest > beaker.outlet.y, `${((beaker.outlet.y - lowest) * 1000).toFixed(1)} mm below the lip at ${angle.toFixed(2)} radians`);
+  }
+});
+
 test("a stream narrows as it falls faster", () => {
   const { burette, pour } = overTap(0.5), { bore, speed } = tipOf(burette);
   run(pour, 1);
