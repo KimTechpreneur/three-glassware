@@ -10,9 +10,12 @@ export function Gauge({ rail }: { rail: Rail | undefined }) {
     const follow = () => {
       box.current!.style.transform = `translate(${rail.surface.x}px, ${rail.surface.y}px)`;
       box.current!.dataset.first = String(scrollY < innerHeight * 0.1);
-      // The last screen has the same number in large, and between two themes no colour can be read.
-      const split = document.querySelector("[data-split]")?.getBoundingClientRect(), { y } = rail.surface;
-      box.current!.style.opacity = rail.reading > 47 || (split && y > split.top - 20 && y < split.bottom + 20) ? "0" : "1";
+      // The last screen has the same number in large, a card hides the tube, and between two themes no colour can be read.
+      const { y } = rail.surface, hidden = rail.reading > 47 || [...document.querySelectorAll(".card, [data-split]")].some((element) => {
+        const { top, bottom } = element.getBoundingClientRect();
+        return y > top - 20 && y < bottom + 20;
+      });
+      box.current!.style.opacity = hidden ? "0" : "1";
     };
     rail.addEventListener("frame", follow);
     return () => rail.removeEventListener("frame", follow);
