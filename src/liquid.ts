@@ -8,6 +8,8 @@ const POINTS = 16;
 const SWELL = 0.0007;
 /** How far the bottom corner is cut, so that it stays inside the rounded glass. */
 const BEVEL = 0.0022;
+/** Width in metres of the liquid that a stream takes its colour from. */
+const WIDE = 0.07;
 const UP = new Vector3(0, 1, 0);
 
 const VERTEX = /* glsl */ `
@@ -21,7 +23,7 @@ const VERTEX = /* glsl */ `
   #endif`;
 
 const CLOUD = /* glsl */ `
-  uniform float uCloud;
+  uniform float uCloud, uUnit;
 
   // Share of the light that solid grains send back before it gets through, along with the colour of the liquid.
   float hidden(float run) { return 1.0 - pow(max(1.0 - uCloud, 0.001), run); }`;
@@ -153,20 +155,28 @@ const BODY = /* glsl */ `
     gl_FragColor = vec4(light.rgb / max(light.a, 1e-4), light.a * max(cover, creep));
   #endif`;
 
-/** A thread or a bead in the air. It is solid liquid, so it bends the light round it. */
+/** A thread or a bead in the air. It is a thin round lens: clear in the middle, and bright or dark at the edges where it bends the room into view. */
 const FLOWING = /* glsl */ `
-  vec3 n = normalize(vNormal), d = isOrthographic ? vec3(0.0, 0.0, -1.0) : -normalize(vViewPosition);
-  float facing = abs(dot(d, n)), mirror = 0.02 + 0.98 * pow(1.0 - facing, 5.0), bend = mix(0.95, 0.3, facing * facing);
-  float run = 0.1 + 0.32 * facing;
-  vec3 through = pow(max(diffuse, vec3(0.002)), vec3(run));
-  vec3 light = through * mix(vec3(1.0), environment(normalize(d - n * 0.9), 0.1), bend);
-  float part = max(1.0 - min(through.r, min(through.g, through.b)), bend);
+  vec3 n = normalize(vNormal), d = isOrthographic ? vec3(0.0, 0.0, -1.0) : normalize(-vViewPosition), way = refract(d, n, 1.0 / 1.33);
+  // Straight through a circle, so the way out mirrors the way in.
+  float deep = -dot(way, n);
+  // At the very edge a mirror looks straight on, and what is really behind shows better than the room.
+  float straight = abs(dot(d, n)), mirror = (0.02 + 0.98 * pow(1.0 - straight, 5.0)) * smoothstep(0.0, 0.4, straight);
+  vec3 off = 1.33 * way + (straight - 1.33 * deep) * (n + 2.0 * deep * way);
+  // How fast the normal turns gives the radius, and a colour is that of light through a vessel about this wide.
+  float radius = length(fwidth(vViewPosition)) / max(length(fwidth(vNormal)), 1e-6), run = 2.0 * deep * radius / (uUnit * WIDE);
+  // Near the edge the whole room is squeezed into a pixel, so it is averaged.
+  float soft = min(length(fwidth(off)), 1.0);
+  vec3 through = pow(max(diffuse, vec3(0.002)), vec3(min(run, 1.0)));
+  float bend = smoothstep(0.0, 0.5, 1.0 - dot(off, d)), dim = 1.0 - min(through.r, min(through.g, through.b)), part = bend + (1.0 - bend) * dim;
+  vec3 light = through * mix(vec3(1.0), environment(off, max(0.1, soft)), bend);
   if (uCloud > 0.0) {
     float share = hidden(run);
     light = mix(light, diffuse * environment(n, 1.0), share);
     part = mix(part, 1.0, share);
   }
-  gl_FragColor = vec4(mix(light, environment(reflect(d, n), 0.03), mirror), part);`;
+  part = mix(part, 1.0, mirror);
+  gl_FragColor = vec4(mix(light, environment(reflect(d, n), max(0.03, soft)), mirror / max(part, 1e-4)), part);`;
 
 /** Fills its shape up to a level surface. In a vessel it tints what is behind it, then adds the light it bends and mirrors. */
 export class Liquid {
@@ -250,7 +260,7 @@ export class Liquid {
           #ifdef TRACED
             ${BODY}
           #else
-            ${FLOWING}
+            ${FLOWING.replace("WIDE", String(WIDE))}
           #endif
           #ifdef TINTS
             ${TINT}
