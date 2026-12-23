@@ -8,7 +8,9 @@ import { Hero } from "@/sections/hero.tsx";
 import { Light } from "@/sections/light.tsx";
 import { OneNumber } from "@/sections/one-number.tsx";
 import { Pour } from "@/sections/pour.tsx";
+import { Questions } from "@/sections/questions.tsx";
 import { RealSize } from "@/sections/real-size.tsx";
+import { Scenes } from "@/sections/scenes.tsx";
 import { ShelfSection } from "@/sections/shelf.tsx";
 import { Titration } from "@/sections/titration.tsx";
 import type { Rail as RailAct } from "@/stage/acts/rail.ts";
@@ -31,6 +33,8 @@ export function Home() {
         <Light rail={rail} />
         <div className="page">
           <OneNumber />
+          <Scenes />
+          <Questions />
           <Ending />
         </div>
       </main>

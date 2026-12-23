@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "./fonts.css";
 @import "./tokens.css";
+/* The ready scenes are written for any project with the names of shadcn/ui, which point at our colours here. */
+@source "../../../registry";
 
 @custom-variant hover (@media (hover: hover) { &:hover });
 /* Room for words beside the burette: large windows, and phones that lie on their side. */
@@ -17,6 +19,9 @@
   --color-line: var(--line);
   --color-liquid: var(--liquid);
   --color-liquid-text: var(--liquid-text);
+  --color-background: var(--page);
+  --color-foreground: var(--ink);
+  --color-muted: var(--muted);
   --font-sans: "National Park Variable", "National Park Fallback", system-ui, sans-serif;
   --font-mono: "Sometype Mono Variable", ui-monospace, monospace;
   --text-*: initial;
@@ -43,12 +48,14 @@
   --text-body--line-height: 1.55;
   --text-small: var(--size-small);
   --text-small--line-height: 1.4;
+  --text-sm: var(--size-small);
   --text-code: var(--size-code);
   --text-code--line-height: 1.6;
   --radius-*: initial;
   --radius-s: var(--corner-s);
   --radius-m: var(--corner-m);
   --radius-l: var(--corner-l);
+  --radius-md: var(--corner-m);
   --ease-glide: var(--glide);
   --default-transition-duration: var(--quick);
   --default-transition-timing-function: var(--glide);

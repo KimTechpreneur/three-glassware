@@ -13,6 +13,14 @@
   initial-value: #0c1413;
 }
 
+/* Colours that the ready scenes read by script, so they are registered too. */
+@property --primary { syntax: "<color>"; inherits: true; initial-value: #d3126b; }
+@property --chart-1 { syntax: "<color>"; inherits: true; initial-value: #d3126b; }
+@property --chart-2 { syntax: "<color>"; inherits: true; initial-value: #0a6fb8; }
+@property --chart-3 { syntax: "<color>"; inherits: true; initial-value: #e2560a; }
+@property --chart-4 { syntax: "<color>"; inherits: true; initial-value: #1f7a4d; }
+@property --muted { syntax: "<color>"; inherits: true; initial-value: #25322f; }
+
 :root {
   --page: light-dark(#e9edec, #0c1413);
   --raised: light-dark(#f3f6f5, #131d1b);
@@ -71,6 +79,8 @@
 [data-theme] {
   --stage: var(--page);
   --liquid: var(--fill);
+  --primary: var(--fill);
+  --muted: var(--line);
   transition: --liquid 600ms var(--glide);
 }
 

@@ -12,9 +12,9 @@ export default defineConfig({
   base: "/three-glassware/",
   plugins: [react(), tailwind(), snippets(), measures(), registry(at("../registry/dist/r"))],
   resolve: {
-    alias: { "@": at("src"), "three-glassware": at("../src/index.ts") },
-    // The kit sits outside this folder and must share our copy.
-    dedupe: ["three"],
+    alias: { "@": at("src"), "three-glassware/react": at("../src/react/index.ts"), "three-glassware": at("../src/index.ts") },
+    // The kit and its scenes sit outside this folder and must share our copies.
+    dedupe: ["three", "react", "react-dom", "@react-three/fiber"],
   },
   server: { host: "127.0.0.1", port: 5217, strictPort: true, fs: { allow: [".."] } },
   preview: { host: "127.0.0.1", port: 5217, strictPort: true },

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { INSTALL } from "@/content/commands.ts";
 import { GUIDES } from "@/content/guides.ts";
 import { ITEMS } from "@/content/items.ts";
+import { SCENES } from "@/content/scenes.ts";
 import { range } from "@/content/sizes.ts";
 import { LIQUIDS, type Liquid } from "@/content/liquids.ts";
 import { REPO, to } from "@/lib/base.ts";
@@ -19,7 +20,7 @@ const Entry = ({ onSelect, children, aside }: { onSelect: () => void; children: 
 
 const group = "[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:text-small [&_[cmdk-group-heading]]:text-soft";
 
-/** Search for items, guides and actions. */
+/** Search for items, scenes, guides and actions. */
 export default function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const theme = useTheme(), other = theme === "dark" ? "light" : "dark";
   const act = (action: () => void) => () => {
@@ -46,6 +47,9 @@ export default function CommandMenu({ open, onOpenChange }: { open: boolean; onO
               <Command.Empty className="px-3 py-10 text-center text-soft">Nothing by that name. Try beaker, titration or phones.</Command.Empty>
               <Command.Group heading="Items" className={group}>
                 {ITEMS.map(({ slug, name, title }) => <Entry key={slug} aside={range(name)} onSelect={go(to(`items/${slug}/`))}>{title}</Entry>)}
+              </Command.Group>
+              <Command.Group heading="Scenes" className={group}>
+                {SCENES.map(({ name, title }) => <Entry key={name} aside="React" onSelect={go(to(`scenes/${name}/`))}>{title}</Entry>)}
               </Command.Group>
               <Command.Group heading="Guides" className={group}>
                 {Object.values(GUIDES).map(({ title, href }) => <Entry key={title} onSelect={go(href)}>{title}</Entry>)}

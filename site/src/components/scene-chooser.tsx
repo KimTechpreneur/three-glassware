@@ -1,35 +1,29 @@
-import { useState, type ReactNode } from "react";
-import { addScene, RUNNERS, type Runner } from "@/content/commands.ts";
 import { SCENES } from "@/content/scenes.ts";
+import { to } from "@/lib/base.ts";
 import { cn } from "@/lib/utils.ts";
-import { CommandLine } from "./ui/command-line.tsx";
-import { Segmented } from "./ui/segmented.tsx";
+import { SceneCommand } from "./scene-command.tsx";
+import { Scene } from "./scene.tsx";
 import { Tab, TabList, TabPanel, Tabs } from "./ui/tabs.tsx";
 
-const runners = Object.fromEntries(Object.keys(RUNNERS).map((name) => [name, name])) as Record<Runner, string>;
-
 /** A list of scenes with one alive beside it, and the command that adds it to a project. */
-export function SceneChooser({ stage, className }: { stage: (name: string) => ReactNode; className?: string }) {
-  const [runner, setRunner] = useState<Runner>("npm");
-  return (
-    <Tabs defaultValue={SCENES[0].name} orientation="vertical" className={cn("card grid p-2 lg:grid-cols-[20rem_1fr]", className)}>
-      <TabList className="flex-col gap-1 p-2 before:hidden lg:pr-4">
-        {SCENES.map(({ name, title, line }) => (
-          <Tab key={name} value={name} className="h-auto rounded-m px-4 py-3 text-left data-[state=active]:bg-line/60">
-            <span className="block text-heading font-semibold text-ink">{title}</span>
-            <span className="block text-small text-soft">{line}</span>
-          </Tab>
-        ))}
-      </TabList>
-      {SCENES.map(({ name }) => (
-        <TabPanel key={name} value={name} className="flex min-w-0 flex-col data-[state=inactive]:hidden">
-          <div data-crop className="window h-90 lg:h-120">{stage(name)}</div>
-          <div className="flex flex-wrap items-start gap-3 px-2 pt-5 pb-3">
-            <Segmented label="Package manager" choices={runners} value={runner} onChange={setRunner} />
-            <CommandLine command={addScene(name, runner)} label="Copy the command" className="min-w-0 flex-1 basis-80" />
-          </div>
-        </TabPanel>
+export const SceneChooser = ({ className }: { className?: string }) => (
+  <Tabs defaultValue={SCENES[0].name} orientation="vertical" className={cn("card grid p-2 lg:grid-cols-[20rem_1fr]", className)}>
+    <TabList className="flex-col gap-1 p-2 before:hidden lg:pr-4">
+      {SCENES.map(({ name, title, line }) => (
+        <Tab key={name} value={name} className="h-auto rounded-m px-4 py-3 text-left whitespace-normal data-[state=active]:bg-line/60">
+          <span className="block text-heading font-semibold text-ink">{title}</span>
+          <span className="block text-small text-soft">{line}</span>
+        </Tab>
       ))}
-    </Tabs>
-  );
-}
+    </TabList>
+    {SCENES.map(({ name, title }) => (
+      <TabPanel key={name} value={name} className="flex min-w-0 flex-col data-[state=inactive]:hidden">
+        <Scene name={name} className="window h-90 lg:h-[32rem]" />
+        <div className="grid gap-4 px-2 pt-5 pb-3">
+          <SceneCommand name={name} />
+          <a href={to(`scenes/${name}/`)} aria-label={`Open this scene: ${title}`} className="justify-self-start font-medium underline decoration-line underline-offset-4 hover:decoration-ink">Open this scene</a>
+        </div>
+      </TabPanel>
+    ))}
+  </Tabs>
+);

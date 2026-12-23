@@ -123,7 +123,7 @@ export function Kit() {
 
         <Part title="Light and dark" note="One scene drawn twice, once in each studio."><Split share={line} onShare={setLine} className="h-120">{(theme) => <Scene theme={theme} />}</Split></Part>
 
-        <Part title="Scenes"><SceneChooser stage={() => <Scene />} /></Part>
+        <Part title="Scenes"><SceneChooser /></Part>
 
         <Part title="Questions">
           <div className="lg:ml-[50%]">{ANSWERS.map(({ question, answer }, i) => <Answer key={question} question={question} open={!i}>{answer}</Answer>)}</div>
