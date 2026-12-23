@@ -118,6 +118,8 @@ export class Pouring extends Act {
     if (this.by !== "hand") {
       this.by = "itself";
       this.angle.jump(READY);
+      // Turned back at once, or the full beaker pours for one more frame.
+      this.guide(0);
     }
     this.stir();
   }
