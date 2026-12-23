@@ -38,7 +38,7 @@ const FRAGMENT = /* glsl */ `
   uniform mediump sampler3D uNoise;
   varying vec3 vNear, vAlong;
 
-  const int STEPS = 26;
+  const int STEPS = 20;
   float lumps(vec3 at) { return textureLod(uNoise, at, 0.0).r; }
 
   ${SHELL}
@@ -49,18 +49,20 @@ const FRAGMENT = /* glsl */ `
     float high = from.y, share = high / uReach.y, grown = 1.0 + max(high, 0.0) * ${WIDENS} / uMouth, room;
     vec2 sway = vec2(sin(high * 0.9 / uMouth - uRise * 5.0 + uSeed), cos(high * 0.7 / uMouth - uRise * 4.1 + uSeed * 2.0)) * 0.16 * uMouth * (grown - 1.0);
     vec2 side = from.xz - sway;
+    float gap = radiusAt(held.y) - length(held.xz), over = dot(held, uFace) - uSurface, across = length(side) / (uMouth * grown);
+    bool inGlass = held.y < uFloor + uTall;
+    if (inGlass ? min(gap, over) <= 0.0 : across > 1.4) return vec2(0.0, 4.0);
     // The pattern widens with the column, as gas that spreads does.
     vec3 seat = vec3(side.x / grown, high * 0.6 / sqrt(grown), side.y / grown) / (uMouth * 3.4) + uSeed * 0.137;
     seat.y -= uRise;
     vec3 wide = seat * 0.45 + vec3(0.0, uRise * 0.12, 0.0);
     float a = lumps(wide) - 0.5, b = lumps(wide.zxy + 0.37) - 0.5;
-    if (held.y < uFloor + uTall) {
+    if (inGlass) {
       // Below the mouth it fills the glass, thinnest at the wall.
-      float gap = radiusAt(held.y) - length(held.xz), over = dot(held, uFace) - uSurface;
       room = 0.6 * smoothstep(0.0, 0.3 * uMouth, gap) * smoothstep(0.0, 0.25 * uMouth, over);
     } else {
       // Higher up the column frays and thins out.
-      room = smoothstep(1.0, 0.35, length(side) / (uMouth * grown) + 1.3 * b * min(1.0, 3.0 * share)) * smoothstep(-0.4 * uMouth, 0.2 * uMouth, high);
+      room = smoothstep(1.0, 0.35, across + 1.3 * b * min(1.0, 3.0 * share)) * smoothstep(-0.4 * uMouth, 0.2 * uMouth, high);
       room *= pow(clamp(1.0 - share + 0.7 * a * min(1.0, 3.0 * share), 0.0, 1.0), 1.4) * smoothstep(1.0, 0.8, share);
     }
     if (room <= 0.0) return vec2(0.0, 4.0);
@@ -87,7 +89,7 @@ const FRAGMENT = /* glsl */ `
     if (glass.x >= glass.y) glass = column;
     float near = max(0.0, min(column.x, glass.x)), far = max(column.y, glass.y);
     if (near >= far) discard;
-    float stride = (far - near) / float(STEPS), offset = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), thick = 0.0;
+    float stride = (far - near) / float(STEPS), offset = 0.35 + 0.3 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), thick = 0.0;
     vec2 last = steamAt(vNear + way * (near + (offset - 1.0) * stride));
     for (int i = 0; i < STEPS; i++) {
       vec2 next = steamAt(vNear + way * (near + (float(i) + offset) * stride));

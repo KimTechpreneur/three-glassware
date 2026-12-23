@@ -1,14 +1,14 @@
-import { BackSide, CylinderGeometry, ShaderMaterial, Sphere, Vector3 } from "three";
+import { BackSide, CylinderGeometry, MathUtils, ShaderMaterial, Sphere, Vector3 } from "three";
 import type { Vessel } from "../vessel.ts";
 import { Effect } from "./effect.ts";
 import { Inside } from "./inside.ts";
 import { noise } from "./noise.ts";
 import { SHELL } from "./shader.ts";
 
-/** The room the flame can fill, in radii of the barrel. It is wider when something above makes it spread. */
-const REACH = 2.6;
+/** The room the flame can fill, in radii of the barrel. A yellow flame sways more, and one that is stopped from above spreads. */
+const REACH = { yellow: 2.6, blue: 1.75 };
 const SPREAD = 6.5;
-const TALL = 28;
+const TALL = 25.5;
 /** How fast a change of `air` or `gas` shows, per second. */
 const TURNS = 6;
 
@@ -38,18 +38,18 @@ const FRAGMENT = /* glsl */ `
   uniform mediump sampler3D uNoise;
   varying vec3 vFar, vAlong;
 
-  const int STEPS = 32;
+  const int STEPS = 24;
 
   // Everything is in radii of the barrel. The cone and the edge are signed distances to the inner cone and to the outside.
   struct Spot { float cone; float edge; float away; float up; };
 
-  float tall, tip;
+  float tall, tip, beat, wild;
 
   Spot spotAt(vec3 at) {
     // Gas that is stopped by something above turns outwards below it.
     float out0 = length(at.xz), below = uRoom.y + uRoom.z * out0 * out0 - at.y, turn = 1.0 - pow(clamp(below / 3.0, 0.0, 1.0), 0.7);
     at = vec3(at.xz * (1.0 - turn), at.y + 1.6 * out0 * turn).xzy;
-    float up = max(at.y / tall, 0.0), beat = uTime * mix(8.0, 14.0, uAir), wild = uLively * mix(1.0, 0.22, smoothstep(0.0, 0.7, uAir));
+    float up = max(at.y / tall, 0.0);
     vec2 sway = vec2(sin(at.y * 0.21 - beat + uSeed) + 0.6 * sin(at.y * 0.37 - beat * 1.43), sin(at.y * 0.24 - beat * 0.87 + 2.0 + uSeed) + 0.6 * sin(at.y * 0.33 - beat * 1.61 + 1.0));
     vec2 off = at.xz - sway * wild * 0.42 * up * up;
     float away = length(off), lick = textureLod(uNoise, vec3(off * 0.09, at.y * mix(0.035, 0.06, uAir) - uTime * mix(1.1, 2.4, uAir)) + uSeed * 0.13, 0.0).r - 0.5;
@@ -76,6 +76,8 @@ const FRAGMENT = /* glsl */ `
     // Less gas gives a lower flame, and a cone that is lower still.
     tall = (mix(23.0, 18.0, mid) + 5.0 * roar) * mix(0.2, 1.0, uGas);
     tip = mix(4.6, 5.8, roar) * mix(0.12, 1.0, uGas) * (1.0 + 0.025 * uLively * sin(uTime * 37.0 + uSeed) * sin(uTime * 23.0));
+    beat = uTime * mix(8.0, 14.0, uAir);
+    wild = uLively * mix(1.0, 0.22, smoothstep(0.0, 0.7, uAir));
     float thin = mix(0.3, 0.09, roar);
 
     float stride = -near / float(STEPS), thick = 0.0;
@@ -84,6 +86,11 @@ const FRAGMENT = /* glsl */ `
     for (int i = 1; i <= STEPS; i++) {
       vec3 at = vFar + way * (near + stride * (float(i) - 0.5));
       Spot next = spotAt(at + way * stride * 0.5);
+      // Nothing glows this far outside.
+      if (max(last.edge, next.edge) < -0.5) {
+        last = next;
+        continue;
+      }
       float up = 0.5 * (last.up + next.up), edge = 0.5 * (last.edge + next.edge), cone = 0.5 * (last.cone + next.cone), core = smoothstep(0.1, 0.75, edge);
 
       // Soot that glows: transparent above the barrel, then orange, then nearly white.
@@ -169,10 +176,11 @@ export class Flame extends Effect {
   }
 
   protected show(late: number) {
-    const { uTime, uGas, uLively, uRadius: { value: radius }, uRoom } = this.uniforms, room = this.room() / radius;
+    const { uTime, uAir, uGas, uLively, uRadius: { value: radius }, uRoom } = this.uniforms, room = this.room() / radius;
     uTime.value = this.time + late;
     uLively.value = this.calm ? 0.35 : 1;
-    uRoom.value.set(room < TALL ? SPREAD : REACH, Math.min(room, TALL), this.curve * radius);
+    const reach = MathUtils.lerp(REACH.yellow, REACH.blue, Math.min(1, 2 * uAir.value)), tall = TALL * MathUtils.lerp(0.2, 1, uGas.value);
+    uRoom.value.set(room < tall ? SPREAD : reach, Math.min(room, tall), this.curve * radius);
     this.visible = this.gas > 0 || uGas.value > 0.02;
   }
 
