@@ -28,7 +28,7 @@
     "dev": "vite demo",
     "build": "tsc -p tsconfig.build.json",
     "build:demo": "vite build demo",
-    "build:site": "vite build site --base=./",
+    "build:site": "npm run build:registry && npm --prefix site run build",
     "build:registry": "npx -y shadcn@4.24.1 build registry.json --cwd registry --output dist/r",
     "typecheck": "tsc",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
