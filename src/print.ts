@@ -1,5 +1,6 @@
 import { BackSide, BufferGeometry, Float32BufferAttribute, FrontSide, MeshStandardMaterial, type Color, type WebGLProgramParametersWithUniforms } from "three";
 import { font, REACH, SHEET, typeset } from "./font.ts";
+import { Liquid, SIGHT } from "./liquid.ts";
 import { outerRadius, stepsFor, type Blown } from "./outline.ts";
 import { printMesh } from "./shapes.ts";
 import { levelOf } from "./volume.ts";
@@ -26,16 +27,25 @@ const PATTERN = { 1: [10, 5], 2: [5, 5], 5: [10, 2] };
 /** A patch of ink on the glass. `angle` runs round it from the front to the right. The four numbers of `ink` are for the shader. */
 interface Stamp { angle: number; y: number; spread: number; height: number; ink(x: number, y: number): [number, number, number, number] }
 
-/** Ink that stays readable on any ground, because a thin outline in the opposite tone goes round it. It follows changes of `color`. */
-export function inked(shape: BufferGeometry, color: Color) {
+/** Ink with a thin outline in the opposite tone, so that it stays readable on any ground. In front of `liquid` the two change places where that reads better. */
+export function inked(shape: BufferGeometry, color: Color, liquid = new Liquid()) {
   const compile = (shader: WebGLProgramParametersWithUniforms) => {
-    shader.uniforms.uFont = { value: font() };
+    Object.assign(shader.uniforms, liquid.surface, { uFont: { value: font() } });
     shader.vertexShader = shader.vertexShader
-      .replace("void main() {", "attribute vec4 ink;\nvarying vec4 vInk;\nvoid main() {\nvInk = ink;");
+      .replace("void main() {", `
+        attribute vec4 ink;
+        varying vec4 vInk;
+        ${SIGHT.given}${SIGHT.passed}
+        void main() {
+          vInk = ink;
+          ${SIGHT.found}`);
     shader.fragmentShader = shader.fragmentShader
       .replace("void main() {", `
         uniform sampler2D uFont;
+        uniform vec3 uLiquid;
         varying vec4 vInk;
+        ${SIGHT.passed}
+        float bright(vec3 color) { return dot(color, vec3(0.2126, 0.7152, 0.0722)) + 0.05; }
         // Share of a pixel that a stroke covers, so that thin lines fade with distance instead of flickering.
         float stroke(float off, float reach, float pixel) {
           return clamp((reach - off) / pixel + 0.5, 0.0, 1.0) - clamp((-reach - off) / pixel + 0.5, 0.0, 1.0);
@@ -50,8 +60,15 @@ export function inked(shape: BufferGeometry, color: Color) {
         float inked = stroke(off, vInk.w, pixel), edge = 0.5 * stroke(off, vInk.w + 0.00016, max(pixel, 0.0001)) * (1.0 - inked);
         diffuseColor.a = inked + edge;
         if (diffuseColor.a < 0.004) discard;
-        vec3 outline = mix(vec3(0.9), vec3(0.01, 0.015, 0.04), step(0.35, dot(diffuse, vec3(0.2126, 0.7152, 0.0722))));
-        outgoingLight = mix(outline, outgoingLight, inked / diffuseColor.a);
+        vec3 outline = mix(vec3(0.9), vec3(0.01, 0.015, 0.04), step(0.4, bright(diffuse)));
+        // How much of the liquid's colour is behind: all of it below the surface, and less the flatter one looks down on that.
+        vec3 way = normalize(vRay);
+        float above = dot(vSurface.xyz, vAt) - vSurface.w, down = -dot(vSurface.xyz, way);
+        bool over = down > 0.0 && length((vAt + way * above / down).xz) < length(vAt.xz);
+        float behind = above < 0.0 ? 1.0 : over ? min(2.0 * down, 1.0) : 0.0, ground = bright(pow(max(uLiquid, vec3(0.002)), vec3(behind)));
+        // The outline becomes the ink where it stands out from that at least half as well again.
+        bool swap = behind > 0.0 && abs(log(bright(outline) / ground)) > abs(log(bright(diffuse) / ground)) + 0.4;
+        outgoingLight = mix(outline, outgoingLight, (swap ? edge : inked) / diffuseColor.a);
         #include <opaque_fragment>`);
   };
   const face = (side: typeof FrontSide | typeof BackSide) => {

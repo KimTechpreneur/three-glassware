@@ -9,16 +9,24 @@ const SWELL = 0.0007;
 /** How far the bottom corner is cut, so that it stays inside the rounded glass. */
 const BEVEL = 0.0022;
 const UP = new Vector3(0, 1, 0);
+/** World height of the surface when there is no liquid. */
+const NOWHERE = -1e6;
 
-const VERTEX = /* glsl */ `
-  #ifdef TRACED
+/** GLSL that knows a place, the line of sight and the surface of the liquid, all in the vessel's own space. */
+export const SIGHT = {
+  passed: /* glsl */ `
+    centroid varying vec3 vAt;
+    varying vec3 vRay;
+    varying vec4 vSurface;`,
+  given: /* glsl */ `
+    uniform vec3 uPoint, uNormal;
+    uniform float uUnit;`,
+  found: /* glsl */ `
     vAt = position;
-    // Straight into the vessel's own space, where the outline is.
     mat3 turn = mat3(modelMatrix);
     vRay = (isOrthographic ? -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]) : (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition) * turn;
-    vSurface = vec4(uNormal * turn, dot(uNormal, uPoint - modelMatrix[3].xyz)) / uUnit;
-    vMiddle = (uPoint - modelMatrix[3].xyz) * turn / (uUnit * uUnit);
-  #endif`;
+    vSurface = vec4(uNormal * turn, dot(uNormal, uPoint - modelMatrix[3].xyz)) / uUnit;`,
+};
 
 const DEPTH = /* glsl */ `
   uniform float uCloud, uUnit;
@@ -36,9 +44,7 @@ const TRACE = /* glsl */ `
   uniform vec2 uRipple;
   uniform float uLens;
   uniform mat4 modelViewMatrix, projectionMatrix;
-  centroid varying vec3 vAt;
-  varying vec3 vRay, vMiddle;
-  varying vec4 vSurface;
+  varying vec3 vMiddle;
 
   // The way out of the inside at a point, where the glass leans by an angle from upright.
   vec3 facing(vec3 p, float lean) { return vec3(p.x, 0.0, p.z) / max(length(p.xz), 1e-6) * cos(lean) - vec3(0.0, sin(lean), 0.0); }
@@ -220,9 +226,12 @@ const FLOWING = /* glsl */ `
 export class Liquid {
   readonly faces: Faces;
   readonly color = new Color("#f4f7fc");
+  /** Where the surface is, and the colour under it. Until there is liquid, it is far below everything. */
+  readonly surface = { uPoint: { value: new Vector3(0, NOWHERE, 0) }, uNormal: { value: new Vector3(0, 1, 0) }, uUnit: { value: 1 }, uLiquid: { value: this.color } };
   private readonly uniforms = {
+    ...this.surface,
     uOutline: { value: [] as Vector2[] }, uLean: { value: [] as Vector2[] }, uPoints: { value: 0 }, uWidth: { value: 1 }, uRipple: { value: new Vector2() },
-    uPoint: { value: new Vector3() }, uNormal: { value: new Vector3(0, 1, 0) }, uUnit: { value: 1 }, uLens: { value: 0 }, uCloud: { value: 0 },
+    uLens: { value: 0 }, uCloud: { value: 0 },
   };
 
   constructor() {
@@ -235,6 +244,9 @@ export class Liquid {
     this.uniforms.uNormal.value.copy(normal);
     this.uniforms.uUnit.value = unit;
   }
+
+  /** Takes the surface away. */
+  empty() { this.uniforms.uPoint.value.y = NOWHERE; }
 
   /** How cloudy solids make it, from 0 for clear to 1 for milky. This is the share they hide across the widest part. */
   get cloud() { return this.uniforms.uCloud.value; }
@@ -282,16 +294,18 @@ export class Liquid {
       Object.assign(shader.uniforms, this.uniforms);
       shader.vertexShader = shader.vertexShader
         .replace("void main() {", `
-          uniform vec3 uPoint, uNormal;
-          uniform float uUnit;
-          centroid varying vec3 vAt;
-          varying vec3 vRay, vMiddle;
-          varying vec4 vSurface;
+          ${SIGHT.given}${SIGHT.passed}
+          varying vec3 vMiddle;
           void main() {`)
-        .replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERTEX}`);
+        .replace("#include <begin_vertex>", `
+          #include <begin_vertex>
+          #ifdef TRACED
+            ${SIGHT.found}
+            vMiddle = (uPoint - modelMatrix[3].xyz) * turn / (uUnit * uUnit);
+          #endif`);
       shader.fragmentShader = `${shader.fragmentShader.split("void main() {")[0]}${ENVIRONMENT}${DEPTH}
         #ifdef TRACED
-          ${DEEP}
+          ${DEEP}${SIGHT.passed}
           ${TRACE}
         #endif
         void main() {

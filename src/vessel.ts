@@ -56,7 +56,7 @@ export abstract class Vessel extends Group<VesselEvents> {
   /** The most it can hold, in cm³. */
   readonly capacity: number;
   protected readonly inside: Profile;
-  private readonly liquid: Liquid;
+  protected readonly liquid: Liquid;
   private readonly body: Mesh;
   private readonly parts: Object3D[] = [];
   private readonly slosh = new Slosh();
@@ -302,7 +302,9 @@ export abstract class Vessel extends Group<VesselEvents> {
     this.held = Math.min(this.capacity, cm3 > 0 ? cm3 : 0);
     if (this.made) this.made.volume = this.held;
     this.body.visible = this.held > 0;
-    if (before && !this.held) this.dispatchEvent({ type: "empty" });
+    if (!before || this.held) return;
+    this.liquid.empty();
+    this.dispatchEvent({ type: "empty" });
   }
 
   /** Takes the look of light that has gone straight through the widest part. */

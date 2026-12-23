@@ -67,6 +67,19 @@ test("liquid keeps a rounded floor as it is, and has a sharp one cut", () => {
   assert.equal(corners([[0, 0], [0.03, 0], [0.03, 0.08]]), 5);
 });
 
+test("marks know the liquid behind them, and that an empty vessel has none", () => {
+  const beaker = new Beaker(), { uPoint, uLiquid } = beaker["liquid"].surface;
+  beaker.position.y = -1;
+  assert.ok(uPoint.value.y < -1000, "before there is any");
+  beaker.volume = 100;
+  beaker.color.set("crimson");
+  beaker["settle"]();
+  assert.ok(Math.abs(uPoint.value.y - beaker.level) < 1e-9);
+  assert.equal(uLiquid.value, beaker.color);
+  beaker.volume = 0;
+  assert.ok(uPoint.value.y < -1000, "after the last drop");
+});
+
 test("a shade stays on the bench under its vessel and fades as the vessel is lifted", () => {
   const beaker = new Beaker(), shade = new Shade(beaker);
   shade.position.y = 0.5;
