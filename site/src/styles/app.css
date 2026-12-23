@@ -92,6 +92,14 @@
   @variant lg { padding-inline: 0 calc(50% + 6.25rem); }
 }
 
+/* The same for parts of a grid that has its own room for the burette on wide screens. */
+@utility past {
+  padding-left: calc(4.75rem - var(--gutter));
+
+  @variant md { padding-left: calc(9.375rem - var(--gutter)); }
+  @variant lg { padding-left: 0; }
+}
+
 @layer components {
   /* The canvas lies behind the page. A card has no colour of its own: the shadow of its window paints it, and the glass shows through the window. */
   .card {

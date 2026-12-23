@@ -116,7 +116,7 @@ export function Kit() {
         <Part title="Playground" note="Drag the scale or use the arrow keys. The code follows."><Playground /></Part>
 
         <Part title="Shelf" note="At rest an item is half full. It fills to its top mark when you point at it or reach it with the keyboard.">
-          <Shelf className="lg:grid-cols-4">{ITEMS.map((item) => <ShelfItem key={item.slug} item={item} />)}</Shelf>
+          <Shelf gap={false}>{ITEMS.map((item) => <ShelfItem key={item.slug} item={item} />)}</Shelf>
         </Part>
 
         <Part title="Grid of demonstrations"><Bento><Drops className="md:row-span-2" /><Level /><Mix /></Bento></Part>

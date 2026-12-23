@@ -11,13 +11,18 @@ export interface Stop {
   reading: number;
   /** Pixels to a metre. */
   scale: number;
-  /** How far below the middle of the screen the surface stays, or the bench on the last stop. */
+  /** What stays at one height on the screen: the surface in the tube or the bench. */
+  hold: "surface" | "bench";
+  /** How far below the middle of the screen that is. */
   below: number;
   /** Where the tube stands, from the left. */
   x: number;
   /** The tube reaches `x` between these two places of the page. Without them it takes the whole way from the stop before. */
   slide?: [from: number, to: number];
 }
+
+/** How the other items stand beside the burette at real size: pixels to a metre, metres from one to the next, and whether they stand on both sides. */
+export interface Row { scale: number; pitch: number; both: boolean }
 
 /** The burette at one moment. `middle` is how high the camera points on the tube, in metres. */
 export interface Place { reading: number; scale: number; middle: number; x: number }
@@ -28,7 +33,7 @@ const glide = (share: number) => share * share * (3 - 2 * share);
 
 /** Joins the stops. The answer tells the place for any scroll position. */
 export function trace(stops: Stop[]) {
-  const middles = stops.map(({ reading, below, scale }, i) => (i === stops.length - 1 ? BENCH : ZERO - reading * PER_ML) + below / scale);
+  const middles = stops.map(({ reading, below, scale, hold }) => (hold === "bench" ? BENCH : ZERO - reading * PER_ML) + below / scale);
   return (top: number): Place => {
     const passed = stops.filter((stop) => stop.top <= top).length, i = Math.max(0, passed - 1), j = Math.min(passed, stops.length - 1);
     const a = stops[i], b = stops[j], share = clamp((top - a.top) / Math.max(1, b.top - a.top));

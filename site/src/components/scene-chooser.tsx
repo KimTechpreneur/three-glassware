@@ -23,7 +23,7 @@ export function SceneChooser({ stage, className }: { stage: (name: string) => Re
       </TabList>
       {SCENES.map(({ name }) => (
         <TabPanel key={name} value={name} className="flex min-w-0 flex-col data-[state=inactive]:hidden">
-          <div className="window h-90 lg:h-120">{stage(name)}</div>
+          <div data-crop className="window h-90 lg:h-120">{stage(name)}</div>
           <div className="flex flex-wrap items-start gap-3 px-2 pt-5 pb-3">
             <Segmented label="Package manager" choices={runners} value={runner} onChange={setRunner} />
             <CommandLine command={addScene(name, runner)} label="Copy the command" className="min-w-0 flex-1 basis-80" />

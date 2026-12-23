@@ -141,7 +141,7 @@ export function ItemPage({ item }: { item: Item }) {
         </div>
         <section className="border-t border-line py-section">
           <h2 className="mb-10 text-title font-semibold">Goes well with</h2>
-          <Shelf>{pairs.map((pair) => <ShelfItem key={pair} item={itemOf(pair)} />)}</Shelf>
+          <Shelf gap={false}>{pairs.map((pair) => <ShelfItem key={pair} item={itemOf(pair)} />)}</Shelf>
         </section>
         <nav aria-label="Items beside this one" className="flex justify-between border-t border-line py-6 font-medium">
           {[ITEMS[at - 1], ITEMS[at + 1]].map((other, i) => (other ? <a key={other.slug} href={to(`items/${other.slug}/`)} className="py-2 text-soft hover:text-ink">{["Previous", "Next"][i]}: {other.title}</a> : <span key={i} />))}

@@ -26,10 +26,12 @@ export class Pouring extends Act {
   private readonly angle = new Spring(READY, 6);
   private byHand = false;
   private rested = 0;
+  private spiltBefore = 0;
 
   constructor() {
     super();
     this.scene.add(this.wall, new Bench(0.42, this.flask), this.flask, this.beaker, this.pour);
+    this.wall.uniforms.edge.value = 0.9;
     this.cut({ x: 0.034, y: 0.128, width: 0.2, height: 0.285 });
     this.fill();
   }
@@ -51,12 +53,16 @@ export class Pouring extends Act {
   /** The tilt at which the beaker starts to pour what is in it now, in radians. */
   get early() { return pourAngle(this.beaker); }
 
+  /** What fell beside the flask since the beaker was filled, in mL. */
+  get missed() { return this.pour.spilled - this.spiltBefore; }
+
   /** Starts again with a full beaker and an empty flask. */
   fill() {
     this.byHand = false;
     this.rested = 0;
     this.beaker.volume = FULL;
     this.flask.volume = 0;
+    this.spiltBefore = this.pour.spilled;
     this.angle.jump(READY);
     this.wake();
   }

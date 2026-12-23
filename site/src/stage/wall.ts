@@ -15,17 +15,17 @@ export class Wall extends Mesh<PlaneGeometry, ShaderMaterial> {
   readonly uniforms = {
     page: { value: new Color() },
     lamp: { value: DARK.lamp }, share: { value: 0 }, gather: { value: 1 },
-    /** Middles of the two pools of light, in metres, how strong each is, and how much larger the first is than behind a beaker. */
+    /** Middles of the two pools of light, in metres, how strong each is, how much larger the first is than behind a beaker, and how far the second may reach to the sides. */
     pool: { value: new Vector2() }, poolGlow: { value: 1 }, reach: { value: 1 },
-    spot: { value: new Vector2() }, spotGlow: { value: 0 },
+    spot: { value: new Vector2() }, spotGlow: { value: 0 }, spotRoom: { value: 1 },
     /** The beaker on the wall: its place, the turn as sine and cosine, and the height of its surface. */
     beaker: { value: new Vector4(9, 9, 0, 1) }, surface: { value: 0 },
-    /** The tube on the wall: its middle, half its width, its top and its surface. */
+    /** The tube on the wall: its middle, half its width, its top and its surface. It ends at the tap. */
     tube: { value: new Vector4(1, 1, 0, 0) },
     liquid: { value: new Color() },
     /** Where the light has to end, in pixels from the bottom of the canvas, and how sharp the canvas is. */
     ceiling: { value: 1e6 }, ratio: { value: 1 },
-    /** Over what share of the way to the edges of the view the light fades, or 0 for a view with no edges. */
+    /** Over what share of the way to the edges of the view the light fades and the wall with it, or 0 for a view with no edges. */
     edge: { value: 0 },
     /** Moves the net of light that ripples throw. */
     time: { value: 0 }, stir: { value: 0 },
@@ -36,13 +36,14 @@ export class Wall extends Mesh<PlaneGeometry, ShaderMaterial> {
     this.material = new ShaderMaterial({
       uniforms: this.uniforms,
       depthWrite: false,
+      transparent: true,
       toneMapped: false,
       vertexShader: "varying vec2 at; varying vec4 seen; void main() { vec4 p = modelMatrix * vec4(position, 1.0); at = p.xy; seen = gl_Position = projectionMatrix * viewMatrix * p; }",
       fragmentShader: `
         uniform vec3 page, lamp, liquid;
         uniform vec2 pool, spot;
         uniform vec4 beaker, tube;
-        uniform float share, gather, poolGlow, reach, spotGlow, surface, ceiling, ratio, time, stir, edge;
+        uniform float share, gather, poolGlow, reach, spotGlow, spotRoom, surface, ceiling, ratio, time, stir, edge;
         varying vec2 at;
         varying vec4 seen;
 
@@ -53,7 +54,7 @@ export class Wall extends Mesh<PlaneGeometry, ShaderMaterial> {
         float inside(float d, float soft) { return smoothstep(soft, -soft, d); }
 
         void main() {
-          float glow = poolGlow * light(pool, vec2(0.072, 0.066) * reach) + spotGlow * light(spot, vec2(0.03, 0.07));
+          float glow = poolGlow * light(pool, vec2(0.072, 0.066) * reach) + spotGlow * light(spot, vec2(0.03, 0.07)) * smoothstep(spotRoom, spotRoom * 0.4, abs(at.x));
           vec3 passed = vec3(1.0), tint = pow(max(liquid, vec3(0.02)), vec3(0.8)) * gather;
 
           // The shadow is larger than the beaker and gets softer away from it.
@@ -67,13 +68,14 @@ export class Wall extends Mesh<PlaneGeometry, ShaderMaterial> {
           vec2 off = (p - vec2(-0.004, -0.018)) / vec2(0.02, 0.011);
           passed = mix(passed, tint * (2.6 + 11.0 * exp(-dot(off, off))) * net, wet);
 
-          float across = abs(at.x - tube.x) / tube.y, shaded = smoothstep(2.3, 0.0, across) * smoothstep(0.008, -0.008, at.y - tube.z);
+          float across = abs(at.x - tube.x) / tube.y, shaded = smoothstep(2.3, 0.0, across) * smoothstep(0.008, -0.008, at.y - tube.z) * smoothstep(0.03, 0.06, at.y);
           passed *= 1.0 - 0.4 * shaded;
           passed = mix(passed, tint * (1.2 + 3.4 * exp(-across * across * 2.5)), shaded * smoothstep(0.012, -0.012, at.y - tube.w));
 
-          glow *= edge > 0.0 ? smoothstep(0.0, edge, 1.0 - length(seen.xy / seen.w)) : 1.0;
+          float rim = edge > 0.0 ? smoothstep(0.0, edge, 1.0 - length(seen.xy / seen.w)) : 1.0;
+          glow *= rim;
           vec3 colour = page * (1.0 - share * min(glow, 1.0)) + lamp * glow * passed * smoothstep(0.0, 150.0, ceiling - gl_FragCoord.y / ratio);
-          gl_FragColor = vec4(colour, 1.0);
+          gl_FragColor = vec4(colour, min(1.0, rim * 20.0));
           #include <colorspace_fragment>
           // Slow falls of light show steps without a little grain.
           gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;

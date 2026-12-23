@@ -73,8 +73,10 @@ export class Stage {
     this.watcher.observe(element);
     return () => {
       this.watcher.unobserve(element);
-      this.views.get(element)?.act?.dispose();
+      const act = this.views.get(element)?.act;
       this.views.delete(element);
+      // Another view may still show it.
+      if (![...this.views.values()].some((view) => view.act === act)) act?.dispose();
       this.next();
     };
   }
@@ -146,30 +148,30 @@ export class Stage {
 
   /** Glass needs a real background to tint, so the canvas is never see through. The style sheet gives the colour in `--stage`. */
   private draw() {
-    const { renderer, canvas } = this, tall = canvas.clientHeight, wide = canvas.clientWidth, behind = colourOf(document.documentElement), painted = new Set<Element>();
+    const { renderer, canvas } = this, tall = canvas.clientHeight, wide = canvas.clientWidth, painted = new Set<Element>(), views = [...this.views.values()], flooded = views.some(({ act, near }) => near && act?.floods);
     // The canvas moves with the page and catches up here, so the glass never slides against its card.
     canvas.style.transform = `translateY(${scrollY}px)`;
     renderer.setScissorTest(false);
-    renderer.setClearColor(new Color(behind));
+    renderer.setClearColor(new Color(colourOf(document.documentElement)));
     renderer.clear();
     renderer.setScissorTest(true);
-    for (const view of this.views.values()) {
+    for (const view of views) {
       const { element, act, near, kept, awake, picture } = view;
       if (!act || !near || kept) continue;
-      const window = element.closest("[data-crop]") ?? element, box = element.getBoundingClientRect(), crop = window.getBoundingClientRect(), own = colourOf(element);
-      if (box.bottom <= 0 || box.top >= tall || !crop.width) continue;
+      const pane = element.closest("[data-crop]") ?? element, box = element.getBoundingClientRect(), crop = pane.getBoundingClientRect();
+      if (Math.min(box.bottom, crop.bottom) <= 0 || Math.max(box.top, crop.top) >= tall || !crop.width) continue;
       renderer.setViewport(box.left, tall - box.bottom, box.width, box.height);
       renderer.setScissor(crop.left, tall - crop.bottom, crop.width, crop.height);
-      renderer.setClearColor(new Color(own));
-      // On the bare page the glass stands in front of whatever is there already.
-      renderer.clear(own !== behind && !painted.has(window));
-      painted.add(window);
+      renderer.setClearColor(new Color(colourOf(element)));
+      // A pane covers what lies behind it once. On the bare page the glass stands in front of it.
+      renderer.clear(pane !== element && !painted.has(pane));
+      painted.add(pane);
       act.light(this.studio, isDark(element));
       act.frame(box.width, box.height);
       renderer.render(act.scene, act.camera);
       act.dispatchEvent({ type: "frame" });
       element.dataset.live = "";
-      view.kept = !awake && !!picture && window === element && box.top >= 0 && box.bottom <= tall && box.left >= 0 && box.right <= wide;
+      view.kept = !awake && !flooded && !!picture && box.top >= 0 && box.bottom <= tall && box.left >= 0 && box.right <= wide && box.width <= crop.width + 1;
       if (view.kept) this.copy(picture!, box);
       element.toggleAttribute("data-kept", view.kept);
     }

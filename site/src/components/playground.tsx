@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
+import { GUIDES } from "@/content/guides.ts";
 import { fillOf, useLiquid, useTheme } from "@/lib/look.ts";
-import { useCalm } from "@/lib/use-calm.ts";
+import { useBeside, useCalm } from "@/lib/use-media.ts";
 import { useLiquidColour } from "@/lib/use-liquid-colour.ts";
 import { useLive } from "@/lib/use-live.ts";
-import own from "@/snippets/own.ts?snippet";
 import pouring from "@/snippets/pouring.ts?snippet";
 import react from "@/snippets/pouring-react.tsx?snippet";
 import type { Dripping } from "@/stage/acts/dripping.ts";
@@ -24,27 +24,31 @@ type Kind = keyof typeof BENCHES;
 const DEGREES = 180 / Math.PI;
 const degrees = (value: number) => `${value}°`;
 
-/** Pour, drip or let go: a bench to try each way the liquid moves. */
-export function Playground() {
+/** Pour, drip or let go: a bench to try each way the liquid moves. `children` are the words above the controls. */
+export function Playground({ children }: { children?: ReactNode }) {
   const [kind, setKind] = useState<Kind>("beaker");
-  const choice = <Segmented label="Glass" choices={BENCHES} value={kind} onChange={setKind} />;
-  return kind === "beaker" ? <PourBench choice={choice} /> : <DripBench key={kind} kind={kind} choice={choice} />;
+  const intro = <>{children}<Segmented label="Glass" choices={BENCHES} value={kind} onChange={setKind} /></>;
+  return kind === "beaker" ? <PourBench intro={intro} /> : <DripBench key={kind} kind={kind} intro={intro} />;
 }
 
-const Bench = ({ controls, stage }: { controls: ReactNode; stage: ReactNode }) => (
-  <div className="card grid p-2 lg:grid-cols-2">
-    <div className="grid content-start gap-8 p-4 order-2 md:p-8 lg:order-none">{controls}</div>
-    <div className="window min-h-95 lg:min-h-130">{stage}</div>
+/** Controls and code on the left, and the glass beside them for as long as they take. It comes between them on small screens. */
+const Bench = ({ controls, stage, code }: { controls: ReactNode; stage: ReactNode; code?: ReactNode }) => (
+  <div className="grid gap-y-10 lg:grid-cols-2 lg:gap-x-50">
+    <div className="past grid min-w-0 content-center gap-7 lg:min-h-[calc(100svh-4rem)]">{controls}</div>
+    <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+      <div data-crop={useBeside() ? undefined : ""} className="relative h-95 rounded-l border border-line md:h-120 lg:sticky lg:top-16 lg:h-[calc(100svh-4rem)] lg:border-0">{stage}</div>
+    </div>
+    {code}
   </div>
 );
 
 const pour = async () => new (await import("@/stage/acts/pouring.ts")).Pouring();
 
-function PourBench({ choice }: { choice: ReactNode }) {
-  const [act, setAct] = useState<Pouring>(), colour = fillOf(useLiquid(), useTheme());
-  const tilt = useLive(act, (now) => Math.round(now.tilt * DEGREES), 18), early = useLive(act, (now) => Math.round(now.early * DEGREES), 39);
-  const volume = useLive(act, ({ beaker }) => Math.round(beaker.volume), 150);
-  const calm = useCalm(), [asked, setAsked] = useState(false);
+function PourBench({ intro }: { intro: ReactNode }) {
+  const [act, setAct] = useState<Pouring>(), colour = fillOf(useLiquid(), useTheme()), calm = useCalm(), [asked, setAsked] = useState(false);
+  const tilt = useLive(act, (now) => Math.round(now.tilt * DEGREES), 18), early = useLive(act, (now) => Math.round(now.early * DEGREES), 54);
+  const volume = useLive(act, ({ beaker }) => Math.round(beaker.volume), 150), missed = useLive(act, (now) => Number(now.missed.toFixed(1)), 0);
+  const left = useLive(act, ({ beaker }) => beaker.position.x.toFixed(3), "0.101"), high = useLive(act, ({ beaker }) => beaker.position.y.toFixed(3), "0.191");
   const play = () => {
     setAsked(true);
     act?.hold(false);
@@ -52,37 +56,47 @@ function PourBench({ choice }: { choice: ReactNode }) {
   };
   useLiquidColour(act);
   return (
-    <div className="grid gap-4">
-      <Bench
-        stage={<View act={pour} onAct={setAct} still="pouring" label="A beaker pours into a conical flask." className="absolute inset-0" />}
-        controls={<>
-          {choice}
-          <ScaleSlider
-            label="Tilt" value={tilt} max={90} step={1} line={5} linesPerNumber={3} format={degrees} note={{ at: early, text: `pours from ${early}°` }}
-            onChange={(next) => { if (act) act.tilt = next / DEGREES; }}
-          />
-          <div className="grid grid-cols-3 gap-4">
-            <Figure caption="mL in the beaker"><LiveNumber act={act} read={({ beaker }) => beaker.volume} digits={1} start={150} /></Figure>
-            <Figure caption="mL in the flask"><LiveNumber act={act} read={({ flask }) => flask.volume} digits={1} start={0} /></Figure>
-            <Figure caption="mL together"><LiveNumber act={act} read={({ beaker, flask }) => beaker.volume + flask.volume} digits={1} start={150} /></Figure>
+    <Bench
+      stage={<View act={pour} onAct={setAct} still="pouring" label="A beaker pours into a conical flask." className="absolute inset-0" />}
+      controls={<>
+        {intro}
+        <ScaleSlider
+          label="Tilt" value={tilt} max={90} step={1} line={5} linesPerNumber={3} format={degrees} note={{ at: early, text: `pours from ${early}°` }}
+          spoken={`${tilt} degrees, ${volume} mL in the beaker, ${150 - volume} mL in the flask`}
+          onChange={(next) => { if (act) act.tilt = next / DEGREES; }}
+        />
+        <div className="grid grid-cols-3 gap-4">
+          <Figure caption="mL in the beaker"><LiveNumber act={act} read={({ beaker }) => beaker.volume} digits={1} start={150} /></Figure>
+          <Figure caption="mL in the flask"><LiveNumber act={act} read={({ flask }) => flask.volume} digits={1} start={0} /></Figure>
+          {missed > 0
+            ? <Figure caption="mL beside the flask">{missed.toFixed(1)}</Figure>
+            : <Figure caption="mL together"><LiveNumber act={act} read={({ beaker, flask }) => beaker.volume + flask.volume} digits={1} start={150} /></Figure>}
+        </div>
+        <LiquidPicker />
+        {calm && !asked && <p className="text-soft">Motion is off. Press play to see it pour.</p>}
+        <Button kind="line" size="s" className="w-fit" onClick={play}>{calm && !asked ? "Play" : "Fill it again"}</Button>
+        <NoGlass />
+      </>}
+      code={
+        <div className="min-w-0 lg:pb-32">
+          <div className="past">
+            <h3 className="text-number font-semibold">The scene you made</h3>
+            <p className="mt-3 max-w-[27.5rem] text-soft">These are your numbers. Copy the code into a scene that has an environment, because glass needs something to reflect.</p>
           </div>
-          <LiquidPicker />
-          {calm && !asked && <p className="text-soft">Motion is off. Press play to see it pour.</p>}
-          <Button kind="line" size="s" className="w-fit" onClick={play}>{calm && !asked ? "Play" : "Fill it again"}</Button>
-          <NoGlass />
-        </>}
-      />
-      <CodePanel tabs={{ "Three.js": pouring, React: react, "Your own shape": own }} values={{ VOLUME: String(volume), TILT: (tilt / DEGREES).toFixed(2), COLOUR: colour }} />
-    </div>
+          <CodePanel className="mt-6" tabs={{ "Three.js": pouring, React: react }} values={{ VOLUME: String(volume), TILT: (tilt / DEGREES).toFixed(2), COLOUR: colour, LEFT: left, HIGH: high }} />
+          <p className="past mt-5"><a href={GUIDES.start.href} className="font-medium underline decoration-line underline-offset-4 hover:decoration-ink">New to Three.js? Start with a whole page to copy</a></p>
+        </div>
+      }
+    />
   );
 }
 
 const TIPS = {
   burette: { label: "Tap", from: "mL in the burette", to: "mL in the flask" },
-  pipette: { label: "Release", from: "mL in the pipette", to: "mL in the beaker" },
+  pipette: { label: "Release", from: "mL left", to: "mL in the beaker" },
 };
 
-function DripBench({ kind, choice }: { kind: "burette" | "pipette"; choice: ReactNode }) {
+function DripBench({ kind, intro }: { kind: "burette" | "pipette"; intro: ReactNode }) {
   const [act, setAct] = useState<Dripping>(), open = useLive(act, (now) => Math.round(now.open * 100), 0), { label, from, to } = TIPS[kind];
   useLiquidColour(act);
   return (
@@ -94,7 +108,7 @@ function DripBench({ kind, choice }: { kind: "burette" | "pipette"; choice: Reac
         />
       }
       controls={<>
-        {choice}
+        {intro}
         <ScaleSlider
           label={label} value={open} max={100} step={1} line={5} linesPerNumber={5} format={(share) => `${share}%`}
           onChange={(next) => { if (act) act.open = next / 100; }}

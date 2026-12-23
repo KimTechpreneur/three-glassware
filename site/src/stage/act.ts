@@ -16,6 +16,8 @@ export abstract class Act extends EventDispatcher<{ frame: object; wake: object 
   readonly camera = new PerspectiveCamera(16, 1, 0.01, 30);
   /** Whether it moves with the page, and so on every scroll. */
   readonly follows: boolean = false;
+  /** Whether its light falls behind other views just now. */
+  get floods() { return false; }
   /** True while nothing may move by itself. */
   protected calm = false;
   private readonly shot = Object.fromEntries(Object.entries(FIRST).map(([key, value]) => [key, new Spring(value, 5)])) as Record<keyof Shot, Spring>;

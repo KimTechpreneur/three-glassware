@@ -2,7 +2,8 @@ import { MathUtils, Vector3 } from "three";
 import { Beaker, Burette, ConicalFlask } from "three-glassware";
 import { Act, LENS } from "../act.ts";
 import { Bench } from "../bench.ts";
-import { BENCH, PER_ML, trace, ZERO, type Stop } from "../path.ts";
+import { LineUp } from "../line-up.ts";
+import { BENCH, PER_ML, trace, ZERO, type Row, type Stop } from "../path.ts";
 import { join, pourAngle } from "../pouring.ts";
 import { Spring } from "../spring.ts";
 import { Wall } from "../wall.ts";
@@ -20,6 +21,7 @@ const CAST = { x: 0.034, y: -0.022 };
 /** The burette behind the page. Scrolling lets its liquid out, and the last screen shows all of it in the flask. */
 export class Rail extends Act {
   override readonly follows = true;
+  override get floods() { return this.wall.uniforms.poolGlow.value > 0; }
   /** What the burette shows now, in mL, and where its surface is on the screen, in pixels. */
   reading = 0;
   surface = { x: 0, y: 0 };
@@ -35,13 +37,17 @@ export class Rail extends Act {
   private readonly lamp = { x: new Spring(0, 2.5), y: new Spring(0, 2.5) };
   private find: ReturnType<typeof trace>;
   private place;
+  /** The rest of the kit. It is made after the first scroll. */
+  private readonly crowd = new LineUp();
+  private asked = false;
   /** How much of the first fill is still to come, in mL, and the tilt at which the beaker stops pouring. */
   private missing = scrollY < 10 ? LOW : 0;
   private still = 0;
 
-  constructor(stops: Stop[]) {
+  constructor(stops: Stop[], row: Row) {
     super();
     this.find = trace(stops);
+    this.crowd.arrange(row);
     this.place = this.find(this.scroll.value);
     this.flask.position.y = BENCH;
     const bench = new Bench(0.42, this.flask);
@@ -51,14 +57,19 @@ export class Rail extends Act {
     this.scene.add(this.wall, bench, this.flask, this.burette, this.beaker, this.fill, this.tap);
   }
 
+  /** Whether the camera is far enough back to see all items. */
+  get lined() { return this.crowd.lined(this.place.scale); }
+
   /** Takes new stops, for example after the window changed its size. */
-  follow(stops: Stop[]) {
+  follow(stops: Stop[], row: Row) {
     this.find = trace(stops);
+    this.crowd.arrange(row);
     this.wake();
   }
 
   set colour(colour: string) {
     for (const vessel of [this.burette, this.flask, this.beaker]) vessel.color.set(colour);
+    this.crowd.colour = colour;
     this.wake();
   }
 
@@ -91,6 +102,11 @@ export class Rail extends Act {
     if (this.calm) this.scroll.jump(scrollY);
     const scrolling = this.scroll.step(seconds), before = this.place.reading;
     this.place = this.find(this.scroll.value);
+    if (scrollY > 40 && !this.asked) {
+      this.asked = true;
+      void this.crowd.fill(this.scene, () => `#${this.burette.color.getHexString()}`, () => this.wake());
+    }
+    this.crowd.show(this.place.scale);
     const pouring = this.pour(seconds), dripping = this.drain((this.place.reading - before) / seconds, seconds);
     // The page keeps the books, so the last number is exact.
     this.reading = this.place.reading + this.missing;
@@ -118,10 +134,14 @@ export class Rail extends Act {
     const across = CAST.x - lamp.x.value * 0.02, down = CAST.y + lamp.y.value * 0.014;
     this.scene.environmentRotation.y = lamp.x.value * 0.3;
     wall.shade(beaker, across, down);
-    uniforms.poolGlow.value = beaker.visible ? 1 : 0;
+    uniforms.poolGlow.value = beaker.visible ? 1 : this.crowd.here;
+    uniforms.reach.value = beaker.visible ? 1 : 7;
+    if (!beaker.visible) uniforms.pool.value.set(0.05, BENCH + 0.13);
     uniforms.tube.value.set(across * 0.5, 0.0077, ZERO + 0.045 + down, level + down * 0.4);
     uniforms.spot.value.set(0.012, level - 0.01);
     uniforms.spotGlow.value = 0.35;
+    // It stays clear of the words, which stand closer on small screens.
+    uniforms.spotRoom.value = Math.min(100, this.place.x * 0.95) / this.place.scale;
     // The light ends under the top bar once the page moves.
     uniforms.ceiling.value = height + 60 - Math.min(1, this.scroll.value / 64) * 124;
   }

@@ -139,8 +139,8 @@ export function facts(name: ItemName, size: number) {
 /** Puts the whole of an item in the picture. `room` is the height of the picture in heights of the item, and `stand` how far up it stands. */
 export function whole(name: ItemName, size: number, room = 1.13, stand = 0.08): SpecimenView {
   const { low, high } = facts(name, size), flat = high - low < 0.03, height = Math.max(0.12, high - low) * room;
-  // Flat dishes show nothing from the side.
-  return { height, y: low + height * (0.5 - stand), pitch: flat ? 0.42 : 0.1 };
+  // Flat dishes show nothing from the side, and from above their light falls further down the picture.
+  return { height, y: low + height * (0.5 - stand - (flat ? 0.14 : 0)), pitch: flat ? 0.42 : 0.1 };
 }
 
 /** Makes one item. The kit and Three.js load on the first call. */

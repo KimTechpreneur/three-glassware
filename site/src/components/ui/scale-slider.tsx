@@ -14,13 +14,15 @@ interface Props {
   linesPerNumber: number;
   /** Writes a value the way people say it, such as `39°`. */
   format: (value: number) => string;
+  /** What a screen reader says for the value, when there is more to tell. */
+  spoken?: string;
   /** A point on the scale worth knowing. */
   note?: { at: number; text: string };
   className?: string;
 }
 
 /** A slider that reads like the scale on a burette. */
-export function ScaleSlider({ label, value, max, step, onChange, line, linesPerNumber, format, note, className }: Props) {
+export function ScaleSlider({ label, value, max, step, onChange, line, linesPerNumber, format, spoken, note, className }: Props) {
   // The thumb stops at the ends of the track, so the scale has to give it the same room.
   const at = (point: number) => ({ left: `calc(${(point / max) * 100}% + ${(0.5 - point / max) * THUMB}px)` });
   const lines = Array.from({ length: Math.floor(max / line) + 1 }, (_, i) => i);
@@ -49,7 +51,7 @@ export function ScaleSlider({ label, value, max, step, onChange, line, linesPerN
         })}
       </span>
       <Slider.Thumb
-        aria-label={label} aria-valuetext={format(value)}
+        aria-label={label} aria-valuetext={spoken ?? format(value)}
         className="relative top-6 block size-6 cursor-grab rounded-full border-[2.5px] border-ink bg-page transition-transform before:absolute before:-inset-3 hover:scale-110 active:scale-110 active:cursor-grabbing"
       />
     </Slider.Root>
