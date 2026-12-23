@@ -27,7 +27,7 @@ const CLOUD = /* glsl */ `
   float hidden(float run) { return 1.0 - pow(max(1.0 - uCloud, 0.001), run); }`;
 
 const TRACE = /* glsl */ `
-  uniform vec2 uOutline[POINTS];
+  uniform vec2 uOutline[POINTS], uLean[POINTS];
   uniform int uPoints;
   uniform float uWidth;
   uniform vec2 uRipple;
@@ -36,14 +36,17 @@ const TRACE = /* glsl */ `
   varying vec3 vAt, vRay, vMiddle;
   varying vec4 vSurface;
 
-  // Radius of the inside at a height, and how fast it widens.
+  // The way out of the inside at a point, where the glass leans by an angle from upright.
+  vec3 facing(vec3 p, float lean) { return vec3(p.x, 0.0, p.z) / max(length(p.xz), 1e-6) * cos(lean) - vec3(0.0, sin(lean), 0.0); }
+
+  // Radius of the inside at a height, and how far it leans there.
   vec2 wall(float y) {
     vec2 found = vec2(0.0);
     for (int i = 1; i < uPoints; i++) {
       vec2 a = uOutline[i - 1], b = uOutline[i];
       if (b.y <= a.y) continue;
-      float k = (b.x - a.x) / (b.y - a.y);
-      found = vec2(a.x + k * (y - a.y), k);
+      float share = (y - a.y) / (b.y - a.y);
+      found = vec2(mix(a.x, b.x, share), mix(uLean[i].x, uLean[i].y, clamp(share, 0.0, 1.0)));
       if (y <= b.y) break;
     }
     return found;
@@ -67,7 +70,7 @@ const TRACE = /* glsl */ `
       s = sqrt(s);
       float t = B > 0.0 ? -C / (B + s) : (s - B) / A;
       vec3 p = o + d * t;
-      if (t > 1e-6 && t < far && p.y >= a.y && p.y <= b.y) { far = t; n = normalize(vec3(p.x, -k * (r + k * d.y * t), p.z)); }
+      if (t > 1e-6 && t < far && p.y >= a.y && p.y <= b.y) { far = t; n = facing(p, mix(uLean[i].x, uLean[i].y, (p.y - a.y) / (b.y - a.y))); }
     }
     return far;
   }
@@ -102,8 +105,7 @@ const BODY = /* glsl */ `
     n = normalize(vSurface.xyz - vec3(at.x, 0.0, at.z) / max(away, 1e-5) * climb + spread / max(far, 1e-5) * ring);
     mirror = 0.02 + 0.98 * pow(1.0 - clamp(-dot(d, n), 0.0, 1.0), 5.0);
   } else {
-    vec2 w = wall(at.y);
-    n = at.y < uOutline[0].y + 1e-5 ? vec3(0.0, -1.0, 0.0) : normalize(vec3(at.x, -w.y * w.x, at.z));
+    n = at.y < uOutline[0].y + 1e-5 ? vec3(0.0, -1.0, 0.0) : facing(at, wall(at.y).y);
   }
 
   vec3 way = refract(d, n, 1.0 / 1.33);
@@ -164,7 +166,7 @@ export class Liquid {
   readonly faces: Faces;
   readonly color = new Color("#f4f7fc");
   private readonly uniforms = {
-    uOutline: { value: [] as Vector2[] }, uPoints: { value: 0 }, uWidth: { value: 1 }, uRipple: { value: new Vector2() },
+    uOutline: { value: [] as Vector2[] }, uLean: { value: [] as Vector2[] }, uPoints: { value: 0 }, uWidth: { value: 1 }, uRipple: { value: new Vector2() },
     uPoint: { value: new Vector3() }, uNormal: { value: new Vector3(0, 1, 0) }, uUnit: { value: 1 }, uLens: { value: 0 }, uCloud: { value: 0 },
   };
 
@@ -190,8 +192,8 @@ export class Liquid {
 
   /** Takes the inside of a vessel, and gives back the closed outline to draw. */
   private fit(inside: Vector2[]) {
-    const { uOutline, uPoints, uWidth } = this.uniforms, outline = inside.map(({ x, y }) => new Vector2(x + Math.min(SWELL, x * 0.15), y));
-    const size = Math.max(POINTS, outline.length);
+    const { uOutline, uLean, uPoints, uWidth } = this.uniforms, outline = inside.map(({ x, y }) => new Vector2(x + Math.min(SWELL, x * 0.15), y));
+    const size = POINTS * Math.ceil(outline.length / POINTS);
     for (const material of [this.faces.back, this.faces.front]) Object.assign(material.defines!, { TRACED: "", POINTS: size });
     this.faces.back.defines!.TINTS = "";
     tints(this.faces.back, (scene) => {
@@ -202,6 +204,13 @@ export class Liquid {
     this.faces.front.depthWrite = true;
     uOutline.value = Array.from({ length: size }, (_, i) => outline[i] ?? new Vector2());
     uPoints.value = outline.length;
+    const ways = outline.map((point, i) => point.clone().sub(outline[Math.max(0, i - 1)]));
+    // Where two pieces meet gently they share a direction, so that a curve looks round.
+    const lean = (own: Vector2, next?: Vector2) => {
+      const way = next?.lengthSq() && Math.abs(own.cross(next)) < 0.6 * own.dot(next) ? own.clone().add(next) : own;
+      return Math.atan2(way.x, way.y);
+    };
+    uLean.value = Array.from({ length: size }, (_, i) => (ways[i] ? new Vector2(lean(ways[i], ways[i - 1]), lean(ways[i], ways[i + 1])) : new Vector2()));
     uWidth.value = 2 * Math.max(...inside.map(({ x }) => x));
     // Drawn with the corner cut and the top closed. Light is still traced to the true corner.
     const [floor, corner, next = corner] = outline, drawn = [...outline, new Vector2(0, outline[outline.length - 1].y)];

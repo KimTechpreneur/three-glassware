@@ -69,7 +69,7 @@ export abstract class Vessel extends Group<VesselEvents> {
     const top = inside[inside.length - 1][1];
     this.capacity = volumeBelow(inside, top);
     this.middle = new Vector3(0, top / 2, 0);
-    this.body = seeThroughMesh(turned(inside, 48), this.liquid.faces);
+    this.body = seeThroughMesh(turned(inside), this.liquid.faces);
     this.body.onBeforeRender = () => this.settle();
     this.body.visible = false;
     this.build(this.body);
