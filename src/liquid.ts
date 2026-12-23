@@ -70,7 +70,7 @@ const TRACE = /* glsl */ `
       s = sqrt(s);
       float t = B > 0.0 ? -C / (B + s) : (s - B) / A;
       vec3 p = o + d * t;
-      if (t > 1e-6 && t < far && p.y >= a.y && p.y <= b.y) { far = t; n = facing(p, mix(uLean[i].x, uLean[i].y, (p.y - a.y) / (b.y - a.y))); }
+      if (t > 1e-6 && t < far && p.y > a.y - 2e-6 && p.y < b.y + 2e-6) { far = t; n = facing(p, mix(uLean[i].x, uLean[i].y, (p.y - a.y) / (b.y - a.y))); }
     }
     return far;
   }
@@ -83,7 +83,22 @@ const TRACE = /* glsl */ `
     return max(top, 0.0);
   }
 
-  vec3 lit(vec3 way, float blur) { return environment(normalize(mat3(modelViewMatrix) * way), blur); }`;
+  vec3 lit(vec3 way, float blur) { return environment(normalize(mat3(modelViewMatrix) * way), blur); }
+
+  // Light that comes in where a ray leaves, and in alpha how much it replaces of what is right behind.
+  vec4 beyond(vec3 at, vec3 way, vec3 n, vec3 d, vec3 through, float blur) {
+    #ifdef TINTS
+      return vec4(0.0);
+    #else
+      // Past the angle of total reflection it skims the glass, so its direction never jumps.
+      float slant = 1.33 * dot(way, n);
+      vec3 off = normalize(1.33 * way + (sqrt(max(slant * slant - 0.7689, 0.0)) - slant) * n);
+      // A full vessel is a strong lens. Light that leaves near the floor comes more from right behind, off the bench.
+      float lens = max(uLens, 0.5 - 0.5 * min(through.r, min(through.g, through.b)));
+      float bend = mix(lens, 0.95, smoothstep(0.03, 0.75, 1.0 - dot(off, d))) * smoothstep(-0.3, 1.0, (at.y - uOutline[0].y) / (0.15 * uWidth));
+      return bend * vec4(through * mix(1.5, 1.0, uLens) * lit(off, blur), 1.0);
+    #endif
+  }`;
 
 const BODY = /* glsl */ `
   vec3 d = normalize(vRay), at = vAt, n, exit;
@@ -105,45 +120,36 @@ const BODY = /* glsl */ `
     n = normalize(vSurface.xyz - vec3(at.x, 0.0, at.z) / max(away, 1e-5) * climb + spread / max(far, 1e-5) * ring);
     mirror = 0.02 + 0.98 * pow(1.0 - clamp(-dot(d, n), 0.0, 1.0), 5.0);
   } else {
-    n = at.y < uOutline[0].y + 1e-5 ? vec3(0.0, -1.0, 0.0) : facing(at, wall(at.y).y);
+    n = at.y < uOutline[0].y + 1e-6 ? vec3(0.0, -1.0, 0.0) : facing(at, wall(at.y).y);
   }
 
-  vec3 way = refract(d, n, 1.0 / 1.33);
+  vec3 dye = max(diffuse, vec3(0.002)), way = refract(d, n, 1.0 / 1.33);
   float run = traverse(at, way, exit);
   at += way * run;
-  vec3 off = refract(way, -exit, 1.33);
-  if (dot(off, off) < 0.5) {
-    // Too shallow to get out, so it is mirrored back in and crosses once more.
+  vec3 through = pow(dye, vec3(run / uWidth));
+  vec4 light = beyond(at, way, exit, d, through, 0.15);
+  // Light that meets the glass at a slant is split: some gets out, and the rest crosses once more. Weighing both leaves no hard edges.
+  float back = 1.0 - smoothstep(0.62, 0.92, dot(way, exit));
+  if (back > 0.0) {
     way = reflect(way, exit);
     float again = traverse(at, way, exit);
-    run += again;
-    at += way * again;
-    off = refract(way, -exit, 1.33);
-    // Still trapped, so it wanders on until it finds a side.
-    if (dot(off, off) < 0.5) { off = normalize(vec3(way.x, 0.2, way.z)); run *= 1.4; }
+    vec3 deep = pow(dye, vec3((run + again) / uWidth));
+    light = mix(light, beyond(at + way * again, way, exit, d, deep, 0.3), back);
+    through = mix(through, deep, back);
+    run += again * back;
   }
-  vec3 through = pow(max(diffuse, vec3(0.002)), vec3(run / uWidth));
-  through = mix(through, 0.55 * pow(max(diffuse, vec3(0.002)), vec3(0.6)), creep);
-  cover = max(cover, creep);
-  mirror *= 1.0 - creep;
-  // A full vessel is a strong lens. Light that leaves near the floor comes more from right behind, off the bench.
-  float lens = max(uLens, 0.5 - 0.5 * min(through.r, min(through.g, through.b)));
-  float bend = (1.0 - creep) * mix(lens, 0.95, smoothstep(0.03, 0.75, 1.0 - dot(off, d))) * smoothstep(-0.3, 1.0, (at.y - uOutline[0].y) / (0.15 * uWidth));
 
   #ifdef TINTS
-    gl_FragColor = vec4(mix(vec3(1.0), through, cover), 1.0);
+    gl_FragColor = vec4(mix(vec3(1.0), mix(through, 0.55 * pow(dye, vec3(0.6)), creep), max(cover, creep)), 1.0);
   #else
-    float part = mirror + (1.0 - mirror) * bend;
-    vec3 light = vec3(0.0);
-    // Lookups cost the most here, so skip the ones that would not show.
-    if (mirror > 0.0) light += mirror * lit(reflect(d, n), 0.12);
-    if (bend > 0.0) light += (1.0 - mirror) * bend * through * mix(1.5, 1.0, uLens) * lit(off, 0.15);
+    mirror *= 1.0 - creep;
+    light *= (1.0 - mirror) * (1.0 - creep);
+    if (mirror > 0.0) light += mirror * vec4(lit(reflect(d, n), 0.12), 1.0);
     if (uCloud > 0.0) {
       float share = hidden(run / uWidth) * (1.0 - mirror) * (1.0 - creep);
-      light = mix(light, diffuse * lit(n, 1.0), share);
-      part = mix(part, 1.0, share);
+      light = mix(light, vec4(diffuse * lit(n, 1.0), 1.0), share);
     }
-    gl_FragColor = vec4(light / max(part, 1e-4), part * cover);
+    gl_FragColor = vec4(light.rgb / max(light.a, 1e-4), light.a * max(cover, creep));
   #endif`;
 
 /** A thread or a bead in the air. It is solid liquid, so it bends the light round it. */
@@ -205,17 +211,18 @@ export class Liquid {
     uOutline.value = Array.from({ length: size }, (_, i) => outline[i] ?? new Vector2());
     uPoints.value = outline.length;
     const ways = outline.map((point, i) => point.clone().sub(outline[Math.max(0, i - 1)]));
+    const gentle = (own: Vector2, next?: Vector2) => !!next?.lengthSq() && Math.abs(own.cross(next)) < 0.6 * own.dot(next);
     // Where two pieces meet gently they share a direction, so that a curve looks round.
     const lean = (own: Vector2, next?: Vector2) => {
-      const way = next?.lengthSq() && Math.abs(own.cross(next)) < 0.6 * own.dot(next) ? own.clone().add(next) : own;
+      const way = next && gentle(own, next) ? own.clone().add(next) : own;
       return Math.atan2(way.x, way.y);
     };
     uLean.value = Array.from({ length: size }, (_, i) => (ways[i] ? new Vector2(lean(ways[i], ways[i - 1]), lean(ways[i], ways[i + 1])) : new Vector2()));
     uWidth.value = 2 * Math.max(...inside.map(({ x }) => x));
-    // Drawn with the corner cut and the top closed. Light is still traced to the true corner.
+    // Drawn with the top closed and a sharp corner cut. Light is still traced to the true corner.
     const [floor, corner, next = corner] = outline, drawn = [...outline, new Vector2(0, outline[outline.length - 1].y)];
     const cut = Math.min(BEVEL, corner.x - floor.x, corner.distanceTo(next));
-    if (floor.y === corner.y) drawn.splice(1, 1, new Vector2(corner.x - cut, corner.y), next.clone().sub(corner).setLength(cut).add(corner));
+    if (floor.y === corner.y && !gentle(ways[1], ways[2])) drawn.splice(1, 1, new Vector2(corner.x - cut, corner.y), next.clone().sub(corner).setLength(cut).add(corner));
     return drawn;
   }
 
