@@ -1,6 +1,6 @@
-import { Group, NeutralToneMapping, PerspectiveCamera, PMREMGenerator, Scene, Timer, WebGLRenderer } from "three";
+import { Group, NeutralToneMapping, PerspectiveCamera, Scene, Timer, WebGLRenderer } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { studio } from "../src/index.ts";
 import { COLOURS, stations, type Station } from "./stations.ts";
 
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -13,8 +13,7 @@ renderer.setClearColor("#ffffff");
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 
 const scene = new Scene(), camera = new PerspectiveCamera(30, 1, 0.01, 10), controls = new OrbitControls(camera, canvas);
-scene.environment = new PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.02).texture;
-scene.environmentIntensity = 0.6;
+scene.environment = studio(renderer);
 Object.assign(controls, { enableDamping: true, enablePan: false, minDistance: 0.12, maxDistance: 3, maxPolarAngle: 1.55 });
 
 const groups = new Map(stations.map((station) => [station, new Group().add(...station.objects)]));
