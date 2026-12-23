@@ -5,8 +5,11 @@ import { Spring } from "./spring.ts";
 interface Shot { x: number; y: number; z: number; width: number; height: number; yaw: number; pitch: number; light: number }
 
 const FIRST: Shot = { x: 0, y: 0, z: 0, width: 0.02, height: 0.2, yaw: 0.12, pitch: 0.1, light: 1 };
-/** Print on glass for a light and for a dark page. */
-const PRINT = { light: new Color("#0b1640"), dark: new Color("#f2f7f5") };
+/** Print on glass, and what lights up under a hand, for a light and for a dark page. */
+const COLOURS = {
+  marks: { light: new Color("#0b1640"), dark: new Color("#f2f7f5") },
+  accent: { light: new Color("#4d7d75"), dark: new Color("#bfe6dc") },
+};
 /** A long lens, so tall glass does not lean. In radians. */
 export const LENS = (16 * Math.PI) / 180;
 
@@ -46,7 +49,7 @@ export abstract class Act extends EventDispatcher<{ frame: object; wake: object 
     // Equipment holds glass, so not everything is a child of the scene.
     this.scene.traverse((part) => {
       if ("dark" in part) part.dark = dark;
-      if ("marks" in part) (part.marks as Color).copy(PRINT[dark ? "dark" : "light"]);
+      for (const [name, { light, dark: pale }] of Object.entries(COLOURS)) if (name in part) (part[name as keyof typeof part] as Color).copy(dark ? pale : light);
     });
   }
 

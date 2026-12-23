@@ -10,20 +10,22 @@ const DRAG = 3.2;
 const KEYS: Record<string, [yaw: number, pitch: number]> = { ArrowLeft: [0.2, 0], ArrowRight: [-0.2, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] };
 
 interface Props<A extends Act> {
-  /** Loads the act. It runs once, when the view comes near the screen. */
-  act: () => Promise<A>;
+  /** Loads the act. It runs once, when the view comes near the screen. The canvas lies over the view, for acts that take the pointer. */
+  act: (canvas: HTMLCanvasElement) => Promise<A>;
   /** Name of the still that shows until the act plays, and always without WebGL. */
   still: string;
   /** What the picture shows, for people who cannot see it. */
   label: string;
   /** Lets people turn the items with a drag or the arrow keys, instead of a glance with the mouse. */
   turns?: boolean;
+  /** The act has hands of its own, so people can pick up what is in it. */
+  hands?: boolean;
   className?: string;
   onAct?: (act: A) => void;
 }
 
 /** A window onto the stage. Its size and place on the page decide where the act is drawn. */
-export function View<A extends Act>({ act: load, still, label, turns, className, onAct }: Props<A>) {
+export function View<A extends Act>({ act: load, still, label, turns, hands, className, onAct }: Props<A>) {
   const box = useRef<HTMLDivElement>(null), act = useRef<A>(null), stage = useContext(StageContext);
 
   useEffect(() => {
@@ -31,7 +33,7 @@ export function View<A extends Act>({ act: load, still, label, turns, className,
     stage?.then((open) => {
       if (!open || gone) return;
       stop = open.show(box.current!, async () => {
-        act.current = await load();
+        act.current = await load(box.current!.querySelector("canvas")!);
         onAct?.(act.current);
         return act.current;
       });
@@ -46,11 +48,15 @@ export function View<A extends Act>({ act: load, still, label, turns, className,
   return (
     <div
       ref={box} data-still={still} aria-label={turns ? `${label} Turn it with the arrow keys.` : label}
-      className={cn("group/view relative overflow-clip", className)}
-      {...(turns ? turning(act) : glancing(act))}
+      className={cn("group/view relative overflow-clip", hands && "[&_button]:outline-ink!", className)}
+      {...(hands ? { role: "group" } : turns ? turning(act) : glancing(act))}
     >
       <Still name={still} className="group-data-live/view:invisible" />
-      <canvas aria-hidden className="invisible absolute inset-0 size-full rounded-[inherit] group-data-kept/view:visible" />
+      {/* Hands need it under the pointer, so there it is clear instead of hidden. */}
+      <canvas
+        aria-hidden
+        className={cn("absolute inset-0 size-full rounded-[inherit]", hands ? "opacity-0 group-data-kept/view:opacity-100" : "invisible group-data-kept/view:visible")}
+      />
     </div>
   );
 }
