@@ -33,7 +33,7 @@ export class Stage {
   private readonly calm = matchMedia("(prefers-reduced-motion: reduce)");
   private readonly watcher: IntersectionObserver;
   private studio: Texture;
-  private ratio = Math.min(devicePixelRatio, matchMedia("(pointer: coarse)").matches ? 1.5 : 2);
+  private ratio = Math.min(devicePixelRatio, 1.5);
   private slowFrames = 0;
   private last = 0;
   private request = 0;
