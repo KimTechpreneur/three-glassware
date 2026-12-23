@@ -26,7 +26,7 @@
   "files": ["dist"],
   "scripts": {
     "dev": "vite demo",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node build/strip-shader-comments.mjs",
     "build:demo": "vite build demo",
     "build:site": "npm run build:registry && npm --prefix site run build",
     "build:registry": "npx -y shadcn@4.24.1 build registry.json --cwd registry --output dist/r",
