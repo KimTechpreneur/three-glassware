@@ -24,7 +24,7 @@ import { Beaker, ConicalFlask, Pour, Shade, studio } from "three-glassware";
 const renderer = new WebGLRenderer({ antialias: true });
 renderer.toneMapping = NeutralToneMapping;
 renderer.setClearColor("white");
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 document.body.style.margin = "0";
 document.body.replaceChildren(renderer.domElement);

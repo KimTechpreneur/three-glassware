@@ -45,14 +45,20 @@ Call `wake` for everything that changes the picture: a slider, a new size of the
 ## Limit the pixels
 
 ```ts
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 ```
 
-Many phones report a ratio of 3 or more. Going from 3 to 2 draws fewer than half as many pixels, and few people see the difference. If it is still slow, try 1.5.
+Many phones report a ratio of 3 or more. This is what five vessels in a row cost on a laptop with Intel UHD 630 graphics, in a scene of 1184 by 625 pixels:
+
+| Pixel ratio | 1 | 1.5 | 2 | 3 |
+|---|---|---|---|---|
+| Milliseconds for each frame | 11 | 21 | 35 | 70 |
+
+For 60 frames a second there are about 16. If 1.5 is still slow, try 1.
 
 ## Count your glass
 
-Light is followed through the glass and the liquid in every pixel they cover. So the cost depends on how much of the screen is glass, and on how many layers lie behind each other. On a laptop with Intel UHD 630 graphics, five vessels in a row took about 8 ms of the 16 ms that a frame has. We have not measured a real phone yet, so test on yours.
+Light is followed through the glass and the liquid in every pixel they cover. So the cost depends on how much of the screen is glass, and on how many layers lie behind each other. We have not measured a real phone yet, so test on yours.
 
 | Item, half full | Draw calls | Triangles |
 |---|---|---|
