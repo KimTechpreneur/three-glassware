@@ -106,7 +106,7 @@ export function GlassStage({ view, label, className, play, children }: {
       <Canvas
         role="img"
         aria-label={label}
-        dpr={[1, 2]}
+        dpr={[1, 1.5]}
         camera={{ fov: 30, near: 0.01, far: 10 }}
         gl={{ toneMapping: NeutralToneMapping }}
         frameloop={!onScreen ? "never" : moving ? "always" : "demand"}
