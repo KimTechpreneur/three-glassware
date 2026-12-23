@@ -2,8 +2,8 @@
 
 import { Canvas, useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { NeutralToneMapping, PerspectiveCamera, PMREMGenerator } from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { NeutralToneMapping, PerspectiveCamera } from "three";
+import { studio } from "three-glassware";
 import { cn } from "@/lib/utils";
 
 /** What the camera keeps in the picture, in metres. */
@@ -65,14 +65,12 @@ function Room({ width, height, centre: [x, y] }: View) {
   const size = useThree((state) => state.size), invalidate = useThree((state) => state.invalidate);
 
   useEffect(() => {
-    const maker = new PMREMGenerator(gl), room = maker.fromScene(new RoomEnvironment(), 0.02);
-    scene.environment = room.texture;
-    scene.environmentIntensity = 0.6;
+    const light = studio(gl);
+    scene.environment = light;
     invalidate();
     return () => {
       scene.environment = null;
-      room.dispose();
-      maker.dispose();
+      light.dispose();
     };
   }, [gl, scene, invalidate]);
 
@@ -90,16 +88,18 @@ function Room({ width, height, centre: [x, y] }: View) {
  * The canvas the scenes share. It stops drawing out of view, and holds still for readers who ask for less motion
  * until they press Play.
  */
-export function GlassStage({ view, label, className, children }: {
+export function GlassStage({ view, label, className, play, children }: {
   view: View;
   label: string;
   className?: string;
+  /** Moves even for readers who ask for less motion, because they have asked for this. */
+  play?: boolean;
   children: (moving: boolean) => ReactNode;
 }) {
   const [ref, onScreen] = useOnScreen();
   const reduced = useReducedMotion();
   const [asked, setAsked] = useState(false);
-  const moving = !reduced || asked;
+  const moving = !reduced || asked || !!play;
 
   return (
     <div ref={ref} className={cn("relative h-96 w-full", className)}>
@@ -124,5 +124,30 @@ export function GlassStage({ view, label, className, children }: {
         </button>
       )}
     </div>
+  );
+}
+
+/** A slider with its name and value, for hands and keyboards alike. */
+export function Dial({ label, value, max, step, onChange }: {
+  label: string;
+  value: number;
+  max: number;
+  step: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="flex min-w-48 flex-1 items-center gap-3 text-sm text-foreground">
+      {label}
+      <input
+        type="range"
+        min={0}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(event) => onChange(event.target.valueAsNumber)}
+        className="h-11 w-full accent-primary"
+      />
+      <span className="w-10 text-right tabular-nums text-muted-foreground">{Math.round((value / max) * 100)}%</span>
+    </label>
   );
 }
