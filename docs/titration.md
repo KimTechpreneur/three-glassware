@@ -2,11 +2,13 @@
 
 In a titration you find out how strong an acid is. You add a base of known strength, drop by drop, until the colour changes. Then you read the burette and do one line of maths.
 
-At the end of this page you have the whole experiment in your browser, with a real tap to turn and a real answer to find. It takes about 50 lines of code. If this is your first scene, do [Getting started](getting-started.md) first.
+At the end of this page you have the whole experiment in your browser, with a tap to turn and an answer to find. It takes about 50 lines of code. If this is your first scene, do [Getting started](getting-started.md) first.
 
-> This is a model for teaching with pictures. Do not use it to choose amounts, strengths or safety measures for a real laboratory.
+> **This is a model for teaching. It is never a guide for real laboratory work.** Do not use it to choose amounts, strengths or safety measures.
 
 Put each block below the last one, in `src/main.ts`.
+
+<!-- GAP, dragging and gear: turn the tap by hand, and hold the burette with a stand, when both are finished. -->
 
 ## 1. The room
 
@@ -34,7 +36,7 @@ camera.lookAt(0, 0.17, 0);
 
 ## 2. The glass
 
-The burette stands over the flask. Its `position` is the tip of its jet, and the flask is 144 mm tall, so 160 mm leaves a small gap.
+The burette stands over the flask. Its `position` is its tip, and the flask is 145 mm tall, so 160 mm leaves a small gap.
 
 ```ts
 const burette = new Burette();
