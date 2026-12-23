@@ -123,7 +123,9 @@ const BODY = /* glsl */ `
     n = normalize(vSurface.xyz - vec3(at.x, 0.0, at.z) / max(away, 1e-5) * climb + spread / max(far, 1e-5) * ring);
     mirror = 0.02 + 0.98 * pow(1.0 - clamp(-dot(d, n), 0.0, 1.0), 5.0);
   } else {
-    n = at.y < uOutline[0].y + 1e-6 ? vec3(0.0, -1.0, 0.0) : facing(at, wall(at.y).y);
+    n = d.y > 0.0 && at.y < uOutline[0].y + 1e-6 ? vec3(0.0, -1.0, 0.0) : facing(at, wall(at.y).y);
+    // Smoothed normals can turn away from the eye at an outline.
+    n = normalize(n - d * max(dot(n, d) + 0.02, 0.0));
   }
 
   vec3 dye = max(diffuse, vec3(0.002)), way = refract(d, n, 1.0 / 1.33);
