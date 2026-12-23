@@ -1,7 +1,7 @@
 import { renderToString } from "react-dom/server";
 import { App } from "./app.tsx";
 import { HOME } from "./lib/base.ts";
-import { ROUTES, type Route } from "./routes.tsx";
+import { ROUTES, type Route } from "./routes.ts";
 
 const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
 
@@ -16,9 +16,9 @@ const head = ({ path, title, description, hidden }: Route) => `<title>${escape(t
     <meta name="twitter:card" content="summary_large_image">`;
 
 /** Every page as the file it is written to, its head and its body. */
-export const render = () => ROUTES.map((route) => ({
+export const render = () => Promise.all(ROUTES.map(async (route) => ({
   file: route.path.endsWith(".html") ? route.path : `${route.path}index.html`,
   head: head(route),
-  body: renderToString(<App route={route} />),
-}));
+  body: renderToString(<App page={await route.page()} />),
+})));
 

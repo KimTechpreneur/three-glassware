@@ -1,4 +1,4 @@
 import { StageProvider } from "@/components/stage-provider.tsx";
-import type { Route } from "@/routes.tsx";
+import type { ReactNode } from "react";
 
-export const App = ({ route }: { route: Route }) => <StageProvider>{route.page}</StageProvider>;
+export const App = ({ page }: { page: ReactNode }) => <StageProvider>{page}</StageProvider>;

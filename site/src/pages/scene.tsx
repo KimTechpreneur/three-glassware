@@ -1,3 +1,6 @@
+import stage from "../../../registry/glass-stage.tsx?snippet";
+import shelf from "../../../registry/glassware-shelf.tsx?snippet";
+import pouring from "../../../registry/pouring-beaker.tsx?snippet";
 import { CodePanel } from "@/components/code-panel.tsx";
 import { Footer } from "@/components/footer.tsx";
 import { Nav } from "@/components/nav.tsx";
@@ -5,11 +8,18 @@ import { NoGlass } from "@/components/no-glass.tsx";
 import { SceneCommand } from "@/components/scene-command.tsx";
 import { Scene } from "@/components/scene.tsx";
 import { GUIDES } from "@/content/guides.ts";
-import { SCENES, type ReadyScene } from "@/content/scenes.ts";
+import { SCENES, type ReadyScene, type SceneName } from "@/content/scenes.ts";
+import type { Snippet } from "@/content/snippet.ts";
 import { to } from "@/lib/base.ts";
 
+/** What the command puts into a project. */
+const FILES: Record<SceneName, Record<string, Snippet>> = {
+  "pouring-beaker": { "pouring-beaker.tsx": pouring, "glass-stage.tsx": stage },
+  "glassware-shelf": { "glassware-shelf.tsx": shelf, "glass-stage.tsx": stage },
+};
+
 /** One ready scene in large, with the command and the files it brings. */
-export const ScenePage = ({ name, title, line, files }: ReadyScene) => (
+export const ScenePage = ({ name, title, line }: ReadyScene) => (
   <>
     <Nav />
     <main id="page" className="page grid gap-10 pt-24 pb-24 lg:pt-28">
@@ -20,7 +30,7 @@ export const ScenePage = ({ name, title, line, files }: ReadyScene) => (
       </div>
       <Scene name={name} className="h-[60svh] min-h-90 overflow-hidden rounded-l border border-line" />
       <SceneCommand name={name} />
-      <CodePanel tabs={files} />
+      <CodePanel tabs={FILES[name]} />
       <p className="flex flex-wrap gap-x-8 gap-y-3 font-medium">
         <a href={GUIDES.react.href} className="underline decoration-line underline-offset-4 hover:decoration-ink">{GUIDES.react.title}</a>
         {SCENES.filter((scene) => scene.name !== name).map((scene) => (
