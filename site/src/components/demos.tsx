@@ -29,7 +29,7 @@ export function Drops({ className }: { className?: string }) {
   useLiquidColour(act);
   return (
     <Cell
-      className={className} title="Twenty drops make one mL" line="Open the tap a little and each drop carries 0.05 mL. From 0.4 mL a second they join into a stream."
+      className={className} title="Twenty drops make about 1 mL" line="Open the tap a little and count them. The width of the tip sets their size."
       stage={<View act={dripping} onAct={setAct} still="drops" label="The tip of a burette with a drop on it." className="absolute inset-0" />}
     >
       <div className="flex gap-10">
@@ -55,7 +55,7 @@ export function Level({ className }: { className?: string }) {
   useLiquidColour(act);
   return (
     <Cell
-      className={className} title="The surface stays level" line="However far you tip the glass."
+      className={className} title="The surface stays level" line="However far you tip the glass. Move it fast and the liquid swings."
       stage={<View act={beaker} onAct={setAct} still="beaker" label="A beaker, half full." className="absolute inset-0" />}
     >
       <Slider
@@ -69,18 +69,18 @@ export function Level({ className }: { className?: string }) {
   );
 }
 
-const mixing = async () => new (await import("@/stage/acts/mixing.ts")).Mixing(LIQUIDS.blue.dark);
+const mixing = async () => new (await import("@/stage/acts/mixing.ts")).Mixing();
 
-/** Pink with a little blue in it. */
+/** Blue with some pink in it. */
 export function Mix({ className }: { className?: string }) {
-  const [act, setAct] = useState<Mixing>(), [blue, setBlue] = useState(0), pink = LIQUIDS.pink[useTheme()];
-  useEffect(() => act?.mix(pink, blue), [act, pink, blue]);
+  const [act, setAct] = useState<Mixing>(), [pink, setPink] = useState(25), theme = useTheme();
+  useEffect(() => act?.mix(LIQUIDS.blue[theme], LIQUIDS.pink[theme], pink), [act, theme, pink]);
   return (
     <Cell
-      className={className} title="Colours mix by volume" line={blue ? `${blue} mL of blue in 100 mL of pink.` : "Add some blue to 100 mL of pink."}
-      stage={<View act={mixing} onAct={setAct} still="mix" label="A beaker of pink liquid." className="absolute inset-0" />}
+      className={className} title="Colours mix by volume" line={`${pink}\u00a0mL of pink in 75\u00a0mL of blue.`}
+      stage={<View act={mixing} onAct={setAct} still="mix" label="A beaker of mixed liquid." className="absolute inset-0" />}
     >
-      <Slider label="Blue" value={blue} max={75} step={1} format={(volume) => `${volume} mL`} onChange={setBlue} />
+      <Slider label="Pink" value={pink} max={75} step={1} format={(volume) => `${volume} mL`} onChange={setPink} />
     </Cell>
   );
 }

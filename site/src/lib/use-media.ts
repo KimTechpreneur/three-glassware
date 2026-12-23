@@ -2,6 +2,8 @@ import { useSyncExternalStore } from "react";
 
 /** When the words stand beside the burette, as for `lg` in the style sheet. */
 export const BESIDE = "(min-width: 62.5rem) or ((min-width: 43.75rem) and (max-height: 35rem))";
+/** More room than on a phone, as for `md` in the style sheet. */
+export const WIDE = "(min-width: 43.75rem)";
 const CALM = "(prefers-reduced-motion: reduce)";
 
 function useMedia(query: string) {

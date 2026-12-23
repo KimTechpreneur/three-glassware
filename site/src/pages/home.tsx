@@ -6,6 +6,7 @@ import { Rail } from "@/components/rail.tsx";
 import { Ending } from "@/sections/ending.tsx";
 import { Hero } from "@/sections/hero.tsx";
 import { Light } from "@/sections/light.tsx";
+import { OneNumber } from "@/sections/one-number.tsx";
 import { Pour } from "@/sections/pour.tsx";
 import { RealSize } from "@/sections/real-size.tsx";
 import { ShelfSection } from "@/sections/shelf.tsx";
@@ -29,6 +30,7 @@ export function Home() {
         </div>
         <Light rail={rail} />
         <div className="page">
+          <OneNumber />
           <Ending />
         </div>
       </main>
