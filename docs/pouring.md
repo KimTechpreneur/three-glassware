@@ -1,12 +1,13 @@
 # Pouring and dripping
 
-The samples on this page follow each other. They use a `scene` that already draws, such as the one in [Getting started](getting-started.md).
+Start from the [empty scene](getting-started.md#2-an-empty-scene). Put each sample in `src/main.ts`, below the one before.
 
 ## Fill a vessel
 
 ```ts
-import { Vector3 } from "three";
+import { Color, Vector3 } from "three";
 import { Beaker, Burette, ConicalFlask, Pipette, Pour } from "three-glassware";
+import { everyFrame, scene } from "./scene.ts";
 
 const beaker = new Beaker();
 beaker.volume = 150;
@@ -43,11 +44,10 @@ const flask = new ConicalFlask();
 const pour = new Pour(beaker, flask);
 scene.add(flask, pour);
 
-// Every frame, with the seconds since the last one:
-pour.update(seconds);
+everyFrame((seconds) => pour.update(seconds));
 ```
 
-A `Pour` joins two vessels. It moves the liquid, draws it and mixes the colours.
+A `Pour` joins two vessels. It moves the liquid, draws it and mixes the colours. It needs the seconds since the last frame, and `everyFrame` passes them on.
 
 You can miss. The liquid falls as it would on a bench, faster and thinner on the way down, and what lands beside the flask is gone. So is what runs over when the flask is full. `pour.spilled` counts both, in mL.
 
@@ -55,7 +55,9 @@ Aim matters. The stream leaves the lip with some speed, so hold the lip a little
 
 `pour.inFlight` is what is in the air at this moment. Add up both vessels, `inFlight` and `spilled`, and you always get what you began with.
 
-To pour somewhere else, make a new `Pour`. Keep updating the old one until its `inFlight` is 0, or its last drops hang in the air.
+To pour somewhere else, change `pour.to`. You can do it while liquid is in the air, which then falls into the new vessel, or beside it.
+
+To start over, set the volumes again and call `pour.reset()`. It takes away what is in the air and sets `spilled` to 0.
 
 `beaker.outlet` is the point where liquid leaves, and `beaker.outflow` is how fast, in mL per second. Use them to line things up or to play a sound.
 
@@ -71,9 +73,7 @@ burette.open = 0.05;
 
 const drip = new Pour(burette, under);
 scene.add(burette, under, drip);
-
-// Every frame:
-drip.update(seconds);
+everyFrame((seconds) => drip.update(seconds));
 ```
 
 `reading` is the number on the scale. It counts down the tube as on a real burette, so 0 is full and 50 has let out 50 mL. `open` turns the tap, from 0 closed to 1.
@@ -105,16 +105,14 @@ drip.addEventListener("drop", ({ volume }) => {
 ```ts
 const pipette = new Pipette();
 const cup = new Beaker();
-cup.position.x = 0.35;
-pipette.position.set(0.35, 0.11, 0);
+cup.position.x = -0.12;
+pipette.position.set(-0.12, 0.11, 0);
 pipette.volume = 25;
 pipette.open = 1;
 
 const release = new Pour(pipette, cup);
 scene.add(pipette, cup, release);
-
-// Every frame:
-release.update(seconds);
+everyFrame((seconds) => release.update(seconds));
 ```
 
 It lets out 25 mL in about seven seconds.
@@ -124,19 +122,30 @@ The origin of a burette or a pipette is its tip, so its `position` is where the 
 ## Let it swing
 
 ```ts
-// Every frame, for a vessel that you move:
-flask.update(seconds);
+let time = 0;
+everyFrame((seconds) => {
+  time += seconds;
+  cup.position.x = -0.12 + 0.01 * Math.sin(12 * time);
+  cup.update(seconds);
+});
 ```
 
-The surface now leans and swings when you move the flask, and then calms down. Without this line it stays level, which is right for a vessel that stands still.
+This shakes the beaker, and the liquid in it swings. The line that does it is `cup.update(seconds)`. When the beaker stops, the surface calms down. Without that line it stays level, which is right for a vessel that stands still.
 
 ## Mix colours
 
 ```ts
-flask.receive(10, beaker.color);
+const mixed = new Beaker(50);
+mixed.position.x = 0.1;
+mixed.volume = 20;
+mixed.color.set("yellow");
+mixed.receive(20, new Color("dodgerblue"));
+scene.add(mixed);
 ```
 
-`receive` adds liquid without a stream. Colours mix by volume: 75 mL of red and 25 mL of blue give three parts red and one part blue. This is paint, not chemistry. For pH and indicators, see [Build a titration](titration.md).
+`receive` adds liquid without a stream. The new colour is the light that gets through both liquids, so yellow and blue give green, and water makes a colour paler.
+
+This is colour and not chemistry. For pH and indicators, see [Build a titration](titration.md). Keep the two apart: when coloured liquid meets a `Solution`, it counts as water, and its colour is gone.
 
 ## Put it away
 

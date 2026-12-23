@@ -8,10 +8,13 @@ You give two outlines. `inside` is the space for the liquid. `wall` is the glass
 
 ## A small tube
 
+Start from the [empty scene](getting-started.md#2-an-empty-scene). Put each sample in `src/main.ts`, below the one before.
+
 Each point is `[radius, height]` in metres. A radius of 0.01 is 10 mm.
 
 ```ts
 import { OpenVessel, type Profile } from "three-glassware";
+import { scene } from "./scene.ts";
 
 const inside: Profile = [[0, 0.002], [0.01, 0.002], [0.01, 0.1]];
 const wall: Profile = [[0, 0], [0.012, 0], [0.012, 0.1], [0.01, 0.1], [0.01, 0.002], [0, 0.002]];
@@ -61,6 +64,8 @@ Without a lip, liquid runs over the lowest part of the rim. That is right for a 
 
 ```ts
 const jug = new OpenVessel(inside, wall, { length: 0.006, depth: 0.012, halfWidth: 0.5 });
+jug.position.x = -0.06;
+scene.add(jug);
 ```
 
 `length` is how far the lip sticks out. `depth` is how far below the rim it starts. `halfWidth` is half of its width, as an angle in radians. The lip points along the negative x axis, so a positive `rotation.z` tips the jug towards it.

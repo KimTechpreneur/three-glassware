@@ -1,6 +1,8 @@
 # Phones
 
-A phone has a small battery and a screen with a lot of pixels. These steps help the most, with the biggest saving first. The samples use the `renderer`, `scene` and `camera` from [Getting started](getting-started.md).
+A phone has a small battery and a screen with a lot of pixels. These steps help the most, with the biggest saving first.
+
+Start from the [empty scene](getting-started.md#2-an-empty-scene). Put each sample in `src/main.ts`, below the one before.
 
 ## Draw only while something moves
 
@@ -9,6 +11,7 @@ A lab scene is still most of the time. When nothing moves, do not draw. The phon
 ```ts
 import { Vector3 } from "three";
 import { Beaker, ConicalFlask, Pour } from "three-glassware";
+import { camera, renderer, scene } from "./scene.ts";
 
 const flask = new ConicalFlask();
 const beaker = new Beaker();
@@ -19,6 +22,7 @@ scene.add(flask, beaker, pour);
 let awake = 0;
 /** Keeps drawing for two more seconds, so the surface can calm down. */
 const wake = () => { awake = 2; };
+addEventListener("resize", wake);
 
 const lip = new Vector3(0.012, 0.16, 0);
 function tilt(angle: number) {
@@ -26,6 +30,7 @@ function tilt(angle: number) {
   wake();
 }
 
+// This loop takes the place of the one in scene.ts.
 let last = performance.now();
 renderer.setAnimationLoop((time) => {
   const seconds = (time - last) / 1000;
@@ -40,7 +45,7 @@ renderer.setAnimationLoop((time) => {
 tilt(1.6);
 ```
 
-Call `wake` for everything that changes the picture: a slider, a new size of the page, a turn of the camera.
+Call `wake` for everything that changes the picture, such as a slider or a turn of the camera.
 
 ## Limit the pixels
 

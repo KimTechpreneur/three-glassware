@@ -2,8 +2,11 @@
 
 Every item is a Three.js `Group`, so you place, turn and scale it like any other object. Everything is life size, and one unit is one metre. Most sizes come from laboratory standards and catalogues.
 
+Start from the [empty scene](getting-started.md#2-an-empty-scene). Put each sample in `src/main.ts`, below the one before.
+
 ```ts
 import { Beaker, Burette, PetriDish, ReagentBottle } from "three-glassware";
+import { scene } from "./scene.ts";
 
 const small = new Beaker();
 const large = new Beaker(600);
@@ -44,8 +47,14 @@ A round bottom flask and a test tube cannot stand by themselves. The equipment b
 
 ```ts
 import { ConicalFlask, Hotplate, RoundBottomFlask, Shade, Stand } from "three-glassware";
+import { camera } from "./scene.ts";
+
+// Equipment is big, so step back.
+camera.position.set(0.1, 0.4, 1.2);
+camera.lookAt(0.06, 0.17, 0);
 
 const stand = new Stand();
+stand.position.x = -0.17;
 const round = new RoundBottomFlask();
 const clamp = stand.hold(round, 0.15);
 
@@ -67,7 +76,7 @@ A hotplate turns its knobs, lights its lamp and turns a stirring bar. It does no
 
 | | Sizes | |
 |---|---|---|
-| `Burette` | **50** mL | `reading` is the number on its scale |
+| `Burette` | **50** mL | `reading` is the number on its scale. An empty one reads 54.8, because there is room below the last line |
 | `Pipette` | **25** mL | Comes with its rubber filler |
 | `Dropper` | **1.5** mL | `open` squeezes the teat |
 | `SeparatingFunnel` | 100, **250**, 500 mL | Has a tap and a stopper. Holds one liquid, because layers are not modelled |

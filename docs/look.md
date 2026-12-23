@@ -4,13 +4,14 @@ Glass has almost no colour of its own. You see it because of what it reflects an
 
 ![Two beakers on a dark background, one with clear orange liquid and one with white chalk in water](look.png)
 
-The samples use the `renderer` and `scene` from [Getting started](getting-started.md).
+Start from the [empty scene](getting-started.md#2-an-empty-scene). Put each sample in `src/main.ts`, below the one before.
 
 ## Light
 
 ```ts
 import { ACESFilmicToneMapping, Color, NeutralToneMapping } from "three";
 import { Beaker, Shade, Solution, studio } from "three-glassware";
+import { renderer, scene } from "./scene.ts";
 
 scene.environment = studio(renderer);
 ```

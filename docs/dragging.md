@@ -2,30 +2,30 @@
 
 `Hands` lets people pick up glassware, carry it and pour from it, with a mouse, a finger or the keyboard. They can also turn taps and press fillers.
 
-The samples use the `scene`, `camera` and `renderer` from [Getting started](getting-started.md), and `seconds` is the length of the frame.
+Start from the [empty scene](getting-started.md#2-an-empty-scene). Put each sample in `src/main.ts`, below the one before.
 
 ## Make a scene draggable
 
 ```ts
 import { Beaker, ConicalFlask, Hands } from "three-glassware";
+import { camera, everyFrame, renderer, scene } from "./scene.ts";
 
 const beaker = new Beaker();
 const flask = new ConicalFlask();
 beaker.name = "Beaker";
 flask.name = "Flask";
 beaker.volume = 150;
-beaker.position.x = 0.1;
-flask.position.x = -0.05;
+beaker.color.set("crimson");
+beaker.position.x = 0.08;
+flask.position.x = -0.04;
 
 const hands = new Hands(camera, renderer.domElement, [beaker, flask]);
 scene.add(beaker, flask, hands);
-```
 
-Call this in every frame:
-
-```ts
-hands.update(seconds);
-for (const vessel of hands.vessels) vessel.update(seconds);
+everyFrame((seconds) => {
+  hands.update(seconds);
+  for (const vessel of hands.vessels) vessel.update(seconds);
+});
 ```
 
 Screen readers say the `name` of a vessel, so give each one a name. `Hands` pours by itself. The vessels in it need no `Pour`.
@@ -54,6 +54,14 @@ A tap opens when you drag it up and stays where you leave it. The first part of 
 | Up and down | Move it back and forth. Over a mouth, up pours and down stops | Open and close it |
 
 What happens is also said in words, such as "Beaker, 80 mL, pouring into Flask". To leave out the keyboard and the words, pass `{ labels: false }` as the last argument.
+
+`Hands` does not say what colour a liquid has. If the colour matters, say it yourself:
+
+```ts
+hands.describe = (vessel) => (vessel.volume > 0 ? "red" : "empty");
+```
+
+These words follow the name and the volume, and a change is read out at once. [Build a titration](titration.md) uses this for the end point.
 
 ## Equipment
 
