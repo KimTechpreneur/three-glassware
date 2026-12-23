@@ -4,7 +4,6 @@
 /* The ready scenes are written for any project with the names of shadcn/ui, which point at our colours here. */
 @source "../../../registry";
 
-@custom-variant hover (@media (hover: hover) { &:hover });
 /* Room for words beside the burette: large windows, and phones that lie on their side. */
 @custom-variant lg (@media (min-width: 62.5rem) or ((min-width: 43.75rem) and (max-height: 35rem)));
 
