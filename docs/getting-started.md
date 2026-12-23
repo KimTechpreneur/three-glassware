@@ -121,6 +121,8 @@ Sizes are real. One unit is one metre, so the beaker is 0.095 units tall. If you
 
 `src/main.ts` is yours again. For any of these guides, empty it and keep `src/scene.ts`.
 
+The first sample of a guide often imports names for the samples below it. Your editor shows them in grey, and `npm run build` may refuse them until you use them. `npm run dev` does not mind.
+
 - [Items](items.md): every flask, funnel and bottle, with its sizes
 - [Pouring and dripping](pouring.md): burettes, pipettes and single drops
 - [Pick up and pour by hand](dragging.md): mouse, touch and keyboard
