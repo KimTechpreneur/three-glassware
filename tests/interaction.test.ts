@@ -166,6 +166,15 @@ test("the further the drag, the faster it pours, and a still hand keeps the flow
   assert.ok(flows[0] < 0.4 && flows[0] > 0 && flows[1] > flows[0] * 4 && flows[2] > flows[1] * 2, `${flows}`);
 });
 
+test("a hand that drifts sideways while it pours stays with the vessel below", () => {
+  const next = new ConicalFlask(), { beaker, run, drag, bring } = lab({ others: [next] });
+  next.position.x = -0.14;
+  const here = bring();
+  drag(here, [here[0] - 140, here[1] - 110]);
+  run(1);
+  assert.ok(beaker.outflow > 1, `${beaker.outflow}`);
+});
+
 test("it works through an orthographic camera, from above and from the left", () => {
   const { beaker, flask, run, drag, bring } = lab({ camera: new OrthographicCamera(-0.32, 0.32, 0.2, -0.2, 0.01, 10), height: 55 }), here = bring();
   drag(here, above(here, 100));
@@ -190,6 +199,8 @@ test("in a crowd nothing goes through the bench or other glass, and everything f
   const others = [new Beaker(), new ConicalFlask()], { beaker, flask, at, point, hands } = lab({ height: 20, others });
   const items = [beaker, flask, ...others], shapes = items.map((item) => new Outline(item));
   items.forEach((item, i) => item.position.set(0.1 * i - 0.15, 0, (i % 2) * 0.03));
+  let spilled = 0;
+  hands.addEventListener("pourend", (event) => { spilled += event.spilled; });
   /** The deepest that any two of them stand in each other, in metres. */
   const overlap = () => Math.max(...items.flatMap((a, i) => items.slice(0, i).map((b, j) =>
     shapes[i].spacing(shapes[j], a.position.y - b.position.y) - Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z))));
@@ -212,7 +223,8 @@ test("in a crowd nothing goes through the bench or other glass, and everything f
     assert.ok(items.every((item) => Math.abs(item.position.y) < 1e-9 && tiltOf(item) < 1e-9), `round ${round} rests`);
     assert.ok(overlap() <= 0, `round ${round}: ${overlap()} at rest`);
   }
-  near(items.reduce((sum, item) => sum + item.volume, 0), 150, 1e-6);
+  assert.ok(spilled < 0.2, `${spilled} cm³ spilled`);
+  near(items.reduce((sum, item) => sum + item.volume, spilled), 150, 1e-6);
 });
 
 test("a full vessel does not spill when it is carried fast", () => {

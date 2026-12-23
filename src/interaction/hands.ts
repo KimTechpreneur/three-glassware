@@ -326,9 +326,9 @@ export class Hands extends Group<HandsEvents> {
       const deep = Math.abs(want.clone().sub(mouth).dot(away)), at = onScreen(mouth), metre = onScreen(mouth.clone().addScaledVector(right, 0.01)).distanceTo(at) * 100;
       const there = carry.aim === vessel, rise = (rim.y - at.y) / metre / unit;
       // Side by side on the bench, two vessels have to overlap. Once lifted, it is enough to come near.
-      // Once there, it takes a larger move to leave, so that a shaky hand does not flicker in and out.
+      // Once there, it takes a larger move to leave, and more so while it pours, as a hand that goes up drifts sideways too.
       const ease = MathUtils.lerp(MathUtils.smoothstep(lifted, 0.01, 0.04), 0.3, steep), near = (outline.width + shape.width) * (0.85 + 0.15 * ease) + 0.03 * unit * ease;
-      const reach = there ? near * 1.4 : near;
+      const reach = there ? near * (1.4 + carry.pull) : near;
       const across = Math.abs(rim.x - at.x) / metre / reach, tall = (outline.top - outline.bottom) / unit, low = hangs(vessel) ? 0 : (shape.top - shape.bottom) / unit;
       // It may be held level with the other one anywhere, but under one that hangs it is there to catch.
       const inside = byKeys ? deep < 0.1 * unit && (low > 0 || vessels.some((under) => standsIn(vessel, under)))
