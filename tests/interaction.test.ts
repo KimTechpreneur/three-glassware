@@ -579,6 +579,15 @@ test("the keyboard picks up, carries, pours and puts down, and says so", () => {
   assert.equal(says(), "Beaker put down");
   assert.equal(beaker.position.y, 0);
   near(beaker.volume + flask.volume, 150, 1e-6);
+  // Escape puts it down as well. With nothing in the hand it is left to the page.
+  button.onclick!();
+  go(0.5);
+  const escape = () => Object.assign(new Event("keydown", { cancelable: true, bubbles: true }), { key: "Escape" });
+  assert.equal(layer.dispatchEvent(escape()), false);
+  go(1);
+  assert.equal(says(), "Beaker put down");
+  assert.equal(beaker.position.y, 0);
+  assert.equal(layer.dispatchEvent(escape()), true);
 });
 
 test("less motion means no lean and a quicker arrival", () => {

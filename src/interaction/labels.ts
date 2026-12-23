@@ -126,11 +126,12 @@ export class Labels {
   }
 
   private key(event: KeyboardEvent) {
-    const { focused } = this.hands, step = ARROWS[event.key];
-    if (!focused || !step) return;
-    // The page must not scroll, and camera controls must not turn.
+    const { focused } = this.hands, step = ARROWS[event.key], drop = event.key === "Escape" && !!focused && this.hands.byKeys(focused);
+    if (!focused || !(step || drop)) return;
+    // The page must not scroll or close anything, and camera controls must not turn.
     event.preventDefault();
     event.stopPropagation();
-    if (!(this.arrived && event.repeat)) this.hands.nudge(focused, ...step);
+    if (drop) this.hands.release(focused);
+    else if (!(this.arrived && event.repeat)) this.hands.nudge(focused, ...step);
   }
 }
