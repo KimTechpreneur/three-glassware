@@ -627,18 +627,22 @@ function bench(gear: Gear, vessel: Vessel = new Beaker()) {
   setup.flask.position.set(0.3, 0, 1);
   scene.updateMatrixWorld(true);
   const where = () => vessel.getWorldPosition(new Vector3());
-  /** Moves it by a number of key presses, and hands back the deepest it was in the gear. */
-  const walk = (right: number, up = 0) => {
-    let deepest = 0;
-    for (let i = 0; i < Math.max(Math.abs(right), Math.abs(up)); i++) {
-      setup.hands.nudge(vessel, Math.sign(right), Math.sign(up));
-      for (let frame = 0; frame < 6; frame++) {
+  /** Moves it by a number of key presses, and hands back how deep it was in the gear and how high it went. */
+  const walk = (right: number, up = 0, frames = 6) => {
+    let deepest = 0, highest = 0;
+    const watch = (count: number) => {
+      for (let frame = 0; frame < count; frame++) {
         setup.hands.update(1 / 60);
         deepest = Math.max(deepest, sunk(vessel, gear));
+        highest = Math.max(highest, where().y);
       }
+    };
+    for (let i = 0; i < Math.max(Math.abs(right), Math.abs(up)); i++) {
+      setup.hands.nudge(vessel, Math.sign(right), Math.sign(up));
+      watch(frames);
     }
-    setup.run(0.6);
-    return deepest;
+    watch(40);
+    return { deepest, highest };
   };
   const drop = () => {
     setup.hands.release(vessel);
@@ -654,11 +658,12 @@ test("a vessel let go over gear stands on its surface, elsewhere on the bench, a
     for (const steps of [6, 10, 14, 17, 20, 23, 26, 34]) {
       const gear = new Kind(), { vessel, scene, walk, drop } = bench(gear), { top, surface } = gear as Gear;
       vessel.position.x = 0.3;
-      const deepest = walk(-steps), { x, y, z } = drop(), on = top !== undefined && y > 0.004;
+      // Every other time the hand goes there in no time.
+      const { deepest } = walk(-steps, 0, steps % 4 ? 6 : 0), { x, y, z } = drop(), on = top !== undefined && y > 0.004;
       assert.ok(deepest < 0.003, `${Kind.name} is ${deepest} into the beaker after ${steps} steps`);
       assert.ok(sunk(vessel, gear) < 0.001, `${Kind.name} is in the beaker that was let go after ${steps} steps`);
       near(y, on ? top : 0, 1e-6);
-      assert.equal(vessel.parent, on ? gear : scene, `${Kind.name} after ${steps} steps`);
+      assert.ok(vessel.parent === (on ? gear : scene), `${Kind.name} after ${steps} steps`);
       if (on) assert.ok(x - 0.03 > surface!.min.x && x + 0.03 < surface!.max.x && z - 0.03 > surface!.min.y && z + 0.03 < surface!.max.y, `${Kind.name}: ${x} is over the edge`);
       stood.add(on ? "gear" : "bench");
     }
@@ -672,10 +677,10 @@ test("a flask comes off a hotplate and goes back on to it", () => {
   plate.hold(flask);
   walk(-16);
   near(drop().y, 0, 1e-6);
-  assert.equal(flask.parent, scene);
+  assert.ok(flask.parent === scene);
   walk(16);
   near(drop().y, plate.top, 1e-6);
-  assert.equal(flask.parent, plate);
+  assert.ok(flask.parent === plate);
   plate.position.x = 0.2;
   assert.ok(where().x > 0.15, "it goes along with the plate");
 });
@@ -697,10 +702,10 @@ test("a test tube comes straight up out of a rack, and goes back if it is let go
   near(aside, 0, 1e-6);
   assert.ok(where().z > start.z + 0.01);
   near(drop().distanceTo(start), 0, 1e-6);
-  assert.equal(tube.parent, rack);
+  assert.ok(tube.parent === rack);
   walk(0, -6);
   near(drop().y, 0, 1e-6);
-  assert.equal(tube.parent, scene);
+  assert.ok(tube.parent === scene);
   assert.ok(sunk(tube, rack) < 0.001);
 });
 
@@ -708,7 +713,8 @@ test("a stand has a clamp to pass under, and a rod to go round", () => {
   const stand = new Stand(), { hands, vessel, where, walk, drop, run } = bench(stand);
   stand.hold(new Burette(), 0.2);
   vessel.position.set(0.3, 0, -0.125);
-  assert.ok(walk(-34) < 0.003);
+  const { deepest, highest } = walk(-34);
+  assert.ok(deepest < 0.003 && highest < 0.1, `${deepest} into the stand and ${highest} high`);
   assert.ok(where().x < -0.15, `it is held up at ${where().x}`);
   drop();
   vessel.position.set(0.3, 0, 0);
@@ -725,7 +731,7 @@ test("a stand has a clamp to pass under, and a rod to go round", () => {
   hands.release(round);
   run(1);
   near(round.getWorldPosition(new Vector3()).distanceTo(held), 0, 1e-6);
-  assert.equal(round.parent, clamp);
+  assert.ok(round.parent === clamp);
 });
 
 test("pouring works on gear, and clear of it", () => {
@@ -737,7 +743,7 @@ test("pouring works on gear, and clear of it", () => {
     tall.position.x = 0.25;
     tall.volume = 0.7 * tall.capacity;
     hands.addEventListener("pourend", ({ volume, spilled, to }) => {
-      assert.equal(to, flask);
+      assert.ok(to === flask);
       near(spilled, 0, 1e-9);
       poured.push(volume);
     });

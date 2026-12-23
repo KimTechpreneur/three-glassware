@@ -65,6 +65,7 @@ interface Grip {
 /**
  * Lets people pick up, carry and pour with a mouse, a finger or the keyboard, and turn taps.
  * Add it to the scene and call `update` every frame. It pours by itself, so these vessels need no `Pour` of their own.
+ * Vessels stand on the gear in the same scene and stay clear of it.
  */
 export class Hands extends Group<HandsEvents> {
   readonly camera: Camera;
@@ -145,7 +146,7 @@ export class Hands extends Group<HandsEvents> {
     this.dispatchEvent({ type: "grab", vessel });
   }
 
-  /** Lets go of a vessel, which then stands on the bench. A filler springs back, and a tap stays as it is. */
+  /** Lets go of a vessel, which then stands on the bench or on gear. A filler springs back, and a tap stays as it is. */
   release(vessel: Vessel) {
     this.carries.get(vessel)?.carry.letGo();
     if (squeezed(vessel)) vessel.open = 0;

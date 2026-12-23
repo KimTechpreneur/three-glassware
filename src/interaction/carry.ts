@@ -251,31 +251,25 @@ export class Carry {
     // Higher up it comes closer to the axis below, so what it needs is worked out twice.
     for (let step = 0; step < 18; step++) {
       const at = this.lipOver(over, (step % 9) * (MOST / 8), bench);
-      at.addScaledVector(this.away, this.aside(at, over));
-      this.raise += Math.max(this.blocked(at, others), this.sunk(at));
+      this.raise += this.blocked(at.addScaledVector(this.away, this.aside(at, over)), others);
     }
     this.yaw.value = yaw;
   }
 
-  /** How much higher it has to go at `at`, tipped as it is placed now, to clear all of `near`. */
+  /** How much higher it has to go at `at`, tipped as it is placed now, to clear the gear and all of `near`. */
   private blocked(at: Vector3, near: Neighbour[]) {
-    const { axis } = this;
+    const { axis, ground, outline: { slices, unit } } = this, lying = Math.sqrt(Math.max(0, 1 - axis.y ** 2)), gap = GAP * unit;
     let raise = 0;
-    for (const { at: spot, shape } of near) for (const { height, radius } of this.outline.slices) {
-      const middle = at.clone().addScaledVector(axis, height).sub(spot), gap = GAP * shape.unit;
-      const low = middle.y - radius * Math.sqrt(Math.max(0, 1 - axis.y ** 2)) - gap, apart = Math.hypot(middle.x, middle.z) - radius - gap;
-      if (shape.above(low) > apart) raise = Math.max(raise, shape.topAt(apart) - low);
+    for (const { height, radius } of slices) {
+      const low = at.clone().addScaledVector(axis, height);
+      low.y -= radius * lying + gap;
+      raise = Math.max(raise, ground.sunk(low, radius + gap));
+      for (const { at: spot, shape } of near) {
+        const apart = level(low, spot) - radius - gap, rise = low.y - spot.y;
+        if (shape.above(rise) > apart) raise = Math.max(raise, shape.topAt(apart) - rise);
+      }
     }
     return raise;
-  }
-
-  /** The same for the gear below. */
-  private sunk(at: Vector3) {
-    const { axis, outline: { slices, unit } } = this, lying = Math.sqrt(Math.max(0, 1 - axis.y ** 2)), gap = GAP * unit;
-    return Math.max(...slices.map(({ height, radius }) => {
-      const middle = at.clone().addScaledVector(axis, height);
-      return this.ground.sunk(middle.setY(middle.y - radius * lying - gap), radius + gap);
-    }));
   }
 
   /** Its long axis as it is placed now. */
