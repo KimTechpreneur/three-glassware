@@ -415,7 +415,7 @@ test("a tap pours into whatever stands under it, and on to the bench when nothin
   run(1);
   assert.ok(beaker.volume > 152);
   near(flask.volume, caught, 0.3);
-  assert.deepEqual(ends.map(({ to }) => to), [flask, undefined, beaker]);
+  assert.deepEqual(ends.map(({ to }) => to?.name), ["Flask", undefined, "Beaker"]);
   assert.ok(ends[1].spilled > 2);
   near(burette.volume + flask.volume + beaker.volume + ends.reduce((sum, { spilled }) => sum + spilled, 0), all, 1e-6);
 });
@@ -440,8 +440,9 @@ test("a dropper and a separating funnel work like the pipette and the burette", 
 });
 
 test("liquid goes through a funnel into the flask that it stands in", () => {
-  const funnel = new Funnel(), { beaker, flask, hands, at, point, run, drag, heard } = lab({ others: [funnel] }), targets: Vessel[] = [];
-  hands.addEventListener("aim", ({ below }) => targets.push(below));
+  const funnel = new Funnel(), { beaker, flask, hands, at, point, run, drag, heard } = lab({ others: [funnel] }), targets: string[] = [];
+  hands.addEventListener("aim", ({ below }) => targets.push(below.name));
+  funnel.name = "Funnel";
   funnel.position.set(-0.05, 0.09, 0);
   point("pointerdown", at(-0.05, 0.2));
   assert.deepEqual(heard, [], "there is nothing to turn or to carry");
@@ -449,7 +450,7 @@ test("liquid goes through a funnel into the flask that it stands in", () => {
   point("pointerdown", from);
   drag(from, here);
   run(0.6);
-  assert.deepEqual(targets, [funnel], "even when the mouth of the flask is nearer");
+  assert.deepEqual(targets, ["Funnel"], "even when the mouth of the flask is nearer");
   drag(here, above(here, 100));
   run(2);
   point("pointerup", above(here, 100), { buttons: 0 });
