@@ -54,7 +54,7 @@ Water is the default colour, `#f4f7fc`.
 
 ## Marks
 
-The print on the glass has a colour too. The blue reads well on white and on dark. A thin outline goes round every mark, so it stays readable over liquid.
+The print on the glass has a colour too. The blue is clear on a white or a dark page, and over orange or red liquid. Over blue liquid it is hard to read, and white print is better there. White print is faint on a white page.
 
 ```ts
 beaker.marks.set("white");
@@ -108,6 +108,6 @@ scene.background = new Color("#10131a");
 ## Things to know
 
 - Glass bends the environment, but not the objects in your scene. A ruler behind a beaker is coloured by the liquid and stays straight.
-- Something clear inside the liquid, such as a bubble of your own, needs a `renderOrder` below 1.
+- A test tube that stands in a beaker of water needs `tube.renderOrder = -1`. Without it, the water hides what is in the tube. The same goes for a bubble of your own, or anything else that is clear and stands in liquid.
 - `Shade` treats every vessel as round and upright. Under a tipped flask it is a likeness.
 - It uses no transmission pass. That is the usual way to make glass in Three.js, and it draws every solid object a second time in each frame.
