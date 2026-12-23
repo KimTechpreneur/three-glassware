@@ -18,9 +18,9 @@ const tall = (name: GearName) => Number(new Box3().setFromObject(new kit[name]()
 
 /** Volume added and pH, close together where the curve is steep. */
 function titrate() {
-  const points: number[][] = [];
-  for (let ml = 0; ml <= MOST; ml += Math.abs(ml - ACID) < 1.4 ? DROP : 0.5) points.push([Number(ml.toFixed(2)), Number(flaskAfter(ml, kit.Solution).pH.toFixed(2))]);
-  return points;
+  const volumes: number[] = [];
+  for (let ml = 0; ml < MOST; ml += Math.abs(ml - ACID) < 1.4 ? DROP : 0.5) volumes.push(ml);
+  return [...volumes, MOST].map((ml) => [Number(ml.toFixed(2)), Number(flaskAfter(ml, kit.Solution).pH.toFixed(2))]);
 }
 
 /** Takes the numbers on the pages from the kit itself while the site is built, so that no page can state a wrong one. */
