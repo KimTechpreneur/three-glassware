@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Color, Vector3 } from "three";
-import "../canvas.ts";
 import { Beaker, Burette, ConicalFlask, OpenVessel, Pipette, Pour, type Profile, type Vessel } from "../../src/index.ts";
 import { between, forAll, seeded, type Random } from "./forall.ts";
 import { isOutline, outline } from "./outlines.ts";

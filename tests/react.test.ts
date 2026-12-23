@@ -2,22 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import "three";
-import "./canvas.ts";
 import ReactThreeTestRenderer from "@react-three/test-renderer";
 import { createElement as h, createRef, Fragment, StrictMode, Suspense, type ComponentRef, type ReactNode } from "react";
 import { Beaker as Glass, Pour as Stream } from "../src/index.ts";
 import { Beaker, Burette, ConicalFlask, OpenVessel, Pour, useVessel } from "../src/react/index.ts";
 
-// The test renderer makes its canvas with the stand-in document too, so give that one its pretend WebGL.
-const { createElement } = document;
-document.createElement = ((tag: string) => {
-  const made = createElement.call(document, tag) as HTMLCanvasElement, pen = made.getContext.bind(made);
-  const gl = () => new (globalThis.WebGL2RenderingContext as unknown as new (canvas: object) => object)(made);
-  return Object.assign(made, {
-    addEventListener() {}, removeEventListener() {},
-    getContext: (id: string) => (id.startsWith("webgl") ? gl() : pen(id as "2d")),
-  });
-}) as typeof document.createElement;
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const act = ReactThreeTestRenderer.act;

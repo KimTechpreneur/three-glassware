@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Color, Group, Vector3 } from "three";
-import "./canvas.ts";
 import { Beaker, Burette, ConicalFlask, Funnel, OpenVessel, Pipette, Pour, SeparatingFunnel } from "../src/index.ts";
 
 const near = (got: number, want: number, within: number) => assert.ok(Math.abs(got - want) <= within, `${got} is not ${want}`);

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Group, InstancedMesh, Mesh, Vector3, type Object3D } from "three";
-import "./canvas.ts";
 import { Beaker, Burette, ConicalFlask, Pour } from "../src/index.ts";
 import { Splash } from "../src/splash.ts";
 import type { Stream } from "../src/stream.ts";

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Camera, type Group, Mesh, MeshBasicMaterial, Raycaster, Scene, Vector3, type WebGLRenderer } from "three";
-import "./canvas.ts";
 import {
   Beaker, Burette, ConicalFlask, Dropper, Funnel, MeasuringCylinder, OpenVessel, PetriDish, Pipette, ReagentBottle, RoundBottomFlask, SeparatingFunnel, Shade, TestTube, VolumetricFlask,
   WatchGlass, type Profile,

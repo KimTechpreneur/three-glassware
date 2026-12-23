@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Vector3 } from "three";
-import "./canvas.ts";
 import { Beaker, Burette, ConicalFlask, OpenVessel, Pipette, type Profile, type Vessel } from "../src/index.ts";
 import { volumeBelow } from "../src/volume.ts";
 

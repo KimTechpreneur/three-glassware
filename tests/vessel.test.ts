@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial, Vector3 } from "three";
-import "./canvas.ts";
 import { Beaker, OpenVessel, Pipette, type Profile } from "../src/index.ts";
 
 test("a volume that is not a number counts as empty", () => {
