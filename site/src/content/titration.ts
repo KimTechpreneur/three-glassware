@@ -10,6 +10,9 @@ export const MOST = 35;
 /** One drop. */
 export const DROP = 0.05;
 
+/** From this pH on phenolphthalein is pink. */
+export const PINK = 8.2;
+
 /** What is in the flask after some of the base went in. The caller hands over the class, so that this file loads nothing. */
 export function flaskAfter(added: number, Kind: typeof Solution) {
   return new Kind({ HCl: STRENGTH }, ACID).drip("phenolphthalein").add(new Kind({ NaOH: STRENGTH }, added));
