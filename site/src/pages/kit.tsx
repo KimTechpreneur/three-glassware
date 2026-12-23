@@ -4,7 +4,7 @@ import { Footer } from "@/components/footer.tsx";
 import { MenuIcon } from "@/components/icons.tsx";
 import { LiquidPicker } from "@/components/liquid-picker.tsx";
 import { Nav } from "@/components/nav.tsx";
-import { Playground } from "@/components/playground.tsx";
+import { Playground, pour } from "@/components/playground.tsx";
 import { SceneChooser } from "@/components/scene-chooser.tsx";
 import { Shelf, ShelfItem } from "@/components/shelf-item.tsx";
 import { Split } from "@/components/split.tsx";
@@ -41,12 +41,10 @@ const Part = ({ title, note, children }: { title: string; note?: string; childre
 
 const Row = ({ children }: { children: ReactNode }) => <div className="flex flex-wrap items-center gap-4">{children}</div>;
 
-const pour = async () => new (await import("@/stage/acts/pouring.ts")).Pouring();
-
 function Scene({ theme }: { theme?: "light" | "dark" }) {
   const [act, setAct] = useState<Pouring>();
   useLiquidColour(act, theme);
-  return <View act={pour} onAct={setAct} still="pouring" label="A beaker pours into a conical flask." className="absolute inset-0" />;
+  return <View act={pour} hands onAct={setAct} still="pouring" label="A beaker and a conical flask." className="absolute inset-0" />;
 }
 
 /** Every component of the site in its states. */

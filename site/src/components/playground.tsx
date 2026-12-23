@@ -42,13 +42,14 @@ const Bench = ({ controls, stage, code }: { controls: ReactNode; stage: ReactNod
   </div>
 );
 
-const pour = async () => new (await import("@/stage/acts/pouring.ts")).Pouring();
+export const pour = async (canvas: HTMLCanvasElement) => new (await import("@/stage/acts/pouring.ts")).Pouring(canvas);
 
 function PourBench({ intro }: { intro: ReactNode }) {
   const [act, setAct] = useState<Pouring>(), colour = fillOf(useLiquid(), useTheme()), calm = useCalm(), [asked, setAsked] = useState(false);
-  const tilt = useLive(act, (now) => Math.round(now.tilt * DEGREES), 18), early = useLive(act, (now) => Math.round(now.early * DEGREES), 54);
+  const tilt = useLive(act, (now) => Math.min(90, Math.round(now.tilt * DEGREES)), 0), early = useLive(act, (now) => Math.round(now.early * DEGREES), 54);
   const volume = useLive(act, ({ beaker }) => Math.round(beaker.volume), 150), missed = useLive(act, (now) => Number(now.missed.toFixed(1)), 0);
-  const left = useLive(act, ({ beaker }) => beaker.position.x.toFixed(3), "0.101"), high = useLive(act, ({ beaker }) => beaker.position.y.toFixed(3), "0.191");
+  const left = useLive(act, ({ beaker, flask }) => (beaker.position.x - flask.position.x).toFixed(3), "0.096"), high = useLive(act, ({ beaker }) => beaker.position.y.toFixed(3), "0.000");
+  const hint = useLive(act, (now) => now.hint, "");
   const play = () => {
     setAsked(true);
     act?.hold(false);
@@ -57,7 +58,11 @@ function PourBench({ intro }: { intro: ReactNode }) {
   useLiquidColour(act);
   return (
     <Bench
-      stage={<View act={pour} onAct={setAct} still="pouring" label="A beaker pours into a conical flask." className="absolute inset-0" />}
+      stage={<>
+        <View act={pour} hands onAct={setAct} still="pouring" label="A beaker and a conical flask." className="absolute inset-0 rounded-[inherit] lg:right-[min(-1*var(--gutter),50rem-50vw-var(--gutter))]" />
+        {/* Screen readers hear it from the glass itself. */}
+        <p aria-hidden className="pointer-events-none absolute top-4 left-4 font-medium lg:top-8">{hint}</p>
+      </>}
       controls={<>
         {intro}
         <ScaleSlider
@@ -104,7 +109,7 @@ function DripBench({ kind, intro }: { kind: "burette" | "pipette"; intro: ReactN
       stage={
         <View
           act={async () => new (await import("@/stage/acts/dripping.ts")).Dripping(kind)} onAct={setAct} still={kind}
-          label={`A ${kind} over a glass.`} className="absolute inset-0"
+          label={`A ${kind} over a glass.`} className="absolute inset-0 rounded-[inherit]"
         />
       }
       controls={<>
