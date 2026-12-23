@@ -13,7 +13,7 @@ export const Hero = () => (
     </p>
     <CommandLine command={INSTALL} label="Copy the install command" className="mt-8 lg:mt-10" />
     <NoGlass className="mt-6 max-w-[27.5rem]" />
-    <div className="absolute inset-x-0 top-14 -z-10 hidden h-88 mask-radial-[closest-side] mask-radial-from-50% in-data-flat:block md:left-1/4 md:h-1/2 lg:left-1/2 lg:h-3/4"><Still name="pouring" /></div>
+    <div className="absolute inset-x-0 top-14 -z-10 hidden h-88 overflow-clip mask-radial-[closest-side] mask-radial-from-50% in-data-flat:block md:left-1/4 md:h-1/2 lg:left-1/2 lg:h-3/4"><Still name="pouring" /></div>
     <p className="sr-only">A beaker fills a 50 mL burette with pink liquid.</p>
   </section>
 );

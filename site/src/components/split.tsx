@@ -27,7 +27,7 @@ export function Split({ share, onShare, children, className }: Props) {
     move(share + STEP[event.key]);
   };
   const half = (theme: Theme, wide: number) => (
-    <div data-theme={theme} data-crop style={{ width: `${wide * 100}%` }} className={cn("absolute inset-y-0 overflow-hidden text-ink", theme === "light" ? "left-0" : "right-0")}>
+    <div data-theme={theme} data-crop style={{ width: `${wide * 100}%` }} className={cn("absolute inset-y-0 overflow-hidden text-ink not-has-data-live:bg-page", theme === "light" ? "left-0" : "right-0")}>
       <div style={{ width: `${100 / wide}%` }} className={cn("absolute inset-y-0", theme === "light" ? "left-0" : "right-0")}>{children(theme)}</div>
     </div>
   );

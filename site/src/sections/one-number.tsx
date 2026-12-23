@@ -26,12 +26,12 @@ function SameVolume() {
       <ul className="grid grid-cols-3 pt-4 text-center md:grid-cols-5">
         {SHAPES.map((name, i) => (
           <li key={name} className={cn(i > 2 && "max-md:hidden")}>
-            <span className="text-number font-semibold"><LiveNumber act={act} read={(now) => now.height(i)} digits={0} start={0} />&nbsp;mm</span>
+            <span className="text-number font-semibold in-data-flat:hidden"><LiveNumber act={act} read={(now) => now.height(i)} digits={0} start={0} />&nbsp;mm</span>
             <span className="block px-1 text-small text-soft">{itemOf(name).title}</span>
           </li>
         ))}
       </ul>
-      <div className="mx-auto max-w-[44rem] px-4 pt-6 pb-2 md:px-5">
+      <div className="mx-auto max-w-[44rem] px-4 pt-6 pb-2 in-data-flat:hidden md:px-5">
         <ScaleSlider label="Volume in each glass" value={volume} max={100} step={1} line={5} linesPerNumber={4} format={String} spoken={`${volume} mL`} note={{ at: volume, text: `${volume}\u00a0mL` }} onChange={setVolume} />
         <p className="text-center text-small text-soft">The same volume in each glass, and how high it stands above the bench.</p>
       </div>
