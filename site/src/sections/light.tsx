@@ -53,11 +53,13 @@ export function Light({ rail }: { rail: Rail | undefined }) {
   const pane = useRef<HTMLDivElement>(null), bars = { light: useRef<HTMLDivElement>(null), dark: useRef<HTMLDivElement>(null) };
 
   useEffect(() => {
+    // Not on the root, where every change makes the browser work out the styles of the whole page again.
+    const { style: real } = document.querySelector<HTMLElement>("header.nav")!;
     const follow = () => {
       const { top, bottom, width } = pane.current!.getBoundingClientRect(), line = share * width;
       const tall = bars.light.current!.clientHeight, from = Math.max(0, top), to = Math.max(0, tall - bottom);
       // The ground of the real bar stops where the pane passes under it, or it would show in the opening for the burette.
-      document.documentElement.style.setProperty("--bar", `inset(${to ? tall - to : 0}px 0 ${to ? 0 : tall - Math.min(tall, from)}px)`);
+      real.setProperty("--bar", `inset(${to ? tall - to : 0}px 0 ${to ? 0 : tall - Math.min(tall, from)}px)`);
       for (const [side, bar] of Object.entries(bars)) {
         bar.current!.style.clipPath = `inset(${from}px ${side === "light" ? width - line : 0}px ${to}px ${side === "light" ? 0 : line}px)`;
         bar.current!.style.visibility = from + to >= tall ? "hidden" : "visible";
@@ -69,7 +71,7 @@ export function Light({ rail }: { rail: Rail | undefined }) {
     return () => {
       removeEventListener("scroll", follow);
       removeEventListener("resize", follow);
-      document.documentElement.style.removeProperty("--bar");
+      real.removeProperty("--bar");
     };
   }, [share]);
 
