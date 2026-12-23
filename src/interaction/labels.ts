@@ -5,7 +5,7 @@ import type { Vessel } from "../vessel.ts";
 import type { Room } from "./carry.ts";
 import type { Hands } from "./hands.ts";
 import { Outline } from "./outline.ts";
-import { turnOf } from "./tap.ts";
+import { fixed, turnOf } from "./tap.ts";
 
 const HELP = "Glassware. Tab goes to the next item. Enter picks it up or puts it down. Arrow keys move it, tip it when it is over another one, and turn a tap.";
 const ARROWS: Record<string, [right: number, up: number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
@@ -24,6 +24,7 @@ function set(element: HTMLElement, name: string, value: string) {
   if (element.getAttribute(name) !== value) element.setAttribute(name, value);
 }
 
+const measure = (cm3: number) => `${cm3.toFixed(cm3 < 10 ? 1 : 0)} mL`;
 const amount = (vessel: Vessel) =>
   (vessel instanceof Burette ? `reads ${vessel.reading.toFixed(1)} mL` : `${vessel.volume.toFixed(vessel instanceof TipVessel ? 1 : 0)} mL`);
 
@@ -53,18 +54,20 @@ export class Labels {
       this.arrived = true;
       this.say(`${this.name(vessel)} over ${this.name(below)}. Arrow up pours`);
     });
-    hands.addEventListener("pourstart", ({ pour: { from, to } }) => {
+    hands.addEventListener("pourstart", ({ pour: { from }, to }) => {
+      if (fixed(from)) return;
       this.filling = to;
-      this.say(`${this.name(from)}, ${amount(from)}, pouring into ${this.name(to)}`);
+      this.say(`${this.name(from)}, ${amount(from)}, ${to ? `pouring into ${this.name(to)}` : "running on to the bench"}`);
     });
-    hands.addEventListener("pourend", ({ pour: { to }, volume }) => {
+    hands.addEventListener("pourend", ({ pour: { from }, to, volume, spilled }) => {
+      if (fixed(from)) return;
       this.filling = undefined;
-      this.say(`Poured ${volume.toFixed(volume < 10 ? 1 : 0)} mL. ${this.name(to)}, ${amount(to)}`);
+      this.say([`Poured ${measure(volume)}`, ...(spilled > 0.05 ? [`${measure(spilled)} spilled`] : []), ...(to ? [`${this.name(to)}, ${amount(to)}`] : [])].join(". "));
     });
   }
 
-  update(seconds: number, { vessels, right }: Room) {
-    const { layer, hands: { canvas, focused } } = this;
+  update(seconds: number, { vessels: all, right }: Room) {
+    const vessels = all.filter((vessel) => !fixed(vessel)), { layer, hands: { canvas, focused } } = this;
     if (layer.previousSibling !== canvas) canvas.after(layer);
     for (const [side, value] of [["left", canvas.offsetLeft], ["top", canvas.offsetTop], ["width", canvas.offsetWidth], ["height", canvas.offsetHeight]] as const) {
       layer.style[side] = `${value}px`;

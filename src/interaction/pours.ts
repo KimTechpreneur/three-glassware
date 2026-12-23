@@ -1,62 +1,90 @@
-import { Vector3 } from "three";
+import { OpenVessel } from "../open-vessel.ts";
 import { Pour } from "../pour.ts";
 import type { Vessel } from "../vessel.ts";
+import type { Profile } from "../volume.ts";
+import type { Room } from "./carry.ts";
 import type { Hands } from "./hands.ts";
-import { Outline } from "./outline.ts";
 
 /** Below this flow, in cm³ per second, nothing pours. */
 const STILL = 0.01;
 /** A flow that stops for less than this, in seconds, is still the same pour. */
 const PAUSE = 0.3;
+const SPECK: Profile = [[0, 0], [1e-6, 0], [1e-6, 1e-6]];
 
-interface Running { pour: Pour; volume: number; on: boolean; still: number }
+/** The pour of one vessel. `to` is missing while nothing is below it. */
+interface Run { pour: Pour; to?: Vessel; on: boolean; volume: number; spilled: number; still: number }
 
-/** Keeps a `Pour` for each vessel that runs out over another one, and tells `hands` when one starts and ends. */
+/** Keeps one `Pour` for each vessel that runs out, whatever is below it, and tells `hands` when a pour starts and ends. */
 export class Pours {
   private readonly hands: Hands;
-  private readonly running: Running[] = [];
+  private readonly runs = new Map<Vessel, Run>();
+  /** Stands in when nothing is below. Its foot is on the bench, far away, so all of it misses and lands there. */
+  private readonly nowhere = new OpenVessel(SPECK, SPECK);
 
   constructor(hands: Hands) {
     this.hands = hands;
   }
 
   /** `over` names the vessel that a carried one is held over. */
-  update(seconds: number, vessels: Vessel[], over: (vessel: Vessel) => Vessel | undefined) {
-    const targets = new Map(vessels.map((from) => [from, from.outflow > 0 ? over(from) ?? catcher(from, vessels) : undefined]));
-    for (const [from, to] of targets) {
-      if (!to || this.running.some(({ pour }) => pour.from === from && pour.to === to)) continue;
-      const pour = new Pour(from, to);
-      this.hands.add(pour);
-      this.running.push({ pour, volume: 0, on: false, still: 0 });
+  update(seconds: number, { bench, vessels }: Room, over: (vessel: Vessel) => Vessel | undefined) {
+    this.nowhere.position.set(1e3, bench, 0);
+    for (const [from, { pour }] of this.runs) {
+      if (vessels.includes(from)) continue;
+      this.hands.remove(pour);
+      pour.dispose();
+      this.runs.delete(from);
     }
-    for (const run of this.running) {
-      const { pour } = run, { from, to } = pour, flow = from.outflow, aimed = targets.get(from) === to, open = aimed && flow > STILL, had = from.volume;
-      if (open && !run.on) {
-        Object.assign(run, { on: true, volume: 0 });
-        this.hands.dispatchEvent({ type: "pourstart", pour });
+    for (const from of vessels) {
+      const flow = from.outflow, had = from.volume;
+      if (!flow && !this.runs.has(from)) continue;
+      const run = this.runs.get(from) ?? this.add(from), { pour } = run;
+      if (flow) this.aim(run, over(from) ?? below(from, vessels));
+      if (flow > STILL && !run.on) {
+        Object.assign(run, { on: true, volume: 0, spilled: pour.spilled });
+        this.hands.dispatchEvent({ type: "pourstart", pour, to: run.to });
       }
-      // Drops on their way still land, but a vessel may only empty into what is below it now.
-      pour.visible = !flow || aimed;
-      if (pour.visible) pour.update(seconds);
+      pour.update(seconds);
       run.volume += had - from.volume;
-      run.still = open ? 0 : run.still + seconds;
-      if (run.on && run.still > PAUSE) {
-        run.on = false;
-        this.hands.dispatchEvent({ type: "pourend", pour, volume: run.volume });
-      }
+      run.still = flow > STILL ? 0 : run.still + seconds;
+      if (run.still > PAUSE && !pour.inFlight) this.end(run);
     }
+  }
+
+  /** Whether liquid is still on its way into a vessel. */
+  reach(vessel: Vessel) {
+    return [...this.runs.values()].some(({ pour, to }) => to === vessel && pour.inFlight > 0);
   }
 
   dispose() {
-    for (const { pour } of this.running) pour.dispose();
+    for (const { pour } of this.runs.values()) pour.dispose();
+    this.nowhere.dispose();
+  }
+
+  private add(from: Vessel) {
+    const run: Run = { pour: new Pour(from, this.nowhere), on: false, volume: 0, spilled: 0, still: 0 };
+    this.hands.add(run.pour);
+    this.runs.set(from, run);
+    return run;
+  }
+
+  /** What is in the air falls into the new vessel or past it. A second `Pour` would take its own share out of the first vessel. */
+  private aim(run: Run, to?: Vessel) {
+    if (run.to === to) return;
+    this.end(run);
+    run.to = to;
+    Object.assign(run.pour, { to: to ?? this.nowhere });
+  }
+
+  private end(run: Run) {
+    if (!run.on) return;
+    run.on = false;
+    const { pour, to, volume } = run;
+    this.hands.dispatchEvent({ type: "pourend", pour, to, volume, spilled: pour.spilled - run.spilled });
   }
 }
 
-/** The vessel whose mouth is under the outlet of `from`. */
-function catcher(from: Vessel, vessels: Vessel[]) {
-  const outlet = from.outlet;
-  return vessels.find((to) => {
-    const { x, y, z } = to.getWorldPosition(new Vector3());
-    return to !== from && outlet.y > y && Math.hypot(outlet.x - x, outlet.z - z) < new Outline(to).mouth;
-  });
+/** The vessel that catches what leaves `from`. A funnel stands higher than the flask it is in. */
+function below(from: Vessel, vessels: Vessel[]) {
+  const outlet = from.outlet, height = (vessel: Vessel) => vessel.getMouth(outlet.clone()).y;
+  return vessels.filter((vessel) => vessel !== from && vessel.catches(outlet)).sort((a, b) => height(b) - height(a))[0] as Vessel | undefined;
 }

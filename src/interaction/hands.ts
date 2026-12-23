@@ -8,7 +8,7 @@ import { Labels } from "./labels.ts";
 import { Glow, Marks, shown } from "./marks.ts";
 import { Outline } from "./outline.ts";
 import { Pours } from "./pours.ts";
-import { setTurn, squeezed, turnOf } from "./tap.ts";
+import { fixed, hangs, setTurn, squeezed, turnOf } from "./tap.ts";
 
 const UP = new Vector3(0, 1, 0);
 /** Longest step that vessels are moved on by at once, in seconds. */
@@ -17,6 +17,9 @@ const STEP = 1 / 60;
 const FINGER = 22;
 /** Length of the drag that goes from upright to a full pour, or from a closed tap to an open one, in pixels. */
 const DRAG = 150;
+/** A hand rests when it moves slower than this, in pixels per second, over about this many seconds. */
+const RESTING = 60;
+const TRAIL = 0.1;
 /** A filler lets out drops as soon as it is pressed. */
 const PRESSED = 0.15;
 /** How far one key opens a closed tap, for about a drop every second. */
@@ -30,9 +33,10 @@ export interface HandsEvents extends Object3DEventMap {
   grab: { vessel: Vessel };
   /** The lip of a carried vessel is over `below`, so it can pour. */
   aim: { vessel: Vessel; below: Vessel };
-  pourstart: { pour: Pour };
-  /** `volume` is what left since the start, in cm³. */
-  pourend: { pour: Pour; volume: number };
+  /** Liquid leaves `pour.from`. `to` is missing when nothing is below, so it runs on to the bench. */
+  pourstart: { pour: Pour; to?: Vessel };
+  /** `volume` is what left since the start and `spilled` is how much of that was lost, in cm³. */
+  pourend: { pour: Pour; to?: Vessel; volume: number; spilled: number };
   release: { vessel: Vessel };
 }
 
@@ -46,6 +50,9 @@ interface Grip {
   vessel: Vessel;
   x: number;
   y: number;
+  /** Where the pointer has been of late, and whether it has rested since the lip arrived. */
+  trail: Vector2;
+  rested: boolean;
   /** Where the drag that tips or turns it starts, in pixels from the top. */
   start: number;
   /** How far open a tap was then. */
@@ -79,6 +86,8 @@ export class Hands extends Group<HandsEvents> {
   private readonly carries = new Map<Vessel, { carry: Carry; marks: Marks }>();
   private readonly glows = new Map<Vessel, Glow>();
   private readonly pours = new Pours(this);
+  /** Vessels whose stopper is out for as long as they pour or are poured into. */
+  private readonly uncorked = new Set<Vessel & Record<"closed", unknown>>();
   /** Where a mouse went since the last frame. Looking for glass under it takes too long to do without need. */
   private pointer?: Vector2;
   private hovered?: Vessel;
@@ -112,16 +121,18 @@ export class Hands extends Group<HandsEvents> {
   update(seconds: number) {
     const room = this.room();
     for (const [id, { vessel }] of this.grips) if (!room.vessels.includes(vessel)) this.letGo(id);
-    for (const grip of this.grips.values()) this.steer(grip, room);
+    for (const grip of this.grips.values()) this.steer(grip, room, seconds);
     for (const [vessel, { carry, marks }] of this.carries) {
       if (this.byKeys(vessel)) carry.aim = this.below(carry, room, true);
+      if (carry.aim) for (const part of [vessel, carry.aim]) this.uncork(part);
       const { ready } = carry;
       for (let left = Math.min(seconds, 0.1); left > 1e-6; left -= STEP) carry.update(Math.min(left, STEP), room);
       if (carry.ready && !ready) this.dispatchEvent({ type: "aim", vessel, below: carry.over! });
       marks.update(carry, seconds);
       if (carry.landed || !room.vessels.includes(vessel)) this.forget(vessel);
     }
-    this.pours.update(seconds, room.vessels, (vessel) => this.carries.get(vessel)?.carry.over);
+    this.pours.update(seconds, room, (vessel) => this.carries.get(vessel)?.carry.over);
+    this.cork();
     this.shine(seconds, room);
     this.labels?.update(seconds, room);
   }
@@ -196,7 +207,7 @@ export class Hands extends Group<HandsEvents> {
     this.hovered = event.pointerType === "mouse" ? vessel : undefined;
     const origin = vessel.getWorldPosition(new Vector3()).sub(at);
     const turn = vessel instanceof TipVessel ? Math.max(turnOf(vessel), squeezed(vessel) ? PRESSED : 0) : 0;
-    this.grips.set(pointerId, { vessel, x, y, start: y, turn, at, origin });
+    this.grips.set(pointerId, { vessel, x, y, trail: new Vector2(x, y), rested: false, start: y, turn, at, origin });
     if (!(vessel instanceof TipVessel)) this.hold(vessel).take(this.bench);
     this.dispatchEvent({ type: "grab", vessel });
   }
@@ -222,7 +233,7 @@ export class Hands extends Group<HandsEvents> {
   }
 
   /** Does what the pointer asks for. */
-  private steer(grip: Grip, room: Room) {
+  private steer(grip: Grip, room: Room, seconds: number) {
     const { vessel, x, y, turn, at, origin } = grip;
     if (vessel instanceof TipVessel) {
       // A filler is pressed down, and the key of a tap goes up as it opens.
@@ -233,8 +244,27 @@ export class Hands extends Group<HandsEvents> {
     const { carry } = this.carries.get(vessel)!;
     carry.follow(follow(this.rayAt(x, y), at, this.camera.getWorldDirection(new Vector3()), room.right).add(origin), room.bench);
     carry.aim = this.below(carry, room, false);
-    if (!carry.ready) grip.start = y;
+    // The end of the move that brought it here must not pour yet, so the hand has to slow down before it counts.
+    const lag = grip.trail.lerp(new Vector2(x, y), 1 - Math.exp(-seconds / TRAIL)).distanceTo(new Vector2(x, y));
+    grip.rested = carry.ready && (grip.rested || lag < RESTING * TRAIL);
+    if (!grip.rested) grip.start = y;
     carry.pull = MathUtils.clamp((grip.start - y) / DRAG, 0, 1);
+  }
+
+  private uncork(vessel: Vessel) {
+    if (!("closed" in vessel) || !vessel.closed) return;
+    vessel.closed = false;
+    this.uncorked.add(vessel);
+  }
+
+  /** Puts stoppers back once the pouring is over. */
+  private cork() {
+    const busy = [...this.carries.values()].flatMap(({ carry: { vessel, aim, over } }) => (aim || over ? [vessel, aim, over] : []));
+    for (const vessel of this.uncorked) {
+      if (busy.includes(vessel) || this.pours.reach(vessel)) continue;
+      vessel.closed = true;
+      this.uncorked.delete(vessel);
+    }
   }
 
   private hold(vessel: Vessel) {
@@ -268,7 +298,7 @@ export class Hands extends Group<HandsEvents> {
 
   /** The vessel at a point of the page, or the nearest one within `slack` pixels. */
   private pick(x: number, y: number, slack: number) {
-    const { vessels } = this.room();
+    const vessels = this.room().vessels.filter((vessel) => !fixed(vessel));
     for (const vessel of vessels) vessel.updateWorldMatrix(true, true);
     for (const far of slack ? [0, slack / 2, slack] : [0]) {
       const hits = Array.from({ length: far ? 8 : 1 }, (_, i) => {
@@ -287,22 +317,24 @@ export class Hands extends Group<HandsEvents> {
     const { width, height } = this.canvas.getBoundingClientRect(), steep = Math.abs(this.camera.getWorldDirection(new Vector3()).y);
     const onScreen = (point: Vector3) => new Vector2(width / 2, height / 2).multiply(point.clone().project(this.camera) as unknown as Vector2);
     const { want, outline } = carry, { unit } = outline, lifted = (want.y + outline.bottom - bench) / unit, rim = onScreen(want.clone().setY(want.y + outline.top)), away = UP.clone().cross(right);
-    let best: Vessel | undefined, least = 1;
+    let best: Vessel | undefined, least = Infinity;
     for (const vessel of vessels) {
-      const other = this.carries.get(vessel)?.carry;
-      // One that tips itself, or that is on its way down, is no place to pour into.
-      if (vessel === carry.vessel || squeezed(vessel) || other?.over || other?.held === false) continue;
-      const shape = new Outline(vessel), mouth = vessel.getWorldPosition(new Vector3()), deep = Math.abs(want.clone().sub(mouth).dot(away));
-      mouth.y += shape.top;
-      const at = onScreen(mouth), metre = onScreen(mouth.clone().addScaledVector(right, 0.01)).distanceTo(at) * 100;
+      const other = this.carries.get(vessel)?.carry, shape = new Outline(vessel), mouth = vessel.getMouth(new Vector3());
+      // One that tips itself, or that is on its way down, is no place to pour into. Neither is one with a funnel or a tip in its mouth.
+      if (vessel === carry.vessel || squeezed(vessel) || other?.over || other?.held === false || vessels.some((above) => standsIn(above, vessel))) continue;
+      const deep = Math.abs(want.clone().sub(mouth).dot(away)), at = onScreen(mouth), metre = onScreen(mouth.clone().addScaledVector(right, 0.01)).distanceTo(at) * 100;
       const there = carry.aim === vessel, rise = (rim.y - at.y) / metre / unit;
-      // Side by side on the bench, two vessels have to overlap. Once lifted, it is enough that the lip gets there.
+      // Side by side on the bench, two vessels have to overlap. Once lifted, it is enough to come near.
       // Once there, it takes a larger move to leave, so that a shaky hand does not flicker in and out.
-      const near = MathUtils.lerp(0.7 + 0.4 * MathUtils.smoothstep(Math.min(rise, lifted), 0.01, 0.04), 0.9, steep), reach = (outline.width + shape.width) * (there ? 1.4 : near);
-      const across = Math.abs(rim.x - at.x) / metre / reach;
-      const inside = byKeys ? deep < 0.1 * unit
-        : rise > -MathUtils.lerp(there ? 0.06 : 0.03, reach, steep) && (there || rise < MathUtils.lerp((outline.top - outline.bottom) / unit + 0.04, reach, steep));
-      if (inside && across < least) [best, least] = [vessel, across];
+      const ease = MathUtils.lerp(MathUtils.smoothstep(lifted, 0.01, 0.04), 0.3, steep), near = (outline.width + shape.width) * (0.85 + 0.15 * ease) + 0.03 * unit * ease;
+      const reach = there ? near * 1.4 : near;
+      const across = Math.abs(rim.x - at.x) / metre / reach, tall = (outline.top - outline.bottom) / unit, low = hangs(vessel) ? 0 : (shape.top - shape.bottom) / unit;
+      // It may be held level with the other one anywhere, but under one that hangs it is there to catch.
+      const inside = byKeys ? deep < 0.1 * unit && (low > 0 || vessels.some((under) => standsIn(vessel, under)))
+        : rise > -MathUtils.lerp(low + (there ? 0.07 : 0.04), reach, steep) && (there || rise < MathUtils.lerp(tall + 0.1, reach, steep));
+      // Of two above each other, it goes to the one it is level with.
+      const miss = across + Math.abs(rise);
+      if (inside && across < 1 && miss < least) [best, least] = [vessel, miss];
     }
     return best;
   }
@@ -335,3 +367,6 @@ export class Hands extends Group<HandsEvents> {
     if (cursor !== this.cursor) this.canvas.style.cursor = this.cursor = cursor;
   }
 }
+
+/** Whether the tip of a vessel is inside another one. */
+const standsIn = (tip: Vessel, vessel: Vessel) => tip instanceof TipVessel && tip !== vessel && vessel.catches(tip.outlet) && tip.outlet.y < vessel.getMouth(new Vector3()).y;

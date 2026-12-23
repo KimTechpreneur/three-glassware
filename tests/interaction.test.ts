@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CylinderGeometry, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, ShaderMaterial, Vector3, type Camera } from "three";
 import { calm, Element } from "./page.ts";
-import { Beaker, Burette, ConicalFlask, Hands, OpenVessel, Pipette, type HandsEvents, type Vessel } from "../src/index.ts";
+import {
+  Beaker, Burette, ConicalFlask, Dropper, Funnel, Hands, MeasuringCylinder, OpenVessel, PetriDish, Pipette, ReagentBottle, RoundBottomFlask, SeparatingFunnel,
+  TestTube, VolumetricFlask, WatchGlass, type HandsEvents, type Vessel,
+} from "../src/index.ts";
 import { Outline } from "../src/interaction/outline.ts";
 import { Spring } from "../src/interaction/spring.ts";
 import { GLASS } from "../src/materials.ts";
@@ -392,10 +395,12 @@ test("a filler drips when it is pressed, runs when it is pushed down and stops w
   assert.equal(pipette.open, 0);
 });
 
-test("a tap pours into whatever stands under it, and into nothing when nothing does", () => {
-  const burette = new Burette(), { beaker, flask, run } = lab({ others: [burette] });
+test("a tap pours into whatever stands under it, and on to the bench when nothing does", () => {
+  const burette = new Burette(), { beaker, flask, hands, run } = lab({ others: [burette] }), ends: HandsEvents["pourend"][] = [];
+  hands.addEventListener("pourend", (event) => ends.push(event));
   burette.position.set(-0.05, 0.165, 0);
   burette.reading = 0;
+  const all = burette.volume + flask.volume + beaker.volume;
   burette.open = 1;
   run(1);
   const caught = flask.volume;
@@ -403,11 +408,111 @@ test("a tap pours into whatever stands under it, and into nothing when nothing d
   flask.position.x = -0.2;
   const left = burette.volume;
   run(1);
-  assert.equal(burette.volume, left);
+  assert.ok(burette.volume < left - 2, "it runs on");
   beaker.position.x = -0.05;
   run(1);
+  burette.open = 0;
+  run(1);
   assert.ok(beaker.volume > 152);
-  near(flask.volume, caught, 0.1);
+  near(flask.volume, caught, 0.3);
+  assert.deepEqual(ends.map(({ to }) => to), [flask, undefined, beaker]);
+  assert.ok(ends[1].spilled > 2);
+  near(burette.volume + flask.volume + beaker.volume + ends.reduce((sum, { spilled }) => sum + spilled, 0), all, 1e-6);
+});
+
+test("a dropper and a separating funnel work like the pipette and the burette", () => {
+  const dropper = new Dropper(), funnel = new SeparatingFunnel(), { beaker, flask, at, point, run, drag } = lab({ others: [dropper, funnel], camera: new PerspectiveCamera(60, 1.6, 0.01, 10) });
+  dropper.position.set(0.1, 0.1, 0);
+  funnel.position.set(-0.05, 0.24, 0);
+  dropper.volume = 2;
+  funnel.volume = 100;
+  const teat = at(0.1, 0.1 + new Outline(dropper).top - 0.015), tap = at(-0.05, 0.24);
+  point("pointerdown", teat);
+  drag(teat, above(teat, -60));
+  assert.ok(dropper.open > 0.1);
+  point("pointerup", above(teat, -60), { buttons: 0 });
+  assert.equal(dropper.open, 0);
+  point("pointerdown", tap);
+  drag(tap, above(tap, 90));
+  point("pointerup", above(tap, 90), { buttons: 0 });
+  run(1);
+  assert.ok(funnel.open > 0.1 && flask.volume > 0.5 && beaker.volume > 150);
+});
+
+test("liquid goes through a funnel into the flask that it stands in", () => {
+  const funnel = new Funnel(), { beaker, flask, at, point, run, drag, bring, heard } = lab({ others: [funnel] });
+  funnel.position.set(-0.05, 0.09, 0);
+  point("pointerdown", at(-0.05, 0.2));
+  assert.deepEqual(heard, [], "there is nothing to turn or to carry");
+  const here = bring();
+  drag(here, above(here, 100));
+  run(2);
+  point("pointerup", above(here, 100), { buttons: 0 });
+  run(3);
+  assert.ok(flask.volume > 10);
+  near(beaker.volume + funnel.volume + flask.volume, 150, 1e-6);
+});
+
+const kinds = [Beaker, ConicalFlask, MeasuringCylinder, PetriDish, ReagentBottle, RoundBottomFlask, TestTube, VolumetricFlask, WatchGlass, SeparatingFunnel, Funnel];
+
+test("no pair of vessels loses a drop, however fast the hand tips", () => {
+  for (const [i, From] of kinds.entries()) for (const [j, To] of kinds.entries()) {
+    const from = new From(), to = new To(), name = `${From.name} into ${To.name}`;
+    if (!(from instanceof OpenVessel)) continue;
+    const { beaker, flask, hands, at, point, run, drag } = lab({ others: [from, to] }), mine = new Outline(from), other = new Outline(to), ends: HandsEvents["pourend"][] = [];
+    hands.vessels.splice(0, 2);
+    hands.remove(beaker, flask);
+    hands.addEventListener("pourend", (event) => ends.push(event));
+    from.position.set(0.13, -mine.bottom, 0);
+    to.position.set(-0.05, To === SeparatingFunnel ? 0 : -other.bottom, 0);
+    if (to instanceof Funnel) to.open = 0;
+    from.volume = Math.min(from.capacity, to.capacity) * 0.6;
+    const all = from.volume, start = at(0.13, (mine.top - mine.bottom) / 2), here = at(-0.03, Math.max(0, to.position.y + other.top - (mine.top - mine.bottom) / 2) + 0.03);
+    point("pointerdown", start);
+    drag(start, here);
+    run(0.5);
+    // Half of the pairs in half a second, the others in three frames.
+    const frames = (i + j) % 2 ? 30 : 3;
+    for (let frame = 1; frame <= frames; frame++) {
+      point("pointermove", above(here, (150 * frame) / frames));
+      run(1 / 60);
+    }
+    run(0.8);
+    point("pointerup", here, { buttons: 0 });
+    run(1.3);
+    const { spilled } = ends[0] ?? {};
+    assert.ok(to.volume > 0.1 || from.volume === 0, `${name}: ${to.volume}`);
+    assert.equal(spilled, 0, name);
+    near(from.volume + to.volume, all, 1e-6);
+  }
+});
+
+test("stoppers come out to pour and go back in", () => {
+  const bottle = new ReagentBottle(), { flask, at, point, run, drag } = lab({ others: [bottle] });
+  bottle.position.x = 0.25;
+  bottle.volume = 100;
+  const start = at(0.25, 0.05, 0.03), up = at(0.25, 0.12), over = at(-0.02, 0.17);
+  point("pointerdown", start);
+  drag(start, up);
+  assert.ok(bottle.closed, "carrying it does not open it");
+  drag(up, over);
+  run(0.8);
+  assert.ok(!bottle.closed);
+  drag(over, above(over, 100));
+  run(1);
+  point("pointerup", above(over, 100), { buttons: 0 });
+  run(2);
+  assert.ok(bottle.closed && flask.volume > 5);
+});
+
+test("the end of the move that brings a vessel there does not pour", () => {
+  const { beaker, at, point, run, drag, heard } = lab(), from = at(0.1, 0.04, 0.03), to = at(0.0, 0.3);
+  point("pointerdown", from);
+  drag(from, at(0.02, 0.12));
+  drag(at(0.02, 0.12), to);
+  run(1);
+  assert.ok(heard.includes("aim"));
+  near(tiltOf(beaker), 0, 1e-3);
 });
 
 test("the keyboard picks up, carries, pours and puts down, and says so", () => {
