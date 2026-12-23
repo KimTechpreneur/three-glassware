@@ -58,7 +58,7 @@ export function Light({ rail }: { rail: Rail | undefined }) {
     const follow = () => {
       const { top, bottom, width } = pane.current!.getBoundingClientRect(), line = share * width;
       const tall = bars.light.current!.clientHeight, from = Math.max(0, top), to = Math.max(0, tall - bottom);
-      // The ground of the real bar stops where the pane passes under it, or it would show in the opening for the burette.
+      // The ground of the real bar stops where the pane passes under it, as the pictures of the bar bring their own.
       real.setProperty("--bar", `inset(${to ? tall - to : 0}px 0 ${to ? 0 : tall - Math.min(tall, from)}px)`);
       for (const [side, bar] of Object.entries(bars)) {
         bar.current!.style.clipPath = `inset(${from}px ${side === "light" ? width - line : 0}px ${to}px ${side === "light" ? 0 : line}px)`;

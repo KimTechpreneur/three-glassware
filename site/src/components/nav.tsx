@@ -37,8 +37,8 @@ const Bar = ({ onSearch }: { onSearch?: () => void }) => (
   </div>
 );
 
-/** The bar at the top of every page. `gap` leaves it open in the middle on wide screens, for the burette. */
-export function Nav({ gap }: { gap?: boolean }) {
+/** The bar at the top of every page. */
+export function Nav() {
   const [asked, setAsked] = useState(false), [open, setOpen] = useState(false);
   const search = () => {
     setAsked(true);
@@ -56,7 +56,7 @@ export function Nav({ gap }: { gap?: boolean }) {
   }, []);
 
   return (
-    <header data-open={gap} className="nav fixed inset-x-0 top-0 z-40">
+    <header className="nav fixed inset-x-0 top-0 z-40">
       <a href="#page" className="absolute top-2 left-2 z-10 -translate-y-20 rounded-m bg-ink px-4 py-3 font-semibold text-page focus:translate-y-0">Skip to the page</a>
       <Bar onSearch={search} />
       {asked && <Suspense><CommandMenu open={open} onOpenChange={setOpen} /></Suspense>}
@@ -66,5 +66,5 @@ export function Nav({ gap }: { gap?: boolean }) {
 
 /** The bar once more in the colours of a theme, to lay over the real one. It is a picture: presses go through it. */
 export const NavPicture = ({ theme, ref }: { theme: Theme; ref: Ref<HTMLDivElement> }) => (
-  <div ref={ref} inert aria-hidden data-theme={theme} data-open className="nav [--bar:none] pointer-events-none fixed inset-x-0 top-0 z-40 text-ink [clip-path:inset(100%)]"><Bar /></div>
+  <div ref={ref} inert aria-hidden data-theme={theme} className="nav [--bar:none] pointer-events-none fixed inset-x-0 top-0 z-40 text-ink [clip-path:inset(100%)]"><Bar /></div>
 );

@@ -21,7 +21,7 @@ export function Home() {
     <>
       <Rail onAct={setRail} />
       <Gauge rail={rail} />
-      <Nav gap />
+      <Nav />
       <main id="page">
         <div className="page">
           <Hero />

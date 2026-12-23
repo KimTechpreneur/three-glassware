@@ -39,7 +39,7 @@ function survey(): { stops: Stop[]; row: Row } {
 
 /** The burette that runs behind the whole page. `onAct` must stay the same function. */
 export function Rail({ onAct }: { onAct: (act: RailAct) => void }) {
-  const box = useRef<HTMLDivElement>(null), act = useRef<RailAct>(null), stage = useContext(StageContext);
+  const box = useRef<HTMLDivElement>(null), pane = useRef<HTMLCanvasElement>(null), act = useRef<RailAct>(null), stage = useContext(StageContext);
   const colour = fillOf(useLiquid(), useTheme()), wanted = useRef(colour), [flat, setFlat] = useState(false);
 
   useEffect(() => {
@@ -60,6 +60,7 @@ export function Rail({ onAct }: { onAct: (act: RailAct) => void }) {
     stage?.then((open) => {
       if (gone) return;
       if (!open) return setFlat(true);
+      open.window = pane.current!;
       hide = open.show(box.current!, async () => {
         const { Rail } = await import("@/stage/acts/rail.ts");
         const { stops, row } = survey();
@@ -78,5 +79,11 @@ export function Rail({ onAct }: { onAct: (act: RailAct) => void }) {
     };
   }, [stage, onAct]);
 
-  return <div ref={box} aria-hidden className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-lvh">{flat && <FlatRail find={survey} />}</div>;
+  return (
+    <>
+      <div ref={box} aria-hidden className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-lvh">{flat && <FlatRail find={survey} />}</div>
+      {/* Here the burette runs up through the bar, which covers all else. */}
+      <canvas ref={pane} aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-41 mx-auto hidden h-16 w-24 mask-x-from-80% lg:block" />
+    </>
+  );
 }

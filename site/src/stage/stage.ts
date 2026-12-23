@@ -26,6 +26,8 @@ const isDark = (element: HTMLElement) => element.closest<HTMLElement>("[data-the
  * An act that has come to rest leaves a copy in the page, so scrolling past it costs nothing.
  */
 export class Stage {
+  /** A window in a bar over the page. It shows the act that moves with the page, and nothing else that passes behind the bar. */
+  window?: HTMLCanvasElement;
   private readonly canvas: HTMLCanvasElement;
   private readonly renderer: WebGLRenderer;
   /** In the order of the page, so that what comes later lies in front. */
@@ -185,6 +187,7 @@ export class Stage {
       act.frame(box.width, box.height);
       renderer.render(act.scene, act.camera);
       act.dispatchEvent({ type: "frame" });
+      if (act.follows) this.pass(crop);
       element.dataset.live = "";
       view.kept = !awake && !flooded && !!picture && box.top >= 0 && box.bottom <= tall && box.left >= 0 && box.right <= wide && box.width <= crop.width + 1;
       if (view.kept) view.kept = this.copy(picture!, box);
@@ -201,6 +204,18 @@ export class Stage {
     picture.height = Math.round(box.height * ratio);
     pen.drawImage(canvas, -Math.round(box.left * ratio), bottom + picture.height - canvas.height);
     return true;
+  }
+
+  /** Copies what the window in the bar shows of `crop`. */
+  private pass(crop: DOMRect) {
+    const { canvas, ratio, window: pane } = this;
+    if (!pane?.clientWidth) return;
+    const { left, top, width, height } = pane.getBoundingClientRect(), from = Math.max(top, crop.top), to = Math.min(top + height, crop.bottom);
+    const start = Math.max(left, crop.left), end = Math.min(left + width, crop.right);
+    const [x, y, wide, tall] = [start, from, end - start, to - from].map((length) => Math.round(length * ratio));
+    if (wide <= 0 || tall <= 0) return;
+    if (pane.width !== Math.round(width * ratio)) Object.assign(pane, { width: Math.round(width * ratio), height: Math.round(height * ratio) });
+    pane.getContext("2d")?.drawImage(canvas, x, y, wide, tall, x - Math.round(left * ratio), y - Math.round(top * ratio), wide, tall);
   }
 
   /** Draws fewer pixels when the device cannot keep up. */

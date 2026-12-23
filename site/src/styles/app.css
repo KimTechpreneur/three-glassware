@@ -150,11 +150,6 @@
     }
   }
 
-  /* Open in the middle, where the burette runs up through the bar. */
-  .nav[data-open]::before {
-    @variant lg { mask: linear-gradient(90deg, #000 calc(50% - 110px), #0000 calc(50% - 50px) calc(50% + 50px), #000 calc(50% + 110px)); }
-  }
-
   /* One marker slides to whichever child is chosen. Browsers without anchors get the plain background below. */
   .marked {
     position: relative;
