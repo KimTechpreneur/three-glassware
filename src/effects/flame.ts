@@ -1,0 +1,159 @@
+import { BackSide, CylinderGeometry, ShaderMaterial, Sphere, Vector2, Vector3 } from "three";
+import { Effect } from "./effect.ts";
+import { noise } from "./noise.ts";
+
+/** The room the flame can fill, in radii of the barrel. It is wider when something above makes it spread. */
+const REACH = 2.6;
+const SPREAD = 6.5;
+const TALL = 28;
+/** How fast a change of `air` shows, per second. */
+const TURNS = 6;
+
+const VERTEX = /* glsl */ `
+  #include <common>
+  #include <logdepthbuf_pars_vertex>
+  uniform float uRadius;
+  uniform vec2 uRoom;
+  varying vec3 vFar, vAlong;
+  void main() {
+    vFar = position * uRoom.xyx;
+    vec4 mvPosition = modelViewMatrix * vec4(vFar * uRadius, 1.0);
+    // From the eye to here. An eye without perspective is far away.
+    float unit = length(modelMatrix[1].xyz) * uRadius;
+    vAlong = (isPerspectiveMatrix(projectionMatrix) ? mvPosition.xyz : vec3(0.0, 0.0, -1e3 * unit)) * mat3(modelViewMatrix) / (unit * length(modelMatrix[1].xyz));
+    gl_Position = projectionMatrix * mvPosition;
+    #include <logdepthbuf_vertex>
+  }`;
+
+const FRAGMENT = /* glsl */ `
+  #include <common>
+  #include <logdepthbuf_pars_fragment>
+  uniform float uTime, uAir, uSeed, uLively;
+  uniform vec2 uRoom;
+  uniform mediump sampler3D uNoise;
+  varying vec3 vFar, vAlong;
+
+  const int STEPS = 32;
+
+  // Everything is in radii of the barrel. The cone and the edge are signed distances to the inner cone and to the outside.
+  struct Spot { float cone; float edge; float away; float up; };
+
+  float tall, tip;
+
+  Spot spotAt(vec3 at) {
+    // Gas that is stopped by something above turns outwards below it.
+    float turn = 1.0 - pow(clamp((uRoom.y - at.y) / 3.0, 0.0, 1.0), 0.7), out0 = length(at.xz);
+    at = vec3(at.xz * (1.0 - turn), at.y + 1.6 * out0 * turn).xzy;
+    float up = max(at.y / tall, 0.0), beat = uTime * mix(8.0, 14.0, uAir), wild = uLively * mix(1.0, 0.22, smoothstep(0.0, 0.7, uAir));
+    vec2 sway = vec2(sin(at.y * 0.21 - beat + uSeed) + 0.6 * sin(at.y * 0.37 - beat * 1.43), sin(at.y * 0.24 - beat * 0.87 + 2.0 + uSeed) + 0.6 * sin(at.y * 0.33 - beat * 1.61 + 1.0));
+    vec2 off = at.xz - sway * wild * 0.42 * up * up;
+    float away = length(off), lick = texture(uNoise, vec3(off * 0.09, at.y * mix(0.035, 0.06, uAir) - uTime * mix(1.1, 2.4, uAir)) + uSeed * 0.13).r - 0.5;
+    // The outside swells just above the barrel, then narrows to a tip.
+    float swell = mix(1.5, 1.2, smoothstep(0.0, 0.5, uAir)), outside = mix(1.0, swell, smoothstep(0.0, 0.18, up)) * pow(max(0.0, 1.0 - pow(up, mix(1.9, 1.4, uAir))), 0.7);
+    float edge = (outside - away + lick * wild * 2.0 * smoothstep(0.08, 0.9, up)) / swell - smoothstep(0.95, 1.1, up) - smoothstep(uRoom.x - 1.0, uRoom.x, out0);
+    // Inside the cone the gas has not met the flame yet.
+    float side = 0.9 * (1.0 - pow(clamp(at.y / tip, 0.0, 1.0), 1.7));
+    return Spot(at.y < tip ? (away - side) * 0.96 : length(vec2(away, at.y - tip)), edge, away, up);
+  }
+
+  // Light of a thin shell between two samples, from the distances to it there. Exact however thin the shell is.
+  float shell(float from, float to, float stride) {
+    float change = to - from, still = tanh(0.5 * (from + to));
+    return abs(change) < 0.02 ? stride * (1.0 - still * still) : stride * (tanh(to) - tanh(from)) / change;
+  }
+
+  void main() {
+    #include <logdepthbuf_fragment>
+    vec3 way = normalize(vAlong);
+    float around = dot(way.xz, way.xz) + 1e-6, across = dot(vFar.xz, way.xz);
+    float near = (-across - sqrt(max(0.0, across * across - around * (dot(vFar.xz, vFar.xz) - uRoom.x * uRoom.x)))) / around;
+    float rise = abs(way.y) < 1e-4 ? 1e-4 : way.y;
+    near = max(max(near, -length(vAlong)), min(-vFar.y / rise, (uRoom.y - vFar.y) / rise));
+    if (near >= 0.0) discard;
+
+    float mid = smoothstep(0.1, 0.6, uAir), roar = smoothstep(0.55, 1.0, uAir), yellow = 1.0 - smoothstep(0.0, 0.3, uAir);
+    tall = mix(23.0, 18.0, mid) + 5.0 * roar;
+    tip = mix(4.6, 5.8, roar) * (1.0 + 0.025 * uLively * sin(uTime * 37.0 + uSeed) * sin(uTime * 23.0));
+    float thin = mix(0.3, 0.09, roar);
+
+    float stride = -near / float(STEPS), thick = 0.0;
+    vec3 light = vec3(0.0);
+    Spot last = spotAt(vFar + way * near);
+    for (int i = 1; i <= STEPS; i++) {
+      vec3 at = vFar + way * (near + stride * (float(i) - 0.5));
+      Spot next = spotAt(at + way * stride * 0.5);
+      float up = 0.5 * (last.up + next.up), edge = 0.5 * (last.edge + next.edge), cone = 0.5 * (last.cone + next.cone), core = smoothstep(0.1, 0.75, edge);
+
+      // Soot that glows: transparent above the barrel, then orange, then nearly white.
+      float ripe = smoothstep(0.08, 0.42, up + 0.1 * last.away);
+      float soot = yellow * stride * smoothstep(0.0, 0.35, edge) * ripe * mix(0.5, 2.2, ripe);
+      light += soot * mix(vec3(2.0, 0.42, 0.01), mix(vec3(2.4, 0.95, 0.04), vec3(3.2, 2.7, 0.9), ripe), core);
+
+      // Burnt gas round the inner cone: pink and orange, then violet, then hardly there.
+      vec3 warm = mix(vec3(1.5, 0.45, 0.5), vec3(1.7, 0.28, 0.03), smoothstep(0.2, 0.7, up));
+      vec3 violet = mix(vec3(0.16, 0.25, 1.25), vec3(0.62, 0.3, 1.1), core), faint = mix(vec3(0.05, 0.16, 0.9), vec3(0.3, 0.1, 0.4), core);
+      float body = stride * smoothstep(-0.05, 0.3, edge) * smoothstep(-0.1, 0.3, cone) * mix(0.42, 0.1, roar) + 0.12 * shell(last.edge / 0.12, next.edge / 0.12, stride);
+      body *= (1.0 - smoothstep(0.5, 1.0, up)) * mix(1.0, 0.7, yellow) * (1.0 - yellow * smoothstep(0.05, 0.25, up));
+      light += body * mix(mix(mix(warm, violet, smoothstep(0.3, 0.6, uAir)), faint, roar), vec3(0.08, 0.2, 1.0), yellow);
+
+      // The inner cone: white hot with a blue edge, then clear cyan with a sharp one.
+      float rim = shell(last.cone / thin, next.cone / thin, stride) * mix(1.1, 3.2, roar), fill = stride * smoothstep(0.0, -0.35, cone) * mix(1.6, 0.5, roar);
+      float hot = mid * (1.0 - 0.6 * smoothstep(0.7, 1.05, at.y / tip));
+      light += hot * (rim * mix(vec3(0.5, 1.0, 2.0), mix(vec3(0.2, 1.1, 2.0), vec3(0.3, 1.6, 1.3), at.y / tip), roar) + fill * mix(vec3(2.0, 2.2, 2.6), vec3(0.15, 0.8, 1.3), roar));
+
+      // A small ring of flame holds on to the barrel.
+      vec2 ring = vec2(last.away - 1.06, at.y - 0.25) / vec2(0.16, 0.22);
+      float hold = stride * mid * 1.2 * exp(-dot(ring, ring));
+      light += hold * vec3(0.15, 0.8, 1.2);
+
+      thick += soot + body + hot * (rim + fill) + hold;
+      last = next;
+    }
+    if (thick < 0.003) discard;
+    gl_FragColor = vec4(light / thick, 1.0 - exp(-thick));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+
+/** The flame of a Bunsen burner. Place it at the mouth of the barrel. */
+export class Flame extends Effect {
+  /** How far the air hole is open: 0 for the yellow safety flame, 0.5 for a soft blue one and 1 for a roaring one. */
+  air = 0;
+  /** How far above the barrel something stops the flame and makes it spread, in metres. */
+  roof = Infinity;
+  private readonly uniforms;
+  private time = 0;
+
+  /** `radius` is that of the barrel, in metres. */
+  constructor(radius = 0.0055, seed = 1) {
+    const uniforms = {
+      uTime: { value: 0 }, uAir: { value: NaN }, uSeed: { value: seed * 1.7 }, uLively: { value: 1 }, uRadius: { value: radius }, uRoom: { value: new Vector2() }, uNoise: { value: noise() },
+    };
+    super(new CylinderGeometry(1, 1, 1, 24).translate(0, 0.5, 0),
+      new ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: BackSide }));
+    this.uniforms = uniforms;
+    this.geometry.boundingSphere = new Sphere(new Vector3(0, (radius * TALL) / 2, 0), (radius * Math.hypot(TALL, SPREAD * 2)) / 2);
+    // Behind glass and liquid, which then tint it.
+    this.renderOrder = -1;
+  }
+
+  // A flame stands up straight, however the burner is held.
+  override updateMatrixWorld(force?: boolean) {
+    super.updateMatrixWorld(force);
+    const at = new Vector3().setFromMatrixPosition(this.matrixWorld), unit = new Vector3().setFromMatrixColumn(this.matrixWorld, 1).length();
+    this.matrixWorld.makeScale(unit, unit, unit).setPosition(at);
+  }
+
+  protected step(dt: number) {
+    const { uAir } = this.uniforms;
+    this.time += dt;
+    uAir.value = Number.isNaN(uAir.value) ? this.air : uAir.value + (this.air - uAir.value) * TURNS * dt;
+  }
+
+  protected show(late: number) {
+    const { uTime, uLively, uRadius, uRoom } = this.uniforms, room = this.roof / uRadius.value;
+    uTime.value = this.time + late;
+    uLively.value = this.calm ? 0.35 : 1;
+    uRoom.value.set(room < TALL ? SPREAD : REACH, Math.min(room, TALL));
+  }
+}

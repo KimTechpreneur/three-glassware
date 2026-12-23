@@ -4,7 +4,7 @@ import {
 import { ENVIRONMENT } from "../light.ts";
 import type { Vessel } from "../vessel.ts";
 import { Churn } from "./churn.ts";
-import { Effect, seeded } from "./effect.ts";
+import { VesselEffect, seeded } from "./effect.ts";
 import { INSIDE, IN_FRONT } from "./inside.ts";
 import { IN_LIQUID, shaded } from "./shader.ts";
 
@@ -96,7 +96,7 @@ const look = (uniforms: Record<string, IUniform>) => shaded("bubbles", uniforms,
 const way = new Vector3();
 
 /** Gas that forms on the glass, rises through the liquid and bursts at the surface. */
-export class Bubbles extends Effect {
+export class Bubbles extends VesselEffect {
   /** From 0, still, through a gentle fizz near 0.2, to a rolling boil at 1. */
   rate = 0;
   private readonly random: () => number;

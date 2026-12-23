@@ -3,7 +3,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Vessel } from "../vessel.ts";
-import { Effect } from "./effect.ts";
+import { VesselEffect } from "./effect.ts";
 import { INSIDE, IN_FRONT, LAID } from "./inside.ts";
 import { HAZE, IN_LIQUID, shaded } from "./shader.ts";
 
@@ -128,7 +128,7 @@ const look = (uniforms: Record<string, IUniform>) => shaded("plume", uniforms, {
 });
 
 /** Colour that sinks and folds into the liquid where a drop or a stream lands. It notices by itself when the vessel receives some. */
-export class Plume extends Effect {
+export class Plume extends VesselEffect {
   /** Where liquid lands, from the vessel's middle, as a share of its radius. */
   readonly spot = { x: 0, z: 0 };
   /** Colour of what comes in, such as the `color` of the vessel it is poured from. It is read each time some lands. */

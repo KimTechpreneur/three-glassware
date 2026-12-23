@@ -22,3 +22,4 @@ export { WatchGlass } from "./watch-glass.ts";
 export { Bubbles } from "./effects/bubbles.ts";
 export { Plume } from "./effects/plume.ts";
 export { Precipitate } from "./effects/precipitate.ts";
+export { Flame } from "./effects/flame.ts";

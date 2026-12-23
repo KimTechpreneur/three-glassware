@@ -18,36 +18,18 @@ export function seeded(seed: number) {
   };
 }
 
-/** Something that happens in a vessel. Add it anywhere in the scene and call `update` every frame. */
+/** Something that moves by itself. Call `update` every frame. */
 export abstract class Effect extends Mesh<BufferGeometry, Material> {
-  readonly vessel: Vessel;
   /** Slow and without flicker. Starts on for people who ask their device for less motion. */
   calm = prefersCalm();
-  protected readonly inside: Inside;
   private late = 0;
-
-  constructor(vessel: Vessel, geometry: BufferGeometry, material: Material) {
-    super(geometry, material);
-    this.vessel = vessel;
-    this.inside = new Inside(vessel);
-    const { floor, brim, widest } = this.inside;
-    geometry.boundingSphere = new Sphere(new Vector3(0, (floor + brim) / 2, 0), Math.hypot((brim - floor) / 2, widest) * 1.2);
-  }
 
   /** Moves the effect on by `seconds`. */
   update(seconds: number) {
-    this.inside.look();
     // A page that was hidden should not catch up all at once.
     this.late += Math.min(seconds, 0.1) * (this.calm ? 0.35 : 1);
     for (; this.late > STEP - 1e-9; this.late -= STEP) this.step(STEP);
     this.show(Math.max(0, this.late));
-  }
-
-  // It is drawn in the vessel's own space, wherever it sits in the scene.
-  override updateMatrixWorld() {
-    this.vessel.updateWorldMatrix(true, false);
-    this.matrixWorld.copy(this.vessel.matrixWorld);
-    for (const child of this.children) child.updateMatrixWorld(true);
   }
 
   // Effects must not get in the way of picking up glassware.
@@ -62,4 +44,30 @@ export abstract class Effect extends Mesh<BufferGeometry, Material> {
   protected abstract step(seconds: number): void;
   /** Writes what the shader needs, `late` seconds after the last step. */
   protected abstract show(late: number): void;
+}
+
+/** Something that happens in a vessel. It can be added anywhere in the scene. */
+export abstract class VesselEffect extends Effect {
+  readonly vessel: Vessel;
+  protected readonly inside: Inside;
+
+  constructor(vessel: Vessel, geometry: BufferGeometry, material: Material) {
+    super(geometry, material);
+    this.vessel = vessel;
+    this.inside = new Inside(vessel);
+    const { floor, brim, widest } = this.inside;
+    geometry.boundingSphere = new Sphere(new Vector3(0, (floor + brim) / 2, 0), Math.hypot((brim - floor) / 2, widest) * 1.2);
+  }
+
+  override update(seconds: number) {
+    this.inside.look();
+    super.update(seconds);
+  }
+
+  // It is drawn in the vessel's own space, wherever it sits in the scene.
+  override updateMatrixWorld() {
+    this.vessel.updateWorldMatrix(true, false);
+    this.matrixWorld.copy(this.vessel.matrixWorld);
+    for (const child of this.children) child.updateMatrixWorld(true);
+  }
 }

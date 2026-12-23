@@ -2,7 +2,7 @@ import { Color, type IUniform } from "three";
 import { turned } from "../shapes.ts";
 import type { Vessel } from "../vessel.ts";
 import { levelOf } from "../volume.ts";
-import { Effect } from "./effect.ts";
+import { VesselEffect } from "./effect.ts";
 import { INSIDE, IN_FRONT } from "./inside.ts";
 import { noise } from "./noise.ts";
 import { Plume } from "./plume.ts";
@@ -116,7 +116,7 @@ const look = (uniforms: Record<string, IUniform>) => shaded("precipitate", unifo
 });
 
 /** A solid that forms where liquids meet, clouds the liquid and settles on the floor of the vessel. */
-export class Precipitate extends Effect {
+export class Precipitate extends VesselEffect {
   /** Colour of the solid. Change it in place. */
   readonly color: Color;
   /** How much solid each cm³ that comes in makes, in cm³ once settled. */
