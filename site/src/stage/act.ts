@@ -14,6 +14,8 @@ export const LENS = (16 * Math.PI) / 180;
 export abstract class Act extends EventDispatcher<{ frame: object; wake: object }> {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(16, 1, 0.01, 30);
+  /** Gets everything in the scene ready to draw, so that nothing new holds up a frame. The stage sets it. */
+  compile?: () => Promise<unknown>;
   /** Whether it moves with the page, and so on every scroll. */
   readonly follows: boolean = false;
   /** Whether its light falls behind other views just now. */

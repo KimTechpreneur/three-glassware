@@ -18,7 +18,7 @@ export class LineUp {
   here = 0;
 
   /** Makes the items one by one, in moments when the page has nothing else to do. */
-  async fill(scene: Scene, colour: () => string, done: () => void) {
+  async fill(scene: Scene, colour: () => string, compile: () => Promise<unknown>) {
     this.bench.visible = false;
     this.bench.position.y = BENCH;
     scene.add(this.bench);
@@ -29,9 +29,9 @@ export class LineUp {
       vessel.volume = facts(name, size).full * 0.6;
       vessel.color.set(colour());
       this.bench.add(new Shade(vessel));
-      this.items.push({ vessel, foot: BENCH - facts(name, size).low, column: i });
       scene.add(vessel);
-      done();
+      await compile();
+      this.items.push({ vessel, foot: BENCH - facts(name, size).low, column: i });
     }
   }
 

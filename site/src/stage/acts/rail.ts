@@ -104,7 +104,7 @@ export class Rail extends Act {
     this.place = this.find(this.scroll.value);
     if (scrollY > 40 && !this.asked) {
       this.asked = true;
-      void this.crowd.fill(this.scene, () => `#${this.burette.color.getHexString()}`, () => this.wake());
+      void this.crowd.fill(this.scene, () => `#${this.burette.color.getHexString()}`, this.compile!).then(() => this.wake());
     }
     this.crowd.show(this.place.scale);
     const pouring = this.pour(seconds), dripping = this.drain((this.place.reading - before) / seconds, seconds);

@@ -97,6 +97,9 @@ export class Stage {
     view.asked = view.near;
     if (!view.near) return;
     const act = await view.create();
+    act.light(this.studio, isDark(view.element));
+    act.compile = () => this.renderer.compileAsync(act.scene, act.camera);
+    await act.compile();
     // It may have left the page in the meantime.
     if (!this.views.has(view.element)) return act.dispose();
     view.act = act;
