@@ -15,7 +15,7 @@ large.position.x = 0.12;
 scene.add(small, large);
 ```
 
-Without a number you get the size in bold.
+Without a number you get the size in bold. If you ask for a size that does not exist, the error names the ones that do.
 
 ## Vessels that you tip
 

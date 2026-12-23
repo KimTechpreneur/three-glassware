@@ -59,7 +59,7 @@ Many phones report a ratio of 3 or more. This is what five vessels in a row cost
 |---|---|---|---|---|
 | Milliseconds for each frame | 11 | 21 | 35 | 70 |
 
-For 60 frames a second there are about 16. If 1.5 is still slow, try 1.
+For 60 frames a second there are about 16. If 1.5 is still slow, try 1. A slow phone pours as fast as a quick one, down to 2 frames a second.
 
 ## Count your glass
 
