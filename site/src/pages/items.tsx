@@ -21,7 +21,7 @@ export function Items() {
             <NoGlass className="mt-2" />
           </div>
           <label className="flex h-12 w-full items-center gap-3 rounded-m border border-line bg-raised px-4 focus-within:outline-2 focus-within:outline-offset-3 focus-within:outline-ink md:w-80">
-            <SearchIcon className="text-soft" />
+            <SearchIcon />
             <span className="sr-only">Find an item</span>
             <input type="search" value={asked} onChange={(event) => setAsked(event.target.value)} placeholder="Find an item" className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-soft" />
           </label>
