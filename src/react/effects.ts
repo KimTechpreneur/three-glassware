@@ -3,18 +3,19 @@ import {
   type RefAttributes,
 } from "react";
 import { Color, type ColorRepresentation, type Object3D } from "three";
-import { Flame as Fire, Plume as Dye, type Vessel } from "../index.ts";
+import { Flame as Fire, Plume as Dye } from "../index.ts";
 import { glassware, type ItemProps } from "./component.ts";
-import { useVessels, type VesselSource } from "./use-vessels.ts";
+import { useVessels, type Source, type VesselSource } from "./use-vessels.ts";
 
-type VesselItem = new (vessel: Vessel, seed?: number) => Object3D;
+type VesselItem = new (vessel: never, seed?: number) => Object3D;
 
-export type OnVesselProps<C extends VesselItem> = Omit<ItemProps<C>, "args"> & { vessel: VesselSource; seed?: number };
+/** `vessel` is what the class asks for first. For `Shade` that can also be a piece of equipment. */
+export type OnVesselProps<C extends VesselItem> = Omit<ItemProps<C>, "args"> & { vessel: Source<ConstructorParameters<C>[0]>; seed?: number };
 
 /** A component for something that is made for one vessel. It appears once the vessel is there. */
 export function onVessel<C extends VesselItem>(Class: C) {
   const Carrier = glassware(Class) as ForwardRefExoticComponent<Record<string, unknown>>;
-  return forwardRef(function OnVessel({ vessel, seed, ...props }: { vessel: VesselSource; seed?: number }, ref) {
+  return forwardRef(function OnVessel({ vessel, seed, ...props }: { vessel: Source<Object3D>; seed?: number }, ref) {
     const found = useVessels([vessel]);
     return found && createElement(Carrier, { ...props, ref, key: found[0].id, args: [found[0], seed] });
   }) as unknown as ForwardRefExoticComponent<PropsWithoutRef<OnVesselProps<C>> & RefAttributes<InstanceType<C>>>;

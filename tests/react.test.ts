@@ -7,7 +7,7 @@ import { createElement as h, createRef, Fragment, StrictMode, Suspense, type Com
 import * as kit from "../src/index.ts";
 import * as components from "../src/react/index.ts";
 
-const { Beaker, Bubbles, Burette, ConicalFlask, Flame, Held, Hotplate, OpenVessel, Plume, Pour, RoundBottomFlask, Stand, Steam, TestTube } = components;
+const { Beaker, Bubbles, Burette, ConicalFlask, Flame, Held, Hotplate, OpenVessel, Plume, Pour, RoundBottomFlask, Shade, Stand, Steam, TestTube } = components;
 const { TestTubeRack, useVessel } = components;
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -243,6 +243,13 @@ test("effects wait for their vessel and then move by themselves", async () => {
   assert.notEqual(bar.rotation.y, still);
   await update(renderer, scene(false));
   assert.equal(flame.current!.roof, 0.2);
+});
+
+test("a Shade follows equipment as well as vessels", async () => {
+  const stand = createRef<ComponentRef<typeof Stand>>(), shade = createRef<ComponentRef<typeof Shade>>();
+  const renderer = await render(h(Fragment, null, h(Shade, { vessel: stand, ref: shade }), h(Stand, { ref: stand })));
+  await frames(renderer, 0.1);
+  assert.ok(shade.current instanceof kit.Shade);
 });
 
 test("a Plume takes the colour of the vessel it is poured from, or its own", async () => {
