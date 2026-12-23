@@ -5,7 +5,7 @@ const SIZE = 128;
 /** Parts higher than this, in metres, throw no shadow. Below it a shadow grows weaker with height, as light from the room fills it in. */
 const HIGHEST = 0.16;
 /** How many points of the lamp light the bench, and how wide the lamp is against its height. */
-const LAMP = 16;
+const LAMP = 12;
 const WIDE = 0.21;
 
 const squares = () => new Float32Array(SIZE * SIZE);
@@ -81,11 +81,14 @@ export class Shadow {
     };
     const column = (i: number) => (faces[i] + faces[i + 1] * x - min.x) * scale.x - 0.5, row = (i: number) => (faces[i + 2] + faces[i + 1] * z - min.y) * scale.y - 0.5;
     for (let i = 0; i < faces.length; i += 9) {
-      const x0 = column(i), z0 = row(i), x1 = column(i + 3) - x0, z1 = row(i + 3) - z0, x2 = column(i + 6) - x0, z2 = row(i + 6) - z0, turn = x1 * z2 - x2 * z1;
+      const z0 = row(i), z1 = row(i + 3) - z0, z2 = row(i + 6) - z0;
+      const first = Math.max(0, Math.ceil(z0 + Math.min(0, z1, z2))), last = Math.min(SIZE - 1, Math.floor(z0 + Math.max(0, z1, z2)));
+      // Most triangles are so small that they lie between two lines.
+      if (first > last) continue;
+      const x0 = column(i), x1 = column(i + 3) - x0, x2 = column(i + 6) - x0, turn = x1 * z2 - x2 * z1;
       if (Math.abs(turn) < 1e-9) continue;
       const y = faces[i + 1], y1 = faces[i + 4] - y, y2 = faces[i + 7] - y, u = z2 / turn, v = -z1 / turn;
-      const last = Math.min(SIZE - 1, Math.floor(z0 + Math.max(0, z1, z2)));
-      for (let line = Math.max(0, Math.ceil(z0 + Math.min(0, z1, z2))); line <= last; line++) {
+      for (let line = first; line <= last; line++) {
         // Shares of the second and third corner where this line begins.
         const u0 = -(x2 * (line - z0)) / turn - u * x0, v0 = (x1 * (line - z0)) / turn - v * x0;
         from = 0;
