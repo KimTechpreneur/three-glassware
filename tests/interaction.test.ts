@@ -217,7 +217,7 @@ test("in a crowd nothing goes through the bench or other glass, and everything f
 
 test("a full vessel does not spill when it is carried fast", () => {
   const { beaker, at, point, run, hands } = lab();
-  beaker.volume = 215;
+  const full = (beaker.volume = 0.98 * beaker.capacity);
   point("pointerdown", at(0.1, 0.04, 0.03));
   for (let i = 0; i < 60; i++) {
     point("pointermove", at(i % 20 < 10 ? 0.25 : 0.1, 0.05, 0.03));
@@ -225,7 +225,7 @@ test("a full vessel does not spill when it is carried fast", () => {
     assert.equal(beaker.outflow, 0);
   }
   run(1);
-  assert.equal(beaker.volume, 215);
+  assert.equal(beaker.volume, full);
 });
 
 test("camera controls and other listeners see only what does not touch a vessel", () => {
@@ -512,6 +512,11 @@ test("the end of the move that brings a vessel there does not pour", () => {
   run(1);
   assert.ok(heard.includes("aim"));
   near(tiltOf(beaker), 0, 1e-3);
+  // A short pause is enough, and going down first does not cost any of the way up.
+  drag(to, above(to, -60));
+  drag(above(to, -60), above(to, 40));
+  run(0.5);
+  assert.ok(beaker.volume < 150);
 });
 
 test("the keyboard picks up, carries, pours and puts down, and says so", () => {

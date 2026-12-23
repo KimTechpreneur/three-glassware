@@ -19,7 +19,7 @@ const FINGER = 22;
 const DRAG = 150;
 /** A hand rests when it moves slower than this, in pixels per second, over about this many seconds. */
 const RESTING = 60;
-const TRAIL = 0.1;
+const TRAIL = 0.05;
 /** A filler lets out drops as soon as it is pressed. */
 const PRESSED = 0.15;
 /** How far one key opens a closed tap, for about a drop every second. */
@@ -247,7 +247,8 @@ export class Hands extends Group<HandsEvents> {
     // The end of the move that brought it here must not pour yet, so the hand has to slow down before it counts.
     const lag = grip.trail.lerp(new Vector2(x, y), 1 - Math.exp(-seconds / TRAIL)).distanceTo(new Vector2(x, y));
     grip.rested = carry.ready && (grip.rested || lag < RESTING * TRAIL);
-    if (!grip.rested) grip.start = y;
+    // Moving down past the start takes it along, so that up always tips at once, even near the top of the screen.
+    grip.start = grip.rested ? Math.max(grip.start, y) : y;
     carry.pull = MathUtils.clamp((grip.start - y) / DRAG, 0, 1);
   }
 
