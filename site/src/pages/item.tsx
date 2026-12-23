@@ -3,6 +3,7 @@ import { CodePanel } from "@/components/code-panel.tsx";
 import { Footer } from "@/components/footer.tsx";
 import { LiquidPicker } from "@/components/liquid-picker.tsx";
 import { Nav } from "@/components/nav.tsx";
+import { NoGlass } from "@/components/no-glass.tsx";
 import { Shelf, ShelfItem } from "@/components/shelf-item.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { CopyLabel } from "@/components/ui/copy-label.tsx";
@@ -62,6 +63,7 @@ export function ItemPage({ item }: { item: Item }) {
               <Slider label={control} value={turn} max={tips ? 90 : 100} step={1} format={(value) => (tips ? `${value}°` : `${value}%`)} onChange={setTurn} />
               <div className="grid grid-cols-[5.5rem_1fr] items-center"><span className="text-soft">Liquid</span><LiquidPicker /></div>
             </div>
+            <NoGlass />
             <CodePanel
               tabs={code}
               values={{ VOLUME: String(volume), READING: String(marked - volume), TILT: (turn / DEGREES).toFixed(2), OPEN: String(turn / 100), COLOUR: colour }}

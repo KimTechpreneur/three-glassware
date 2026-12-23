@@ -56,7 +56,7 @@ export function Level({ className }: { className?: string }) {
   return (
     <Cell
       className={className} title="The surface stays level" line="However far you tip the glass."
-      stage={<View act={beaker} onAct={setAct} still="level" label="A beaker, half full." className="absolute inset-0" />}
+      stage={<View act={beaker} onAct={setAct} still="beaker" label="A beaker, half full." className="absolute inset-0" />}
     >
       <Slider
         label="Tilt" value={tilt} max={LEAN} step={1} format={(degrees) => `${degrees}°`}

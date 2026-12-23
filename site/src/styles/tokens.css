@@ -64,8 +64,8 @@
 [data-liquid="green"] { --fill: #1f7a4d; --liquid-text: light-dark(#17633d, #6cc79a); }
 [data-liquid="water"] { --fill: light-dark(#a9b8c4, #f4f7fc); --liquid-text: var(--ink); }
 
-[data-theme="light"] { color-scheme: light; }
-[data-theme="dark"] { color-scheme: dark; }
+[data-theme="light"] { color-scheme: light; --in-light: block; --in-dark: none; }
+[data-theme="dark"] { color-scheme: dark; --in-light: none; --in-dark: block; }
 
 /* Registered colours are worked out where they are set, so each theme on the page needs its own. */
 [data-theme] {

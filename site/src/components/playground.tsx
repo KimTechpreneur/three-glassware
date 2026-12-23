@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { fillOf, useLiquid, useTheme } from "@/lib/look.ts";
+import { useCalm } from "@/lib/use-calm.ts";
 import { useLiquidColour } from "@/lib/use-liquid-colour.ts";
 import { useLive } from "@/lib/use-live.ts";
 import own from "@/snippets/own.ts?snippet";
@@ -10,6 +11,7 @@ import type { Pouring } from "@/stage/acts/pouring.ts";
 import { CodePanel } from "./code-panel.tsx";
 import { LiquidPicker } from "./liquid-picker.tsx";
 import { LiveNumber } from "./live-number.tsx";
+import { NoGlass } from "./no-glass.tsx";
 import { Button } from "./ui/button.tsx";
 import { Figure } from "./ui/figure.tsx";
 import { ScaleSlider } from "./ui/scale-slider.tsx";
@@ -42,6 +44,12 @@ function PourBench({ choice }: { choice: ReactNode }) {
   const [act, setAct] = useState<Pouring>(), colour = fillOf(useLiquid(), useTheme());
   const tilt = useLive(act, (now) => Math.round(now.tilt * DEGREES), 18), early = useLive(act, (now) => Math.round(now.early * DEGREES), 39);
   const volume = useLive(act, ({ beaker }) => Math.round(beaker.volume), 150);
+  const calm = useCalm(), [asked, setAsked] = useState(false);
+  const play = () => {
+    setAsked(true);
+    act?.hold(false);
+    act?.fill();
+  };
   useLiquidColour(act);
   return (
     <div className="grid gap-4">
@@ -59,7 +67,9 @@ function PourBench({ choice }: { choice: ReactNode }) {
             <Figure caption="mL together"><LiveNumber act={act} read={({ beaker, flask }) => beaker.volume + flask.volume} digits={1} start={150} /></Figure>
           </div>
           <LiquidPicker />
-          <Button kind="line" size="s" className="w-fit" onClick={() => act?.fill()}>Fill it again</Button>
+          {calm && !asked && <p className="text-soft">Motion is off. Press play to see it pour.</p>}
+          <Button kind="line" size="s" className="w-fit" onClick={play}>{calm && !asked ? "Play" : "Fill it again"}</Button>
+          <NoGlass />
         </>}
       />
       <CodePanel tabs={{ "Three.js": pouring, React: react, "Your own shape": own }} values={{ VOLUME: String(volume), TILT: (tilt / DEGREES).toFixed(2), COLOUR: colour }} />
@@ -68,18 +78,18 @@ function PourBench({ choice }: { choice: ReactNode }) {
 }
 
 const TIPS = {
-  burette: { label: "Tap", from: "mL in the burette", to: "mL in the flask", still: "titrating" },
-  pipette: { label: "Release", from: "mL in the pipette", to: "mL in the beaker", still: "releasing" },
+  burette: { label: "Tap", from: "mL in the burette", to: "mL in the flask" },
+  pipette: { label: "Release", from: "mL in the pipette", to: "mL in the beaker" },
 };
 
 function DripBench({ kind, choice }: { kind: "burette" | "pipette"; choice: ReactNode }) {
-  const [act, setAct] = useState<Dripping>(), open = useLive(act, (now) => Math.round(now.open * 100), 0), { label, from, to, still } = TIPS[kind];
+  const [act, setAct] = useState<Dripping>(), open = useLive(act, (now) => Math.round(now.open * 100), 0), { label, from, to } = TIPS[kind];
   useLiquidColour(act);
   return (
     <Bench
       stage={
         <View
-          act={async () => new (await import("@/stage/acts/dripping.ts")).Dripping(kind)} onAct={setAct} still={still}
+          act={async () => new (await import("@/stage/acts/dripping.ts")).Dripping(kind)} onAct={setAct} still={kind}
           label={`A ${kind} over a glass.`} className="absolute inset-0"
         />
       }

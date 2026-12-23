@@ -1,8 +1,8 @@
 import { useContext, useEffect, useRef, type HTMLAttributes, type KeyboardEvent, type PointerEvent } from "react";
-import { to } from "@/lib/base.ts";
 import { cn } from "@/lib/cn.ts";
 import type { Act } from "@/stage/act.ts";
 import { StageContext } from "@/stage/open-stage.ts";
+import { Still } from "./still.tsx";
 
 /** How far the mouse alone looks round the items, and a drag over the height of the view, in radians. */
 const GLANCE = 0.22;
@@ -12,7 +12,7 @@ const KEYS: Record<string, [yaw: number, pitch: number]> = { ArrowLeft: [0.2, 0]
 interface Props<A extends Act> {
   /** Loads the act. It runs once, when the view comes near the screen. */
   act: () => Promise<A>;
-  /** Name of the picture in `public/stills` that shows until the act plays, and always without WebGL. */
+  /** Name of the still that shows until the act plays, and always without WebGL. */
   still: string;
   /** What the picture shows, for people who cannot see it. */
   label: string;
@@ -45,14 +45,11 @@ export function View<A extends Act>({ act: load, still, label, turns, className,
 
   return (
     <div
-      ref={box} aria-label={turns ? `${label} Turn it with the arrow keys.` : label}
+      ref={box} data-still={still} aria-label={turns ? `${label} Turn it with the arrow keys.` : label}
       className={cn("group/view relative", className)}
       {...(turns ? turning(act) : glancing(act))}
     >
-      <img
-        src={to(`stills/${still}.webp`)} alt="" loading="lazy" decoding="async"
-        className="absolute inset-0 size-full object-contain transition-opacity duration-500 group-data-live/view:opacity-0"
-      />
+      <Still name={still} className="transition-opacity duration-500 group-data-live/view:opacity-0" />
     </div>
   );
 }

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build && vite build --ssr src/entry-server.tsx --outDir .ssr && node scripts/prerender.mjs",
     "preview": "vite preview",
-    "posters": "node scripts/posters.mjs",
+    "stills": "node scripts/stills.mjs",
     "typecheck": "tsc"
   },
   "dependencies": {
