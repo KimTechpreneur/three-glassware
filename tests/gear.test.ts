@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Mesh, Vector3, type BufferGeometry, type MeshStandardMaterial, type Object3D } from "three";
-import { Burette, ConicalFlask, Stand, TestTube, TestTubeRack } from "../src/index.ts";
+import { Box3, Mesh, Vector3, type BufferGeometry, type MeshStandardMaterial, type Object3D } from "three";
+import { BunsenBurner, Burette, ConicalFlask, Stand, TestTube, TestTubeRack, Tripod } from "../src/index.ts";
 import { CORK } from "../src/gear/parts.ts";
 
 const near = (got: number, want: number, within = 1e-6) => assert.ok(Math.abs(got - want) <= within, `${got} is not ${want}`);
@@ -27,6 +27,14 @@ function gap(item: Object3D, material: MeshStandardMaterial) {
   }
   return least;
 }
+
+test("gear stands on the bench, and carries things on its top", () => {
+  for (const gear of [new Stand(), new TestTubeRack(), new Tripod(), new BunsenBurner()]) near(new Box3().setFromObject(gear).min.y, 0, 2e-4);
+  const tripod = new Tripod(), flask = new ConicalFlask();
+  tripod.hold(flask);
+  near(place(flask).y, tripod.top);
+  near(new Box3().setFromObject(new Tripod()).max.y, tripod.top);
+});
 
 test("a stand holds an item at a height, wherever the stand is", () => {
   const stand = new Stand(), burette = new Burette();
@@ -102,4 +110,21 @@ test("a rack has room for its tubes, and stands them in its hollows", () => {
       assert.ok(room > rim, `a rim of ${rim} in a hole of ${room}`);
     }
   }
+});
+
+test("a burner says where its flame stands, and keeps the gas between off and full", () => {
+  const burner = new BunsenBurner();
+  burner.position.set(1, 0.5, 0);
+  near(burner.flame.x, 1);
+  near(burner.flame.y, 0.655);
+  near(new Box3().setFromObject(burner).max.y, burner.flame.y);
+  burner.gas = 3;
+  assert.equal(burner.gas, 1);
+  assert.equal(burner.clone().gas, 1);
+  burner.gas = -1;
+  assert.equal(burner.gas, 0);
+});
+
+test("a burner fits under a tripod", () => {
+  assert.ok(new BunsenBurner().flame.y + 0.03 < new Tripod().top);
 });

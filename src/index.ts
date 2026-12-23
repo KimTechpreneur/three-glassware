@@ -4,6 +4,7 @@ export * from "./chemistry/index.ts";
 export { ConicalFlask } from "./conical-flask.ts";
 export { Dropper } from "./dropper.ts";
 export { Funnel } from "./funnel.ts";
+export { BunsenBurner } from "./gear/bunsen-burner.ts";
 export { Stand, type Clamp } from "./gear/stand.ts";
 export { TestTubeRack } from "./gear/test-tube-rack.ts";
 export { Tripod } from "./gear/tripod.ts";

@@ -1,10 +1,13 @@
-import { ExtrudeGeometry, Mesh, MeshStandardMaterial, Path, Shape, Vector2, type Material } from "three";
+import { ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Path, Shape, Vector2, type Material } from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { WHITE } from "../materials.ts";
 import { outline, type Corner } from "../outline.ts";
 import { solid } from "../shapes.ts";
 
 export const STEEL = new MeshStandardMaterial({ color: "#c5cad2", metalness: 1, roughness: 0.3 });
 export const IRON = new MeshStandardMaterial({ color: "#48525f", metalness: 0.3, roughness: 0.48 });
+export const BRASS = new MeshStandardMaterial({ color: "#cdb27a", metalness: 1, roughness: 0.32 });
+export const BLACK = new MeshStandardMaterial({ color: "#22262d", roughness: 0.5 });
 export const CORK = new MeshStandardMaterial({ color: "#a07f5c", roughness: 0.95 });
 
 /** A sheet `tall` metres thick that lies on the bench, with soft edges. The shape is seen from above, with its y axis pointing back. */
@@ -32,6 +35,25 @@ export const slab = (width: number, deep: number, round: number) => {
 };
 
 export const hole = (x: number, y: number, radius: number) => new Path().absarc(x, y, radius, 0, Math.PI * 2, true);
+
+/** Part of a flat ring, from one angle to another. All the way round without them. */
+export function ring(inner: number, outer: number, from = 0, to = Math.PI * 2) {
+  const shape = new Shape().absarc(0, 0, outer, from, to, false) as Shape;
+  if (to - from < Math.PI * 2) shape.absarc(0, 0, inner, to, from, true);
+  else shape.holes.push(hole(0, 0, inner));
+  return shape;
+}
+
+/** A knob on the y axis, `radius` metres wide to each side, with a white line that points back. */
+export function knob(radius: number, tall: number) {
+  const lobes = 12, rim = Array.from({ length: lobes * 8 }, (_, i) => {
+    const turn = (i / (lobes * 8)) * Math.PI * 2, r = radius * (0.955 + 0.045 * Math.sqrt(Math.abs(Math.sin((turn * lobes) / 2))));
+    return new Vector2(r * Math.cos(turn), r * Math.sin(turn));
+  });
+  const line = cut(slab(radius * 0.2, radius * 0.7, radius * 0.08), tall * 0.05, WHITE, tall * 0.01);
+  line.position.set(0, tall * 0.98, -radius * 0.55);
+  return new Group().add(cut(new Shape(rim), tall, BLACK, radius * 0.09), line);
+}
 
 /** A round steel bar along the y axis. */
 export const bar = (radius: number, from: number, to: number) => solid([[0, from], [radius, from, 0.0008], [radius, to, 0.0008], [0, to]], STEEL);
