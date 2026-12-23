@@ -7,7 +7,7 @@ import { VesselEffect } from "./effect.ts";
 import { INSIDE } from "./inside.ts";
 import { noise } from "./noise.ts";
 import { Plume } from "./plume.ts";
-import { HAZE, shaded } from "./shader.ts";
+import { HAZE, HAZE_LIGHT, shaded } from "./shader.ts";
 
 /** The liquid above the bed is worked out in this many level layers. */
 const LAYERS = 24;
@@ -34,6 +34,7 @@ const look = (uniforms: Record<string, IUniform>) => shaded("precipitate", unifo
     vNear = position;
     gl_Position = projectionMatrix * mvPosition;`,
 }, {
+  ...HAZE_LIGHT,
   head: `${HAZE}${INSIDE}
     uniform float uLoose[${LAYERS}], uBed, uPile, uHides, uMurky, uSpread, uTime;
     uniform vec3 uRest, uTint;

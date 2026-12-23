@@ -30,6 +30,14 @@ export const HAZE = /* glsl */ `
   vec3 dulled(vec3 color) { return color * (1.0 - 0.5 * min(color.r, min(color.g, color.b))); }
 `;
 
+/** Older versions of Three.js add the light of the environment along with the shine, which a haze leaves out. */
+export const HAZE_LIGHT = {
+  "#include <lights_fragment_maps>": `
+    #ifdef USE_ENVMAP
+      irradiance += getIBLIrradiance(geometryNormal);
+    #endif`,
+};
+
 /** GLSL for how much of a thin shell lies between two samples, from the distances to it there in thicknesses. Exact however thin the shell is. */
 export const SHELL = /* glsl */ `
   float shell(float from, float to, float stride) {

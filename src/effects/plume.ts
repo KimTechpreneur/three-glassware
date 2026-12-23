@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Vessel } from "../vessel.ts";
 import { VesselEffect } from "./effect.ts";
 import { INSIDE, LAID } from "./inside.ts";
-import { HAZE, IN_LIQUID, shaded } from "./shader.ts";
+import { HAZE, HAZE_LIGHT, IN_LIQUID, shaded } from "./shader.ts";
 
 /** The most plumes at once, how long each is drawn, and the shortest time between two, in seconds. */
 const PLUMES = 9;
@@ -105,6 +105,7 @@ const look = (uniforms: Record<string, IUniform>) => shaded("plume", uniforms, {
     vDye = vec4(aDye.rgb, shown * smoothstep(0.0, 0.0025, uSurface - dot(inner, uFace)));
     vSheet = uv;`,
 }, {
+  ...HAZE_LIGHT,
   head: `${HAZE}
     varying vec4 vDye;
     varying vec3 vFacing;
