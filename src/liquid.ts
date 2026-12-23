@@ -70,9 +70,10 @@ const TRACE = /* glsl */ `
       s = sqrt(s);
       float t = B > 0.0 ? -C / (B + s) : (s - B) / A;
       vec3 p = o + d * t;
-      if (t > 1e-6 && t < far && p.y > a.y - 2e-6 && p.y < b.y + 2e-6) { far = t; n = facing(p, mix(uLean[i].x, uLean[i].y, (p.y - a.y) / (b.y - a.y))); }
+      // Pieces overlap by a hair, and a ray may leave where it starts. Otherwise some would slip out between two pieces.
+      if (t > -2e-5 && t < far && p.y > a.y - 2e-5 && p.y < b.y + 2e-5) { far = t; n = facing(p, mix(uLean[i].x, uLean[i].y, (p.y - a.y) / (b.y - a.y))); }
     }
-    return far;
+    return max(far, 0.0);
   }
 
   // The same, but stopping at the surface too.
