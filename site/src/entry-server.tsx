@@ -6,8 +6,21 @@ import { ROUTES, type Route } from "./routes.ts";
 
 const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
 
-/** The picture of the first screen has to be there with the first words. Its theme is known before the page is. */
-const FIRST = `<script>document.head.insertAdjacentHTML("beforeend", \`<link rel="preload" as="image" fetchpriority="high" href="${to("stills/first")}\${matchMedia("${BESIDE}").matches ? "-wide" : ""}-\${document.documentElement.dataset.theme}.webp">\`);</script>`;
+/** The first screen shows with its glass before the browser lays out the rest of the page, unless it has to start further down. */
+const FIRST = `<script>
+      {
+        const { dataset } = document.documentElement, size = matchMedia("${BESIDE}").matches ? "-wide" : "", href = \`${to("stills/first")}\${size}-\${dataset.theme}.webp\`;
+        document.head.append(Object.assign(document.createElement("link"), { rel: "preload", as: "image", fetchPriority: "high", href }));
+        if (!location.hash && performance.getEntriesByType("navigation")[0]?.type === "navigate") {
+          dataset.brief = "";
+          addEventListener("load", function show({ target }) {
+            if (target !== document && target.localName !== "img") return;
+            removeEventListener("load", show, true);
+            requestAnimationFrame(() => setTimeout(() => delete dataset.brief));
+          }, true);
+        }
+      }
+    </script>`;
 
 const head = ({ path, title, description, hidden }: Route) => `<title>${escape(title)}</title>
     <meta name="description" content="${escape(description)}">

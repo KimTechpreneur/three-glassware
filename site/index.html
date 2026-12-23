@@ -13,11 +13,6 @@
         dataset.theme = theme ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
         dataset.liquid = liquid ?? "pink";
         dataset.room = room ?? "studio";
-        // The first screen shows before the browser lays out the rest of the page, unless it has to start further down.
-        if (!location.hash && performance.getEntriesByType("navigation")[0]?.type === "navigate") {
-          dataset.brief = "";
-          requestAnimationFrame(() => setTimeout(() => delete dataset.brief));
-        }
       }
     </script>
     <!--head-->
