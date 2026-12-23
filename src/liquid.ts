@@ -226,11 +226,11 @@ const FLOWING = /* glsl */ `
 export class Liquid {
   readonly faces: Faces;
   readonly color = new Color("#f4f7fc");
-  /** Where the surface is, and the colour under it. Until there is liquid, it is far below everything. */
-  readonly surface = { uPoint: { value: new Vector3(0, NOWHERE, 0) }, uNormal: { value: new Vector3(0, 1, 0) }, uUnit: { value: 1 }, uLiquid: { value: this.color } };
+  /** Where the surface is, and what is under it. Until there is liquid, it is far below everything. */
+  readonly surface = { uPoint: { value: new Vector3(0, NOWHERE, 0) }, uNormal: { value: new Vector3(0, 1, 0) }, uUnit: { value: 1 }, uWidth: { value: 1 }, uLiquid: { value: this.color } };
   private readonly uniforms = {
     ...this.surface,
-    uOutline: { value: [] as Vector2[] }, uLean: { value: [] as Vector2[] }, uPoints: { value: 0 }, uWidth: { value: 1 }, uRipple: { value: new Vector2() },
+    uOutline: { value: [] as Vector2[] }, uLean: { value: [] as Vector2[] }, uPoints: { value: 0 }, uRipple: { value: new Vector2() },
     uLens: { value: 0 }, uCloud: { value: 0 },
   };
 
