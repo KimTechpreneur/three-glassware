@@ -4,10 +4,13 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 
 ## 0.1.0, not released yet
 
-The first version.
-
-- `Beaker`, `ConicalFlask`, `Burette` and `Pipette`, in real sizes, with a scale or a capacity printed on the glass
-- `volume` in mL, with the right height for the shape at any tilt
-- `Pour`, which carries liquid as a stream or as drops of 0.05 mL, and mixes colours by volume
-- `tip`, which leans a vessel over its lip
+- 14 items in real sizes, from a 1.5 mL dropper to a 2 litre round bottom flask, with marks in mL
 - `OpenVessel`, for glassware from your own outlines
+- `volume`, with the right height for the shape at any tilt
+- `Pour`, which carries liquid as a stream or as drops, and counts what misses in `spilled`
+- `update`, which lets the surface swing when a vessel moves
+- `Solution` and `contents`, for pH, indicators, solids and gas from what is dissolved
+- `studio` light for glass and `Shade` for the bench, with coloured light through the liquid
+- Components for React Three Fiber in `three-glassware/react`
+
+<!-- GAP: dragging, effects and gear get a line each when they are finished. -->
