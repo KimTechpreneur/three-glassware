@@ -96,6 +96,12 @@ test("a shade stays on the bench under its vessel and fades as the vessel is lif
   assert.ok(lifted.strength < 0.05);
 });
 
+test("light is gathered behind a tall glass and not behind a flat dish", () => {
+  const tall = (vessel: Beaker | PetriDish) => new Shade(vessel).material.uniforms.uTall.value;
+  assert.equal(tall(new Beaker()), 1);
+  assert.equal(tall(new PetriDish()), 0);
+});
+
 test("a shade goes away with its vessel", () => {
   const beaker = new Beaker(), shade = new Shade(beaker), scene = new Scene();
   scene.add(beaker, shade);
