@@ -4,6 +4,8 @@ Lab glassware for Three.js that knows how much it holds: set a volume in mL and 
 
 ![A tipped beaker pours into a conical flask](docs/demo.png)
 
+[Pour it yourself in your browser](https://kimtechpreneur.github.io/three-glassware/)
+
 ## Install
 
 ```
@@ -59,6 +61,16 @@ Everything is life size. One unit is one metre, and 1 mL is the same as 1 cm³.
 `new Beaker()` holds 250 mL and `new Beaker(600)` holds 600. [Items](docs/items.md) lists every size and control.
 
 There is equipment to go with it: `Stand` with its clamps, `TestTubeRack`, `Tripod`, `BunsenBurner` and `Hotplate`. And there are effects: `Bubbles`, `Steam`, `Flame`, `Plume` and `Precipitate`.
+
+## Ready scenes
+
+A React project that uses [shadcn/ui](https://ui.shadcn.com) can add a finished scene with one command, for example a titration:
+
+```
+npx shadcn@latest add https://kimtechpreneur.github.io/three-glassware/r/titration.json
+```
+
+There are four: `pouring-beaker`, `titration`, `boiling-flask` and `glassware-shelf`. All but the titration take the colours of your theme.
 
 ## Guides
 
