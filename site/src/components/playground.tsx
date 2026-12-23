@@ -81,7 +81,10 @@ function PourBench({ intro }: { intro: ReactNode }) {
         </div>
         <LiquidPicker />
         {calm && !asked && <p className="text-soft">Motion is off. Press play to see it pour.</p>}
-        <Button kind="line" size="s" className="w-fit" onClick={play}>{calm && !asked ? "Play" : "Fill it again"}</Button>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <Button kind="line" size="s" onClick={play}>{calm && !asked ? "Play" : "Fill it again"}</Button>
+          <GuideLinks guides={[GUIDES.dragging]} />
+        </div>
         <NoGlass />
       </>}
       code={
@@ -91,7 +94,7 @@ function PourBench({ intro }: { intro: ReactNode }) {
             <p className="mt-3 max-w-[27.5rem] text-soft">These are your numbers. Copy the code into a scene that has an environment, because glass needs something to reflect.</p>
           </div>
           <CodePanel className="mt-6" tabs={{ "Three.js": pouring, React: react }} values={{ VOLUME: String(volume), TILT: (tilt / DEGREES).toFixed(2), COLOUR: colour, LEFT: left, HIGH: high }} />
-          <div className="past mt-5"><GuideLinks guides={[GUIDES.start, GUIDES.dragging]} /></div>
+          <p className="past mt-5"><a href={GUIDES.start.href} className="font-medium underline decoration-line underline-offset-4 hover:decoration-ink">New to Three.js? Start with a whole page to copy</a></p>
         </div>
       }
     />

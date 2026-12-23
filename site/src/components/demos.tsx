@@ -79,7 +79,7 @@ export function Mix({ className }: { className?: string }) {
   useEffect(() => act?.mix(BLUE, YELLOW, yellow), [act, yellow]);
   return (
     <Cell
-      className={className} title="Yellow and blue make green" line={`${yellow}\u00a0mL of yellow in 75\u00a0mL of blue. Both let green light through.`}
+      className={className} title="Colours mix as light does" line="Yellow and blue give green. Water thins a colour out."
       stage={<View act={mixing} onAct={setAct} still="mix" label="A beaker of green liquid." className="absolute inset-0" />}
     >
       <Slider label="Yellow" value={yellow} max={75} step={1} format={(volume) => `${volume} mL`} onChange={setYellow} />
