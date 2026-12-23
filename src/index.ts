@@ -23,3 +23,4 @@ export { Bubbles } from "./effects/bubbles.ts";
 export { Plume } from "./effects/plume.ts";
 export { Precipitate } from "./effects/precipitate.ts";
 export { Flame } from "./effects/flame.ts";
+export { Steam } from "./effects/steam.ts";

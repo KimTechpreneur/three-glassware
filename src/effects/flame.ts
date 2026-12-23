@@ -1,6 +1,7 @@
 import { BackSide, CylinderGeometry, ShaderMaterial, Sphere, Vector2, Vector3 } from "three";
 import { Effect } from "./effect.ts";
 import { noise } from "./noise.ts";
+import { SHELL } from "./shader.ts";
 
 /** The room the flame can fill, in radii of the barrel. It is wider when something above makes it spread. */
 const REACH = 2.6;
@@ -58,11 +59,7 @@ const FRAGMENT = /* glsl */ `
     return Spot(at.y < tip ? (away - side) * 0.96 : length(vec2(away, at.y - tip)), edge, away, up);
   }
 
-  // Light of a thin shell between two samples, from the distances to it there. Exact however thin the shell is.
-  float shell(float from, float to, float stride) {
-    float change = to - from, still = tanh(0.5 * (from + to));
-    return abs(change) < 0.02 ? stride * (1.0 - still * still) : stride * (tanh(to) - tanh(from)) / change;
-  }
+  ${SHELL}
 
   void main() {
     #include <logdepthbuf_fragment>

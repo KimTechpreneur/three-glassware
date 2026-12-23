@@ -29,3 +29,10 @@ export const HAZE = /* glsl */ `
   // Something white shades itself, or it would vanish on a white ground.
   vec3 dulled(vec3 color) { return color * (1.0 - 0.5 * min(color.r, min(color.g, color.b))); }
 `;
+
+/** GLSL for how much of a thin shell lies between two samples, from the distances to it there in thicknesses. Exact however thin the shell is. */
+export const SHELL = /* glsl */ `
+  float shell(float from, float to, float stride) {
+    float change = to - from, still = tanh(0.5 * (from + to));
+    return abs(change) < 0.02 ? stride * (1.0 - still * still) : stride * (tanh(to) - tanh(from)) / change;
+  }`;

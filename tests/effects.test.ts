@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Color, Group, Vector3, type InterleavedBufferAttribute, type InstancedBufferGeometry } from "three";
-import { Beaker, Bubbles, Burette, ConicalFlask, Flame, Plume, Precipitate, Solution, type Vessel } from "../src/index.ts";
+import { Beaker, Bubbles, Burette, ConicalFlask, Flame, Plume, Precipitate, RoundBottomFlask, Solution, Steam, type Vessel } from "../src/index.ts";
 import type { Inside } from "../src/effects/inside.ts";
 import { levelOf, radiusAt } from "../src/volume.ts";
 
@@ -214,4 +214,36 @@ test("a flame stands upright on a tipped burner, at its size", () => {
   burner.updateMatrixWorld();
   const mouth = burner.localToWorld(new Vector3(0, 0.1, 0));
   assert.ok(new Vector3(0, 0.01, 0).applyMatrix4(flame.matrixWorld).distanceTo(mouth.setY(mouth.y + 0.03)) < 1e-9);
+});
+
+test("steam needs a hot liquid, and fades when it cools", () => {
+  const flask = new RoundBottomFlask(), steam = new Steam(flask), wait = (seconds: number) => {
+    for (let i = 0; i < seconds * 60; i++) steam.update(1 / 60);
+    return steam["uniforms"].uSteam.value;
+  };
+  wait(0.1);
+  assert.ok(!steam.visible);
+  steam.rate = 1;
+  assert.equal(wait(1), 0);
+  assert.ok(!steam.visible);
+  half(flask);
+  assert.ok(wait(4) > 0.95);
+  steam.rate = 0;
+  assert.ok(wait(0.1) > 0.5 && steam.visible);
+  wait(4);
+  assert.ok(!steam.visible);
+});
+
+test("steam rises straight up from the high side of a tipped mouth", () => {
+  const flask = half(new RoundBottomFlask()), steam = new Steam(flask);
+  flask.rotation.z = 0.8;
+  flask.position.set(1, 2, 3);
+  flask.scale.setScalar(2);
+  steam.updateMatrixWorld();
+  const mouth = flask.getMouth(new Vector3()), { uStart, uTip } = steam["uniforms"];
+  assert.ok(new Vector3(0, 0.01, 0).applyMatrix4(steam.matrixWorld).distanceTo(mouth.clone().setY(mouth.y + 0.02)) < 1e-9);
+  // The mouth faces -x, so its high side is towards +x.
+  assert.ok(uStart.value.x > 0.001 && uStart.value.y > 0.001);
+  const up = uStart.value.clone().applyMatrix3(uTip.value);
+  assert.ok(Math.abs(up.y) < 1e-9, "the start lies in the plane of the mouth");
 });
