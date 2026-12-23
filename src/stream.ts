@@ -99,6 +99,8 @@ export class Stream extends Group {
     this.skin.geometry.setAttribute("position", this.points).setAttribute("normal", this.normals).setIndex(index);
     this.beads.instanceMatrix.setUsage(DynamicDrawUsage);
     this.skin.frustumCulled = this.beads.frustumCulled = false;
+    // Until the first `draw`, the beads would all be huge.
+    this.skin.visible = this.beads.visible = false;
     this.add(this.skin, this.beads);
   }
 

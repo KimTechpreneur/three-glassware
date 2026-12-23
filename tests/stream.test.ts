@@ -124,3 +124,15 @@ test("a splash never leaves the vessel", () => {
     for (const point of seen) assert.ok(beaker.catches(point) && point.y < beaker.brim, `${point.toArray()} at ${volume} cm³`);
   }
 });
+
+test("a pour draws nothing until liquid leaves", () => {
+  const pour = new Pour(new Beaker(), new ConicalFlask());
+  const drawn = () => {
+    let meshes = 0;
+    pour.traverseVisible((part) => { if (part instanceof Mesh) meshes++; });
+    return meshes;
+  };
+  assert.equal(drawn(), 0);
+  pour.update(1 / 60);
+  assert.equal(drawn(), 0);
+});
