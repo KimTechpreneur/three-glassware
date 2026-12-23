@@ -3,6 +3,7 @@ import { Dialog } from "radix-ui";
 import type { ReactNode } from "react";
 import { INSTALL } from "@/content/commands.ts";
 import { ITEMS } from "@/content/items.ts";
+import { range } from "@/content/sizes.ts";
 import { LIQUIDS, type Liquid } from "@/content/liquids.ts";
 import { GUIDES, REPO, to } from "@/lib/base.ts";
 import { setLook, useTheme } from "@/lib/look.ts";
@@ -43,7 +44,7 @@ export default function CommandMenu({ open, onOpenChange }: { open: boolean; onO
             <Command.List className="max-h-[min(26rem,60vh)] overflow-y-auto overscroll-contain p-2">
               <Command.Empty className="px-3 py-10 text-center text-soft">Nothing by that name. Try beaker, titration or phones.</Command.Empty>
               <Command.Group heading="Items" className={group}>
-                {ITEMS.map(({ slug, title, marked }) => <Entry key={slug} aside={`${marked}\u00a0mL`} onSelect={go(to(`items/${slug}/`))}>{title}</Entry>)}
+                {ITEMS.map(({ slug, name, title }) => <Entry key={slug} aside={range(name)} onSelect={go(to(`items/${slug}/`))}>{title}</Entry>)}
               </Command.Group>
               <Command.Group heading="Read" className={group}>
                 <Entry onSelect={go(GUIDES)}>Guides</Entry>

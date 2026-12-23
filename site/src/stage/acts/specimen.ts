@@ -1,62 +1,75 @@
 import { Vector3 } from "three";
-import { Beaker, OpenVessel, type Pour, type Burette, type Pipette, type Vessel } from "three-glassware";
+import { Beaker, OpenVessel, type Burette, type Dropper, type ReagentBottle, type Vessel } from "three-glassware";
 import { Act } from "../act.ts";
 import { Bench } from "../bench.ts";
 import { join, pourAngle } from "../pouring.ts";
 import { Spring } from "../spring.ts";
 import { Wall } from "../wall.ts";
 
-/** The part of an item to show, in metres, and whether there is a lit wall behind it. */
-export interface SpecimenView { height: number; y: number; lamp?: boolean }
+/** The part of an item to show: the height of the picture and of its middle, in metres, and how far the camera looks down, in radians. */
+export interface SpecimenView { height: number; y: number; pitch?: number }
+
+/** An item as it is sold, in mL or in mm across. */
+export type Sized = Vessel & { readonly size: number };
 
 const Z = new Vector3(0, 0, 1);
 
 /** One item on its own. It fills, tips and drips as the page asks. */
 export class Specimen extends Act {
-  readonly vessel: Vessel;
+  vessel!: Sized;
   private readonly share = new Spring(0.5, 4);
   private readonly tilt = new Spring(0, 7);
-  private readonly marked: number;
-  private readonly middle: Vector3;
+  private readonly middle = new Vector3();
+  private readonly wall?: Wall;
+  private full = 0;
   /** Catches what falls, out of sight, so a drop has somewhere to go. */
-  private readonly pour?: Pour;
+  private pour?: ReturnType<typeof join>;
 
-  /** `marked` is what the item is marked to, in mL. */
-  constructor(vessel: Vessel, marked: number, view: SpecimenView) {
+  /** `full` is the volume that it can be filled to, in mL. `lamp` puts a lit wall behind it. */
+  constructor(vessel: Sized, full: number, view: SpecimenView, lamp = false) {
     super();
-    this.vessel = vessel;
-    this.marked = marked;
-    this.middle = new Vector3(0, view.y, 0);
-    this.scene.add(vessel);
-    this.cut({ y: view.y, height: view.height, ...(vessel instanceof OpenVessel ? {} : { pitch: 0, yaw: 0 }) });
-    if (vessel instanceof OpenVessel) {
-      this.scene.add(new Bench(0.42, vessel));
-    } else {
-      const below = new Beaker();
-      below.position.y = -view.height;
-      this.pour = join(vessel, below);
-      this.scene.add(this.pour);
-    }
-    if (view.lamp) {
-      const wall = new Wall();
-      wall.uniforms.pool.value.set(Math.min(0.02, view.height * 0.12), view.y + view.height * 0.08);
-      wall.uniforms.reach.value = view.height / 0.14;
-      wall.uniforms.edge.value = 0.9;
-      this.scene.add(wall);
-    }
-    this.level();
+    if (lamp) this.wall = new Wall();
+    this.put(vessel, full, view);
+    this.settle();
   }
 
-  /** What the marks say it holds, in mL. */
-  get volume() { return "reading" in this.vessel ? this.marked - (this.vessel as Burette).reading : this.vessel.volume; }
+  /** Takes another item, and glides to its size. */
+  put(vessel: Sized, full: number, { height, y, pitch = 0.1 }: SpecimenView) {
+    const { scene, middle, wall } = this, tips = vessel instanceof OpenVessel;
+    this.empty();
+    this.vessel = vessel;
+    this.full = full;
+    this.pour = undefined;
+    middle.y = y;
+    scene.add(vessel);
+    if (tips) scene.add(new Bench(Math.max(0.42, height * 2), vessel));
+    else {
+      const below = new Beaker(1000);
+      below.position.y = y - height / 2 - 0.2;
+      this.open = 0;
+      this.pour = join(vessel, below);
+      scene.add(this.pour);
+    }
+    if (wall) {
+      wall.uniforms.pool.value.set(Math.min(0.02, height * 0.12), y + height * 0.08);
+      wall.uniforms.reach.value = height / 0.14;
+      wall.uniforms.edge.value = 0.9;
+      scene.add(wall);
+    }
+    this.level();
+    this.direct(tips ? { y, height, pitch } : { y, height, pitch: 0, yaw: 0 });
+  }
+
+  /** What it holds, in mL. A burette counts what lies above its last line. */
+  get volume() { return "reading" in this.vessel ? this.full - (this.vessel as Burette).reading : this.vessel.volume; }
 
   /** The furthest it can be tipped without pouring, in radians. */
   get steepest() { return this.vessel instanceof OpenVessel ? pourAngle(this.vessel) : 0; }
 
-  /** Glides to a share of what it is marked to, from 0 to 1. */
+  /** Glides to a share of what it can be filled to, from 0 to 1. */
   fill(share: number) {
     // It may have dripped since the last time.
-    this.share.jump(this.volume / this.marked);
+    this.share.jump(this.volume / this.full);
     this.share.goal = share;
     this.wake();
   }
@@ -67,9 +80,15 @@ export class Specimen extends Act {
     this.wake();
   }
 
-  /** Opens the tap of a burette or the filler of a pipette, from 0 to 1. */
+  /** Opens its tap or squeezes it, from 0 to 1. */
   set open(share: number) {
-    if (!(this.vessel instanceof OpenVessel)) (this.vessel as Burette | Pipette).open = share;
+    if ("open" in this.vessel) (this.vessel as Dropper).open = share;
+    this.wake();
+  }
+
+  /** Puts its stopper or its lid on. */
+  set closed(on: boolean) {
+    if ("closed" in this.vessel) (this.vessel as ReagentBottle).closed = on;
     this.wake();
   }
 
@@ -85,19 +104,19 @@ export class Specimen extends Act {
   }
 
   protected play(seconds: number) {
-    const { vessel, middle } = this, filling = this.share.step(seconds), turning = this.tilt.step(seconds);
+    const { vessel, middle, pour } = this, filling = this.share.step(seconds), turning = this.tilt.step(seconds);
     if (filling) this.level();
-    this.pour?.update(seconds);
+    pour?.update(seconds);
     vessel.rotation.z = this.tilt.value;
     vessel.position.copy(middle).applyAxisAngle(Z, this.tilt.value).negate().add(middle);
     vessel.position.y += Math.sin(this.tilt.value) * 0.03;
-    return filling || turning || (!!this.pour && vessel.outflow > 0);
+    return filling || turning || (!!pour && (vessel.outflow > 0 || pour.inFlight > 0));
   }
 
-  /** Brings the liquid to the mark for `share`. */
+  /** Brings the liquid to the height for `share`. */
   private level() {
-    const volume = this.marked * this.share.value;
-    if ("reading" in this.vessel) (this.vessel as Burette).reading = this.marked - volume;
+    const volume = this.full * this.share.value;
+    if ("reading" in this.vessel) (this.vessel as Burette).reading = this.full - volume;
     else this.vessel.volume = volume;
   }
 }

@@ -1,5 +1,5 @@
 import { to } from "@/lib/base.ts";
-import { cn } from "@/lib/cn.ts";
+import { cn } from "@/lib/utils.ts";
 
 const THEMES = ["light", "dark"] as const;
 

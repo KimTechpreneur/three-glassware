@@ -1,7 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
 import type { ComponentProps } from "react";
-import { cn } from "@/lib/cn.ts";
+import { cn } from "@/lib/utils.ts";
 
 const look = cva(
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-m font-semibold whitespace-nowrap transition select-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-[1.125em]",

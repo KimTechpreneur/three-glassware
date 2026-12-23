@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { addScene, RUNNERS, type Runner } from "@/content/commands.ts";
 import { SCENES } from "@/content/scenes.ts";
-import { cn } from "@/lib/cn.ts";
+import { cn } from "@/lib/utils.ts";
 import { CommandLine } from "./ui/command-line.tsx";
 import { Segmented } from "./ui/segmented.tsx";
 import { Tab, TabList, TabPanel, Tabs } from "./ui/tabs.tsx";

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cn } from "@/lib/cn.ts";
+import { cn } from "@/lib/utils.ts";
 
 /** A grid of cells of different sizes. */
 export const Bento = ({ children, className }: { children: ReactNode; className?: string }) => (

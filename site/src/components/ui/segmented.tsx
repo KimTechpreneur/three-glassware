@@ -1,5 +1,5 @@
 import { ToggleGroup } from "radix-ui";
-import { cn } from "@/lib/cn.ts";
+import { cn } from "@/lib/utils.ts";
 
 interface Props<Choice extends string> {
   choices: Record<Choice, string>;
@@ -22,7 +22,7 @@ export function Segmented<Choice extends string>({ choices, value, onChange, lab
       {Object.entries<string>(choices).map(([choice, name]) => (
         <ToggleGroup.Item
           key={choice} value={choice}
-          className="h-10 rounded-s px-4 text-small font-medium text-soft hover:text-ink data-[state=on]:text-page max-sm:px-3"
+          className="h-10 rounded-s px-4 text-small font-medium text-soft hover:text-ink data-[state=on]:text-page max-md:min-w-9 max-md:px-2.5"
         >
           {name}
         </ToggleGroup.Item>

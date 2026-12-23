@@ -1,6 +1,6 @@
 import { Tabs as Base } from "radix-ui";
 import type { ComponentProps } from "react";
-import { cn } from "@/lib/cn.ts";
+import { cn } from "@/lib/utils.ts";
 
 export const Tabs = Base.Root;
 

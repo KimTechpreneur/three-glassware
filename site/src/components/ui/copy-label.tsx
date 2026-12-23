@@ -1,4 +1,4 @@
-import { cn } from "@/lib/cn.ts";
+import { cn } from "@/lib/utils.ts";
 
 /** "Copy" that turns into "Copied" without changing its width. */
 export function CopyLabel({ copied }: { copied: boolean }) {

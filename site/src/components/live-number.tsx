@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { cn } from "@/lib/cn.ts";
+import { cn } from "@/lib/utils.ts";
 import type { Act } from "@/stage/act.ts";
 
 interface Props<A extends Act> {

@@ -1,5 +1,5 @@
 import { Slider } from "radix-ui";
-import { cn } from "@/lib/cn.ts";
+import { cn } from "@/lib/utils.ts";
 
 const THUMB = 24;
 
@@ -43,7 +43,7 @@ export function ScaleSlider({ label, value, max, step, onChange, line, linesPerN
           return (
             <span key={i} style={at(i * line)} className="absolute top-0 grid -translate-x-1/2 justify-items-center">
               <span className={cn("w-px", numbered ? "h-3.5 bg-ink" : "h-2 bg-soft")} />
-              {numbered && <span className="pt-0.5">{format(i * line)}</span>}
+              {numbered && <span className="pt-0.5">{format(Number((i * line).toFixed(2)))}</span>}
             </span>
           );
         })}

@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { cn } from "@/lib/cn.ts";
+import { cn } from "@/lib/utils.ts";
 import { useCopy } from "@/lib/use-copy.ts";
 import { CopyLabel } from "./copy-label.tsx";
 
