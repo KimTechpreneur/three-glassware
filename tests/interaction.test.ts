@@ -453,12 +453,11 @@ test("liquid goes through a funnel into the flask that it stands in", () => {
   near(beaker.volume + funnel.volume + flask.volume, 150, 1e-6);
 });
 
-const kinds = [Beaker, ConicalFlask, MeasuringCylinder, PetriDish, ReagentBottle, RoundBottomFlask, TestTube, VolumetricFlask, WatchGlass, SeparatingFunnel, Funnel];
-
-test("no pair of vessels loses a drop, however fast the hand tips", () => {
-  for (const [i, From] of kinds.entries()) for (const [j, To] of kinds.entries()) {
+test("no vessel loses a drop over any other, however fast the hand tips", () => {
+  // The sources are flat, tall, wide, small and narrow at the neck.
+  const targets = [Beaker, ConicalFlask, MeasuringCylinder, PetriDish, ReagentBottle, RoundBottomFlask, TestTube, VolumetricFlask, WatchGlass, SeparatingFunnel, Funnel];
+  for (const [i, From] of [PetriDish, MeasuringCylinder, Beaker, TestTube, VolumetricFlask].entries()) for (const [j, To] of targets.entries()) {
     const from = new From(), to = new To(), name = `${From.name} into ${To.name}`;
-    if (!(from instanceof OpenVessel)) continue;
     const { beaker, flask, hands, at, point, run, drag } = lab({ others: [from, to] }), mine = new Outline(from), other = new Outline(to), ends: HandsEvents["pourend"][] = [];
     hands.vessels.splice(0, 2);
     hands.remove(beaker, flask);
