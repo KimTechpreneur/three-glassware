@@ -9,8 +9,11 @@ const SLICES = 64;
 const RINGS = 2 * SLICES + 32;
 const SIDES = 12;
 const BEADS = 96;
-/** Rings that draw a hanging drop. */
+/** Rings that draw a hanging drop, and that close the head of a stream. */
 const HANGING = 16;
+const HEAD = 5;
+/** The turn from one ring to the next, in radians. */
+const TURN = 0.07;
 /**
  * A thread of radius a grows waves at 0.3433√(σ/ρa³) and breaks once they are 13 e-foldings larger, into one drop for every
  * 9.02a of its length (Rayleigh, Weber). This is the time to break, summed over a fall and written in terms of speed.
@@ -46,10 +49,14 @@ interface Slice {
   caught?: boolean;
 }
 
+/** A place on the way of a stream, with half its width and thickness in metres. */
+const newBend = () => ({ at: new Vector3(), way: new Vector3(), age: 0, wide: 0, thick: 0, slice: undefined as Slice | undefined });
+type Bend = ReturnType<typeof newBend>;
+
 /** Hears of everything that arrives below. `speed` is in m/s. */
 type Landed = (volume: number, whole: boolean, caught: boolean, at: Vector3, speed: number) => void;
 
-const at = new Vector3(), way = new Vector3(), across = new Vector3(), mouth = new Vector3(), foot = new Vector3(), now = new Vector3(), pace = new Vector3();
+const at = new Vector3(), way = new Vector3(), across = new Vector3(), mouth = new Vector3(), foot = new Vector3(), lean = new Vector3();
 
 const smooth = (from: number, to: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
@@ -64,8 +71,9 @@ export class Stream extends Group {
   private readonly points = new BufferAttribute(new Float32Array(RINGS * SIDES * 3), 3).setUsage(DynamicDrawUsage);
   private readonly normals = new BufferAttribute(new Float32Array(RINGS * SIDES * 3), 3).setUsage(DynamicDrawUsage);
   private rings = 0;
-  /** The ring that was drawn last. */
-  private readonly last = { at: new Vector3(), way: new Vector3(), age: 0, wide: 0, thick: 0 };
+  /** The stream that is being drawn, from the top down. */
+  private readonly path = Array.from({ length: SLICES + 3 }, newBend);
+  private bends = 0;
   /** The slices in the air are the `length` ones from `first` on, oldest first. They are used again and again. */
   private readonly slices: Slice[] = Array.from({ length: SLICES }, () => (
     { from: new Vector3(), velocity: new Vector3(), age: 0, start: 0, volume: 0, flow: 0, flat: 1, joined: false, breaks: 0, beat: 0, count: 0, caught: undefined }));
@@ -86,6 +94,8 @@ export class Stream extends Group {
   private unit = 1;
   /** Level and square to the flow, so that all rings line up. */
   private readonly side = new Vector3(0, 0, 1);
+  /** The plane of the mouth that a stream leaves, by a point on it and the way out. The slant of the cut there fades over a length. */
+  private readonly cut = { at: new Vector3(), out: new Vector3(), slant: 0, length: 1 };
   private readonly landed: Landed;
 
   constructor(landed: Landed) {
@@ -142,13 +152,14 @@ export class Stream extends Group {
     const made = Math.floor(this.clock / STEP), share = this.pending / made;
     this.clock -= made * STEP;
     for (let i = made; i--;) this.cutSlice(jet, share, this.clock + i * STEP, STEP, caught);
-    const { x, z } = jet.velocity;
-    if (x * x + z * z > 1e-4 * jet.velocity.lengthSq()) this.side.set(z, 0, -x).normalize();
   }
 
   /** Ends the stream. Its tail falls after the rest. */
   stop(jet: Jet) {
-    if (this.pending) this.cutSlice(jet, this.pending, 0, this.clock);
+    if (this.pending) {
+      this.lift(jet);
+      this.cutSlice(jet, this.pending, 0, this.clock);
+    }
     this.clock = this.flow = 0;
     this.begun = false;
   }
@@ -190,13 +201,26 @@ export class Stream extends Group {
 
   /** Draws everything in the air, and a drop of `hanging` cm³ that lets go at `full`. Beads may follow, and then `drawn`. */
   draw(jet: Jet, target: Vessel, hanging = 0, full = 1) {
-    this.rings = this.beads.count = 0;
+    this.rings = this.beads.count = this.bends = 0;
     if (hanging) this.drawHanging(jet, hanging, full);
-    if (this.flow) this.drawLip(jet);
+    if (this.flow) {
+      this.leave(jet);
+      if (!this.begun) this.drawPath(true);
+    }
     for (let i = this.length - 1; i >= 0; i--) {
-      const slice = this.slice(i), newer = i < this.length - 1 ? this.slice(i + 1) : undefined, followed = newer ? newer.joined : this.begun;
-      if (!followed && !slice.joined) this.drawDrop(slice, target);
-      else this.drawSlice(slice, target, newer, followed, i === 0);
+      const slice = this.slice(i), { age, joined } = slice, followed = this.bends > 0;
+      this.place(slice, age, target);
+      if (!followed && !joined) this.drawDrop(slice);
+      else {
+        this.follow(slice, age, followed ? 1 : 0);
+        if (joined && !i) {
+          // The slice before it has landed, so this one reaches down to the surface.
+          this.place(slice, this.end, target);
+          at.lerp(this.mark, Math.min(1, (this.end - age) / STEP));
+          this.follow(slice, this.end, 1);
+        }
+        if (!joined || !i) this.drawPath(!joined);
+      }
     }
   }
 
@@ -227,10 +251,13 @@ export class Stream extends Group {
 
   /** A stream lies on the lip, so its middle is half its thickness above it. */
   private lift({ crest, lip, velocity, flat }: Jet) {
-    if (crest.equals(lip)) return;
-    const speed = velocity.length(), level = way.copy(velocity).setY(0).length() || 1, thick = (this.thread(this.flow, speed) / Math.sqrt(flat)) * this.unit;
-    way.set((-velocity.y * velocity.x) / level, level, (-velocity.y * velocity.z) / level);
-    lip.addScaledVector(way, thick / speed);
+    const { side, cut: { at: edge, out } } = this, speed = velocity.length(), level = way.copy(velocity).setY(0).length();
+    if (level > 0.01 * speed) side.set(velocity.z, 0, -velocity.x).normalize();
+    out.subVectors(lip, edge.copy(crest)).cross(side).normalize();
+    if (!out.lengthSq()) return;
+    if (out.dot(velocity) < 0) out.negate();
+    way.crossVectors(velocity, side);
+    lip.addScaledVector(way, (Math.min(this.thread(this.flow, speed) / Math.sqrt(flat), this.room(velocity)) * this.unit) / speed);
   }
 
   /** Cuts the next slice off a running stream. It took `took` seconds to leave, `age` seconds ago. */
@@ -283,7 +310,7 @@ export class Stream extends Group {
   }
 
   /** Puts a slice's place in `at` and its velocity in `way`, as if nothing were in the way. */
-  private fly({ from, velocity, start }: Slice, age: number) {
+  private fly({ from, velocity, start }: Pick<Slice, "from" | "velocity" | "start">, age: number) {
     const time = age - start, gained = GRAVITY * this.unit * time;
     way.copy(velocity).setY(velocity.y - gained);
     at.copy(from).addScaledVector(velocity, time);
@@ -292,9 +319,23 @@ export class Stream extends Group {
 
   /** The same, but it stays off the glass. Returns whether that moved it. */
   private place(slice: Slice, age: number, target: Vessel) {
-    const caught = this.enters(slice, target);
+    const caught = this.enters(slice, target), { start } = slice, top = this.reach(slice, target.getMouth(mouth).y - 1e-6 * this.unit);
+    lean.set(0, 0, 0);
+    if (age < top) {
+      // On its way down it leans over to where it fits past the rim.
+      this.fly(slice, top);
+      lean.copy(at);
+      this.avoid(slice, caught, target);
+      lean.subVectors(at, lean).multiplyScalar(((age - start) / (top - start)) ** 2);
+    }
     this.fly(slice, age);
-    return target.hug(at, caught, slice.flow ? this.thread(slice.flow, way.length()) : ballRadius(slice.volume));
+    at.add(lean);
+    return this.avoid(slice, caught, target);
+  }
+
+  /** Moves `at` off the glass by the radius that a slice has there. */
+  private avoid({ flow, volume }: Slice, caught: boolean, target: Vessel) {
+    return target.hug(at, caught, flow ? this.thread(flow, way.length()) : ballRadius(volume));
   }
 
   /** A slice that meets the glass runs straight down it, and no longer breaks up. */
@@ -309,6 +350,12 @@ export class Stream extends Group {
   /** Radius in metres of a stream with this flow and world speed. It thins as it speeds up. */
   private thread(flow: number, speed: number) {
     return Math.sqrt((flow * 1e-6 * this.unit) / (Math.PI * Math.max(speed, 0.02 * this.unit)));
+  }
+
+  /** The most that half its thickness can be, in metres. A sheet thicker than the curve that it falls in would cross itself. */
+  private room({ x, y, z }: Vector3) {
+    const level = x * x + z * z;
+    return (level + y * y) ** 1.5 / (GRAVITY * this.unit ** 2 * Math.sqrt(level));
   }
 
   private drawHanging({ lip, tip }: Jet, volume: number, full: number) {
@@ -327,126 +374,109 @@ export class Stream extends Group {
     }
   }
 
-  /** Draws the start of a running stream: over the rim, down the lip and off. */
-  private drawLip({ crest, lip, velocity, flat }: Jet) {
-    const speed = velocity.length(), thread = this.thread(this.flow, speed), wide = Math.sqrt(flat);
-    if (!crest.equals(lip)) {
-      // On the rim it lies wider and has only the level part of its speed. It begins as a flat tongue in the liquid inside.
-      way.copy(velocity).setY(0);
-      const level = way.length(), slow = this.thread(this.flow, level), over = wide * 1.3;
-      // Half the depth of a full weir, which is 3/2 v²/g at its middle.
-      const thick = Math.min(slow / over, (0.75 * level * level) / (GRAVITY * this.unit * this.unit));
-      const took = (2 * crest.distanceTo(lip)) / (level + speed);
-      at.copy(crest).addScaledVector(way, (-3 * thick * this.unit) / level);
-      at.y += thick * this.unit;
-      this.ring(slow * over, 0, 0);
-      at.copy(crest);
-      at.y += thick * this.unit;
-      way.copy(velocity).setY(0);
-      this.remember(-took, slow * over, thick);
-      this.ring(slow * over, thick, 0);
-      at.copy(lip);
-      way.copy(velocity);
-      this.drawBetween(12, took, thread * wide, thread / wide);
-    }
-    at.copy(lip);
-    way.copy(velocity);
-    this.remember(0, thread * wide, thread / wide);
-    this.ring(thread * wide, thread / wide, 0);
-    if (!this.begun) this.cap(thread);
+  private drawDrop({ age, volume }: Slice) {
+    const radius = ballRadius(volume), wobble = Math.sqrt((8 * TENSION) / radius ** 3);
+    this.bead(at, radius, 1 + 0.25 * Math.exp(-age / ROUNDING) * Math.cos(wobble * age));
   }
 
-  private drawDrop(slice: Slice, target: Vessel) {
-    this.place(slice, slice.age, target);
-    const radius = ballRadius(slice.volume), wobble = Math.sqrt((8 * TENSION) / radius ** 3);
-    this.bead(at, radius, 1 + 0.25 * Math.exp(-slice.age / ROUNDING) * Math.cos(wobble * slice.age));
+  /** Begins the path of a running stream. It is falling already, so its fall is followed back to the plane of the mouth. */
+  private leave({ lip, velocity, flat }: Jet) {
+    const { cut, unit } = this, { out } = cut, pull = GRAVITY * unit, off = way.subVectors(lip, cut.at).dot(out), pace = velocity.dot(out);
+    const age = off > 0 ? Math.max(velocity.y / pull, (-2 * off) / (pace + Math.sqrt(Math.max(0, pace * pace + 2 * pull * out.y * off)))) : 0;
+    this.fly({ from: lip, velocity, start: 0 }, age);
+    // It spreads across the mouth.
+    const thread = this.thread(this.flow, way.length()), wide = Math.sqrt(flat) * (age ? 1.3 : 1);
+    this.bend(age, thread * wide, thread / wide);
+    cut.at.copy(at);
+    cut.slant = across.crossVectors(this.side, way).dot(out) / Math.max(0.3 * way.length(), way.dot(out));
+    // Any shorter, and the lower side would fold back.
+    cut.length = 3 * Math.abs(cut.slant) * (thread / wide) * unit;
   }
 
-  private drawSlice(slice: Slice, target: Vessel, newer: Slice | undefined, followed: boolean, oldest: boolean) {
-    const { age, joined } = slice;
-    this.place(slice, age, target);
-    if (followed) this.drawTo(slice, age, newer);
-    else {
-      this.remember(age, 0, 0);
-      this.ring(0, 0, 0);
-    }
-    if (!joined) this.cap(this.thread(slice.flow, way.length()) * this.whole(slice, age));
-    // The slice before it has landed, so this one reaches down to the surface.
-    else if (oldest) {
-      this.place(slice, this.end, target);
-      at.lerp(this.mark, Math.min(1, (this.end - age) / STEP));
-      this.drawTo(slice, this.end, slice);
-    }
+  /** Leads the path on to a slice, which is in `at`. */
+  private follow(slice: Slice, age: number, share: number) {
+    const radius = share * this.thread(slice.flow, way.length()) * this.whole(slice, age), spread = Math.sqrt(1 + (slice.flat - 1) * Math.exp(-age / ROUNDING));
+    this.bend(age, radius * spread, radius / spread, slice);
   }
 
-  /** Draws the thread on to `at`. The liquid since the last ring belongs to `owner`, and turns into drops where it breaks. */
-  private drawTo(slice: Slice, age: number, owner?: Slice) {
-    const { last } = this, radius = this.thread(slice.flow, way.length()) * this.whole(slice, age);
-    const spread = Math.sqrt(1 + (slice.flat - 1) * Math.exp(-age / ROUNDING)), wide = radius * spread, thick = radius / spread, took = age - last.age;
-    this.drawBetween(2, took, wide, thick);
-    if (owner && age > BREAKING * owner.breaks) {
-      const size = ballRadius(owner.flow / owner.beat);
-      for (let n = Math.floor(owner.count), share; (share = (owner.count - n) / (owner.beat * took)) < 1; n--) {
-        this.between(share, took);
-        this.bead(at, size * Math.cbrt(1 - this.whole(owner, last.age + share * took) ** 2));
+  private bend(age: number, wide: number, thick: number, slice?: Slice) {
+    const bend = this.path[this.bends++];
+    bend.at.copy(at);
+    bend.way.copy(way);
+    bend.age = age;
+    bend.wide = wide;
+    bend.thick = Math.min(thick, this.room(way));
+    bend.slice = slice;
+  }
+
+  /** Draws the path, with a round head if it has not landed, and makes room for the next one. */
+  private drawPath(headed: boolean) {
+    const { path, bends } = this, end = path[bends - 1];
+    // A free fall is even sideways, so a step towards the line between both neighbours moves nothing but corners.
+    for (let round = 0; round < 2; round++) for (let i = 1; i < bends - 1; i++) {
+      const { at: from, age: start } = path[i - 1], { at: spot, age } = path[i], { at: to, age: stop } = path[i + 1], share = (age - start) / (stop - start);
+      spot.x += (from.x + (to.x - from.x) * share - spot.x) / 2;
+      spot.z += (from.z + (to.z - from.z) * share - spot.z) / 2;
+    }
+    at.copy(path[0].at);
+    way.copy(path[0].way);
+    this.ring(path[0].wide, path[0].thick, 0);
+    for (let i = 1; i < bends; i++) {
+      const from = path[i - 1], bend = path[i], to = path[Math.min(i + 1, bends - 1)], took = to.age - from.age || 1;
+      bend.way.x = (to.at.x - from.at.x) / took;
+      bend.way.z = (to.at.z - from.at.z) / took;
+      this.drawTo(from, bend);
+    }
+    if (headed) for (let i = 1; i <= HEAD; i++) {
+      const turn = (Math.PI / 2 / HEAD) * i;
+      way.copy(end.way).normalize();
+      at.copy(end.at).addScaledVector(way, Math.sin(turn) * end.wide * this.unit);
+      this.ring(end.wide * Math.cos(turn), end.thick * Math.cos(turn), Math.sin(turn));
+    }
+    this.bends = 0;
+    this.cut.slant = 0;
+  }
+
+  /** Draws the thread between two bends, and the drops that it turns into where it breaks. */
+  private drawTo(from: Bend, to: Bend) {
+    const { slice, age } = from, took = to.age - age, parts = Math.max(2, Math.ceil(from.way.angleTo(to.way) / TURN));
+    if (slice && to.age > BREAKING * slice.breaks) {
+      const size = ballRadius(slice.flow / slice.beat);
+      for (let n = Math.floor(slice.count), share; (share = (slice.count - n) / (slice.beat * took)) < 1; n--) {
+        this.between(from, to, share);
+        this.bead(at, size * Math.cbrt(1 - this.whole(slice, age + share * took) ** 2));
       }
     }
-    at.copy(now);
-    way.copy(pace);
-    this.remember(age, wide, thick);
-    this.ring(wide, thick, 0);
-  }
-
-  /** Rounds the way from the last ring to the next one, which goes at `at`, by cutting it into `parts`. */
-  private drawBetween(parts: number, took: number, wide: number, thick: number) {
-    const { last } = this;
-    now.copy(at);
-    pace.copy(way);
-    for (let i = 1; i < parts; i++) {
+    for (let i = 1; i <= parts; i++) {
       const share = i / parts;
-      this.between(share, took);
-      way.lerpVectors(last.way, pace, share);
-      this.ring(last.wide + (wide - last.wide) * share, last.thick + (thick - last.thick) * share, 0);
+      this.between(from, to, share);
+      this.ring(from.wide + (to.wide - from.wide) * share, from.thick + (to.thick - from.thick) * share, 0);
     }
   }
 
-  /** Puts `at` a `share` of the way from the last ring to `now`, on the curve that fits the speed at both. */
-  private between(share: number, took: number) {
-    const { last } = this, s = share, t = 1 - share;
-    at.copy(last.at).multiplyScalar(t * t * (1 + 2 * s)).addScaledVector(now, s * s * (3 - 2 * s));
-    at.addScaledVector(last.way, s * t * t * took).addScaledVector(pace, -s * s * t * took);
-  }
-
-  /** Notes the ring that is about to be drawn, for the one after it. */
-  private remember(age: number, wide: number, thick: number) {
-    const { last } = this;
-    last.at.copy(at);
-    last.way.copy(way);
-    last.age = age;
-    last.wide = wide;
-    last.thick = thick;
+  /** Sets `at` and `way` a `share` of the way from one bend to the next, on the curve that fits the speed at both. */
+  private between(from: Bend, to: Bend, share: number) {
+    const s = share, t = 1 - share, took = to.age - from.age;
+    at.copy(from.at).multiplyScalar(t * t * (1 + 2 * s)).addScaledVector(to.at, s * s * (3 - 2 * s));
+    at.addScaledVector(from.way, s * t * t * took).addScaledVector(to.way, -s * s * t * took);
+    way.lerpVectors(from.way, to.way, share);
   }
 
   /** How much of a thread's radius is left as it breaks into drops, from 1 to 0. */
   private whole({ breaks }: Slice, age: number) { return Math.sqrt(1 - smooth(BREAKING * breaks, breaks, age)); }
 
-  /** Closes a stream at `at` with a round head. */
-  private cap(radius: number) {
-    this.bead(at, radius * 1.25);
-    this.ring(0, 0, 0);
-  }
-
   /** Adds a ring round `at`, square to `way`, `wide` and `thick` metres from its middle. `lean` tips its normals along `way`. */
   private ring(wide: number, thick: number, lean: number) {
     if (this.rings === RINGS) return;
-    const { side, unit } = this, points = this.points.array, normals = this.normals.array, flat = Math.sqrt(1 - lean * lean);
+    const { side, unit, cut } = this, points = this.points.array, normals = this.normals.array, flat = Math.sqrt(1 - lean * lean);
     way.normalize();
     across.crossVectors(side, way).normalize();
+    const slip = cut.slant && cut.slant * Math.max(0, 1 - at.distanceTo(cut.at) / cut.length);
     for (let i = 0, to = this.rings++ * SIDES * 3; i < SIDES; i++, to += 3) {
       const a = COS[i] * wide * unit, b = SIN[i] * thick * unit;
-      points[to] = at.x + side.x * a + across.x * b;
-      points[to + 1] = at.y + side.y * a + across.y * b;
-      points[to + 2] = at.z + side.z * a + across.z * b;
+      points[to] = at.x + side.x * a + (across.x - way.x * slip) * b;
+      points[to + 1] = at.y + side.y * a + (across.y - way.y * slip) * b;
+      points[to + 2] = at.z + side.z * a + (across.z - way.z * slip) * b;
       const u = COS[i] * (thick || 1), v = SIN[i] * (wide || 1), k = flat / Math.sqrt(u * u + v * v);
       normals[to] = (side.x * u + across.x * v) * k + way.x * lean;
       normals[to + 1] = (side.y * u + across.y * v) * k + way.y * lean;
