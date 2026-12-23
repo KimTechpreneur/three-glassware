@@ -29,8 +29,9 @@ const compile = (shader: WebGLProgramParametersWithUniforms) => {
     .replace("#include <opaque_fragment>", `
       // Clear in the middle. The edges bend light in from the side, and that is what draws the outline.
       vec3 sight = isOrthographic ? vec3(0.0, 0.0, -1.0) : -normalize(vViewPosition);
-      float bend = 0.8 * pow(1.0 - abs(dot(sight, normal)), 4.0);
-      vec3 side = bend > 0.004 ? environment(normalize(sight + normal * 0.7), 0.1) * vec3(0.3, 0.38, 0.42) : vec3(0.0);
+      // On a rim the whole curve can fit in a pixel, so there its average is taken. Otherwise a thin rim breaks up into dashes.
+      float turn = clamp(length(fwidth(normal)) - 0.2, 0.0, 1.0), bend = 0.8 * mix(pow(1.0 - abs(dot(sight, normal)), 4.0), 0.2, turn);
+      vec3 side = bend > 0.004 ? environment(normalize(sight + normal * 0.7), max(0.1, turn)) * vec3(0.3, 0.38, 0.42) : vec3(0.0);
       diffuseColor.a = min(1.0, bend + dot(totalSpecular, vec3(0.4)));
       outgoingLight = (totalSpecular + bend * side) / max(diffuseColor.a, 1e-4);
       #include <opaque_fragment>`);
