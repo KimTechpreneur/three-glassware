@@ -91,6 +91,15 @@ function rack(): Case {
   return { framed: [wood], around: shades };
 }
 
+/** A tube of blue liquid that stands in a beaker of water. */
+function bathed(): Case {
+  const bath = new Beaker(), tube = new TestTube();
+  holding(tube, 0.6);
+  tube.position.set(0.01, 0.004, 0.01);
+  bath.volume = 150;
+  return { framed: [bath, tube], around: [new Shade(bath)] };
+}
+
 function stoppered(): Case {
   const bottle = new ReagentBottle();
   bottle.closed = true;
@@ -114,6 +123,7 @@ export const CASES: Record<string, () => Case> = {
   "cylinder": () => standing(new MeasuringCylinder(), 0.5),
   "test-tube": () => standing(new TestTube(), 0.5),
   "test-tube-tipped": () => holding(new TestTube(), 0.4, 1.2),
+  "test-tube-in-water": bathed,
   "bottle-closed": stoppered,
   "burette-empty": () => holding(new Burette(), 0),
   "burette-part": () => holding(new Burette(), 0.5),

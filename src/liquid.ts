@@ -8,22 +8,31 @@ const POINTS = 16;
 const SWELL = 0.0007;
 /** How far the bottom corner is cut, so that it stays inside the rounded glass. */
 const BEVEL = 0.0022;
-/** Width in metres of the liquid that a stream takes its colour from. */
-const WIDE = 0.07;
 const UP = new Vector3(0, 1, 0);
+/** World height of the surface when there is no liquid. */
+const NOWHERE = -1e6;
 
-const VERTEX = /* glsl */ `
-  #ifdef TRACED
+/** GLSL that knows a place, the line of sight and the surface of the liquid, all in the vessel's own space. */
+export const SIGHT = {
+  passed: /* glsl */ `
+    centroid varying vec3 vAt;
+    varying vec3 vRay;
+    varying vec4 vSurface;`,
+  given: /* glsl */ `
+    uniform vec3 uPoint, uNormal;
+    uniform float uUnit;`,
+  found: /* glsl */ `
     vAt = position;
-    // Straight into the vessel's own space, where the outline is.
     mat3 turn = mat3(modelMatrix);
     vRay = (isOrthographic ? -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]) : (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition) * turn;
-    vSurface = vec4(uNormal * turn, dot(uNormal, uPoint - modelMatrix[3].xyz)) / uUnit;
-    vMiddle = (uPoint - modelMatrix[3].xyz) * turn / (uUnit * uUnit);
-  #endif`;
+    vSurface = vec4(uNormal * turn, dot(uNormal, uPoint - modelMatrix[3].xyz)) / uUnit;`,
+};
 
-const CLOUD = /* glsl */ `
+const DEPTH = /* glsl */ `
   uniform float uCloud, uUnit;
+
+  // Depth of colour of a thread, as a share of its vessel's. By its own thickness it would look like water.
+  const float THREAD = 0.6;
 
   // Share of the light that solid grains send back before it gets through, along with the colour of the liquid.
   float hidden(float run) { return 1.0 - pow(max(1.0 - uCloud, 0.001), run); }`;
@@ -34,9 +43,8 @@ const TRACE = /* glsl */ `
   uniform float uWidth;
   uniform vec2 uRipple;
   uniform float uLens;
-  uniform mat4 modelViewMatrix;
-  varying vec3 vAt, vRay, vMiddle;
-  varying vec4 vSurface;
+  uniform mat4 modelViewMatrix, projectionMatrix;
+  varying vec3 vMiddle;
 
   // The way out of the inside at a point, where the glass leans by an angle from upright.
   vec3 facing(vec3 p, float lean) { return vec3(p.x, 0.0, p.z) / max(length(p.xz), 1e-6) * cos(lean) - vec3(0.0, sin(lean), 0.0); }
@@ -67,7 +75,7 @@ const TRACE = /* glsl */ `
       if (up ? b.y < o.y - 2e-5 : a.y > o.y + 2e-5) continue;
       if (b.y <= a.y) {
         float t = (a.y - o.y) / d.y, r = length(o.xz + d.xz * t);
-        if (t > 1e-6 && r > min(a.x, b.x) && r < max(a.x, b.x)) return t;
+        if (t > 2e-5 && r > min(a.x, b.x) && r < max(a.x, b.x)) return t;
         continue;
       }
       float k = (b.x - a.x) / (b.y - a.y), r = a.x + k * (o.y - a.y);
@@ -85,13 +93,24 @@ const TRACE = /* glsl */ `
     return max(end, 0.0);
   }
 
-  // The same, but stopping at the surface too.
+  // Depth of colour after a run that began where the inside is this wide. A narrow stem shows as much as the drops that leave it.
+  float depth(float run, float wide) { return max(run / uWidth, THREAD * min(run / wide, 1.0)); }
+
+  // How far the last ray would have run to the glass, and how much it met the surface instead.
+  float whole, under;
+
+  // The same as leave, but stopping at the surface too. That takes over bit by bit above the line where it
+  // meets the glass, or the line would look like the top of a second liquid.
   float traverse(vec3 o, vec3 d, out vec3 n) {
-    float run = leave(o, d, n), rise = dot(vSurface.xyz, d), top = (vSurface.w - dot(vSurface.xyz, o)) / rise;
+    float run = whole = leave(o, d, n), rise = dot(vSurface.xyz, d), top = (vSurface.w - dot(vSurface.xyz, o)) / rise;
+    under = 0.0;
     if (rise <= 0.0 || top >= run) return run;
-    n = vSurface.xyz;
+    under = smoothstep(0.0, 0.12 * uWidth, rise * (run - top));
     return max(top, 0.0);
   }
+
+  // Share of the light that a slanted face throws back.
+  float thrown(float straight) { return 1.0 - smoothstep(0.62, 0.92, straight); }
 
   vec3 lit(vec3 way, float blur) { return environment(normalize(mat3(modelViewMatrix) * way), blur); }
 
@@ -110,9 +129,16 @@ const TRACE = /* glsl */ `
     #endif
   }`;
 
+/** Special depth buffers go by other rules, under names that have changed over the versions. */
+const DEEP = /* glsl */ `
+  #if !(defined(TINTS) || defined(USE_LOGDEPTHBUF) || defined(USE_LOGARITHMIC_DEPTH_BUFFER) || defined(USE_REVERSEDEPTHBUF) || defined(USE_REVERSED_DEPTH_BUFFER))
+    #define DEEP
+  #endif`;
+
 const BODY = /* glsl */ `
   vec3 d = normalize(vRay), at = vAt, n, exit;
   float above = dot(vSurface.xyz, at) - vSurface.w, cover = 1.0, mirror = 0.0;
+  vec2 side;
   // The liquid creeps up the glass, which draws a dark line round the front.
   float creep = 1.0 - smoothstep(0.3, 1.0, abs(above) / max(0.0007, 1.5 * fwidth(above)));
   if (above > 0.0) {
@@ -123,31 +149,41 @@ const BODY = /* glsl */ `
     if (cover + creep <= 0.0) discard;
     at += d * max(fall, 0.0);
     vec3 spread = at - vMiddle;
-    float away = length(at.xz), gap = wall(at.y).x - away, far = length(spread), wave = far - uRipple.x;
+    side = wall(at.y);
+    float away = length(at.xz), gap = side.x - away, far = length(spread), wave = far - uRipple.x;
     // At the very edge of the glass a ray can start just outside, and miss.
     cover *= step(0.0, gap);
     float climb = 0.9 * exp(-max(gap, 0.0) / 0.0012), ring = uRipple.y * 0.35 * sin(wave * 900.0) * exp(-wave * wave * 40000.0);
     n = normalize(vSurface.xyz - vec3(at.x, 0.0, at.z) / max(away, 1e-5) * climb + spread / max(far, 1e-5) * ring);
     mirror = 0.02 + 0.98 * pow(1.0 - clamp(-dot(d, n), 0.0, 1.0), 5.0);
   } else {
-    n = d.y > 0.0 && at.y < uOutline[0].y + 1e-6 ? vec3(0.0, -1.0, 0.0) : facing(at, wall(at.y).y);
+    side = wall(at.y);
+    n = d.y > 0.0 && at.y < uOutline[0].y + 1e-6 ? vec3(0.0, -1.0, 0.0) : facing(at, side.y);
     // Smoothed normals can turn away from the eye at an outline.
     n = normalize(n - d * max(dot(n, d) + 0.02, 0.0));
   }
 
   vec3 dye = max(diffuse, vec3(0.002)), way = refract(d, n, 1.0 / 1.33);
-  float run = traverse(at, way, exit);
+  float run = traverse(at, way, exit), wide = 2.0 * side.x;
+  #ifdef DEEP
+    // What stands in the liquid may be drawn later than it, so it only hides what is behind.
+    vec4 end = projectionMatrix * modelViewMatrix * vec4(at + way * whole, 1.0);
+    gl_FragDepth = 0.5 + 0.5 * end.z / end.w;
+  #endif
   at += way * run;
-  vec3 through = pow(dye, vec3(run / uWidth));
+  run = mix(whole, run, under);
+  vec3 through = pow(dye, vec3(depth(run, wide)));
   vec4 light = beyond(at, way, exit, d, through, 0.15);
-  // Light that meets the glass at a slant is split: some gets out, and the rest crosses once more. Weighing both leaves no hard edges.
-  float back = 1.0 - smoothstep(0.62, 0.92, dot(way, exit));
+  // Light that meets a face at a slant is split: some gets out, and the rest crosses once more. Weighing both leaves no hard edges.
+  float more = under * thrown(dot(way, vSurface.xyz)) - (1.0 - under) * thrown(dot(way, exit)), back = abs(more);
   if (back > 0.0) {
-    way = reflect(way, exit);
+    way = reflect(way, more > 0.0 ? vSurface.xyz : exit);
     float again = traverse(at, way, exit);
-    vec3 deep = pow(dye, vec3((run + again) / uWidth));
+    again = mix(whole, again, under);
+    vec3 deep = pow(dye, vec3(depth(run + again, wide)));
     // Half of it, since the room is seldom as bright as the light that was set up for the glass.
-    light = mix(light, 0.5 * beyond(at + way * again, way, exit, d, deep, 0.3), back);
+    // It goes straight on, or the edges between the faces that it leaves by would show.
+    light = mix(light, 0.5 * beyond(at + way * again, way, way, d, deep, 0.3), back);
     through = mix(through, deep, back);
     run += again * back;
   }
@@ -159,7 +195,7 @@ const BODY = /* glsl */ `
     light *= (1.0 - mirror) * (1.0 - creep);
     if (mirror > 0.0) light += mirror * vec4(lit(reflect(d, n), 0.12), 1.0);
     if (uCloud > 0.0) {
-      float share = hidden(run / uWidth) * (1.0 - mirror) * (1.0 - creep);
+      float share = hidden(depth(run, wide)) * (1.0 - mirror) * (1.0 - creep);
       light = mix(light, vec4(diffuse * lit(n, 1.0), 1.0), share);
     }
     gl_FragColor = vec4(light.rgb / max(light.a, 1e-4), light.a * max(cover, creep));
@@ -173,11 +209,9 @@ const FLOWING = /* glsl */ `
   // At the very edge a mirror looks straight on, and what is really behind shows better than the room.
   float straight = abs(dot(d, n)), mirror = (0.02 + 0.98 * pow(1.0 - straight, 5.0)) * smoothstep(0.0, 0.4, straight);
   vec3 off = 1.33 * way + (straight - 1.33 * deep) * (n + 2.0 * deep * way);
-  // How fast the normal turns gives the radius, and a colour is that of light through a vessel about this wide.
-  float radius = length(fwidth(vViewPosition)) / max(length(fwidth(vNormal)), 1e-6), run = 2.0 * deep * radius / (uUnit * WIDE);
   // Near the edge the whole room is squeezed into a pixel, so it is averaged.
-  float soft = min(length(fwidth(off)), 1.0);
-  vec3 through = pow(max(diffuse, vec3(0.002)), vec3(min(run, 1.0)));
+  float soft = min(length(fwidth(off)), 1.0), run = THREAD * deep;
+  vec3 through = pow(max(diffuse, vec3(0.002)), vec3(run));
   float bend = smoothstep(0.0, 0.5, 1.0 - dot(off, d)), dim = 1.0 - min(through.r, min(through.g, through.b)), part = bend + (1.0 - bend) * dim;
   vec3 light = through * mix(vec3(1.0), environment(off, max(0.1, soft)), bend);
   if (uCloud > 0.0) {
@@ -192,9 +226,12 @@ const FLOWING = /* glsl */ `
 export class Liquid {
   readonly faces: Faces;
   readonly color = new Color("#f4f7fc");
+  /** Where the surface is, and what is under it. Until there is liquid, it is far below everything. */
+  readonly surface = { uPoint: { value: new Vector3(0, NOWHERE, 0) }, uNormal: { value: new Vector3(0, 1, 0) }, uUnit: { value: 1 }, uWidth: { value: 1 }, uLiquid: { value: this.color } };
   private readonly uniforms = {
-    uOutline: { value: [] as Vector2[] }, uLean: { value: [] as Vector2[] }, uPoints: { value: 0 }, uWidth: { value: 1 }, uRipple: { value: new Vector2() },
-    uPoint: { value: new Vector3() }, uNormal: { value: new Vector3(0, 1, 0) }, uUnit: { value: 1 }, uLens: { value: 0 }, uCloud: { value: 0 },
+    ...this.surface,
+    uOutline: { value: [] as Vector2[] }, uLean: { value: [] as Vector2[] }, uPoints: { value: 0 }, uRipple: { value: new Vector2() },
+    uLens: { value: 0 }, uCloud: { value: 0 },
   };
 
   constructor() {
@@ -207,6 +244,9 @@ export class Liquid {
     this.uniforms.uNormal.value.copy(normal);
     this.uniforms.uUnit.value = unit;
   }
+
+  /** Takes the surface away. */
+  empty() { this.uniforms.uPoint.value.y = NOWHERE; }
 
   /** How cloudy solids make it, from 0 for clear to 1 for milky. This is the share they hide across the widest part. */
   get cloud() { return this.uniforms.uCloud.value; }
@@ -254,14 +294,18 @@ export class Liquid {
       Object.assign(shader.uniforms, this.uniforms);
       shader.vertexShader = shader.vertexShader
         .replace("void main() {", `
-          uniform vec3 uPoint, uNormal;
-          uniform float uUnit;
-          varying vec3 vAt, vRay, vMiddle;
-          varying vec4 vSurface;
+          ${SIGHT.given}${SIGHT.passed}
+          varying vec3 vMiddle;
           void main() {`)
-        .replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERTEX}`);
-      shader.fragmentShader = `${shader.fragmentShader.split("void main() {")[0]}${ENVIRONMENT}${CLOUD}
+        .replace("#include <begin_vertex>", `
+          #include <begin_vertex>
+          #ifdef TRACED
+            ${SIGHT.found}
+            vMiddle = (uPoint - modelMatrix[3].xyz) * turn / (uUnit * uUnit);
+          #endif`);
+      shader.fragmentShader = `${shader.fragmentShader.split("void main() {")[0]}${ENVIRONMENT}${DEPTH}
         #ifdef TRACED
+          ${DEEP}${SIGHT.passed}
           ${TRACE}
         #endif
         void main() {
@@ -270,7 +314,7 @@ export class Liquid {
           #ifdef TRACED
             ${BODY}
           #else
-            ${FLOWING.replace("WIDE", String(WIDE))}
+            ${FLOWING}
           #endif
           #ifdef TINTS
             ${TINT}

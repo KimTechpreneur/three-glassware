@@ -92,14 +92,20 @@ function surfaceUnder(vessel: Vessel) {
 function castOfVessel(vessel: Vessel): Cast {
   light ??= trace();
   const uniforms = {
-    uLight: { value: light }, uColor: { value: vessel.color }, uFull: { value: 0 }, uClear: { value: 1 }, uNear: { value: 1 }, uTurn: { value: new Vector2(...WAY) }, uEdge: { value: new Matrix4() },
+    uLight: { value: light }, uColor: { value: vessel.color }, uFull: { value: 0 }, uClear: { value: 1 }, uNear: { value: 1 }, uTall: { value: 1 }, uTurn: { value: new Vector2(...WAY) }, uEdge: { value: new Matrix4() },
   };
-  const radius = footprint(vessel), middle = new Vector2(), half = new Vector2(), edge = uniforms.uEdge.value;
+  const radius = footprint(vessel), inside = vessel["inside"], middle = new Vector2(), half = new Vector2(), edge = uniforms.uEdge.value;
+  // The light was traced for a tall vessel. A dish lower than half its radius gathers none.
+  uniforms.uTall.value = Math.min(1, Math.max(0, (2 * inside[inside.length - 1][1]) / radius - 1));
   return {
     uniforms,
     code: `
       vec2 along = vec2(dot(vAt, uTurn), dot(vAt, vec2(-uTurn.y, uTurn.x)));
+      // Behind a low dish the shade is short, and light goes straight through its liquid.
+      float rim = sqrt(max(1.0 - along.y * along.y, 0.0));
+      along.x = min(along.x, rim) + max(along.x - rim, 0.0) / mix(0.2, 1.0, uTall);
       vec2 light = texture2D(uLight, along / ${flat} + 0.5).rg * vec2(1.275, 5.1);
+      light.g = mix(light.r, light.g, uTall);
       float away = length(vAt), contact = 0.55 * exp(-3.0 * max(away - 0.96, 0.0)) * smoothstep(3.0, 1.0, away);
       vec3 tint = pow(max(uColor, vec3(0.002)), vec3(0.5));
       vec3 lamp = mix(vec3(-0.12 * light.r), light.g * tint * uClear - light.r, uFull), room = mix(vec3(0.5), 1.0 - 0.6 * tint, uFull);
@@ -142,7 +148,7 @@ export class Shade extends Mesh<PlaneGeometry, ShaderMaterial> {
       fragmentShader: `
         uniform sampler2D uLight;
         uniform vec3 uColor;
-        uniform float uFull, uClear, uNear;
+        uniform float uFull, uClear, uNear, uTall;
         uniform vec2 uTurn;
         varying vec2 vAt, vEdge;
         void main() {

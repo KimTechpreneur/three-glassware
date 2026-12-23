@@ -1,6 +1,7 @@
 import { Color, type BufferGeometry, type Object3D, type Vector3 } from "three";
 import { OpenVessel } from "./open-vessel.ts";
 import type { Blown } from "./outline.ts";
+import type { Liquid } from "./liquid.ts";
 import { inked } from "./print.ts";
 import { TipVessel } from "./tip-vessel.ts";
 import { GRAVITY } from "./water.ts";
@@ -31,7 +32,7 @@ export function measuresOf<Sizes extends object>(sizes: Sizes, size: keyof Sizes
 export const flowThrough = (bore: number, column: number) => 0.6 * Math.PI * (bore / 2) ** 2 * Math.sqrt(2 * GRAVITY * column) * 1e6;
 
 /** One item's own copies of the parts. The copies share their shapes. */
-const copies = ({ parts = [], print }: Design, marks: Color) => [...parts.map((part) => part.clone()), ...(print ? [inked(print, marks)] : [])];
+const copies = ({ parts = [], print }: Design, marks: Color, liquid: Liquid) => [...parts.map((part) => part.clone()), ...(print ? [inked(print, marks, liquid)] : [])];
 
 /** An open vessel from the catalogue. */
 export abstract class OpenItem extends OpenVessel {
@@ -43,7 +44,7 @@ export abstract class OpenItem extends OpenVessel {
   constructor(size: number, design: Design) {
     super(design.inside, design.wall, design.lip);
     this.size = size;
-    for (const part of copies(design, this.marks)) this.build(part);
+    for (const part of copies(design, this.marks, this.liquid)) this.build(part);
   }
 
   override copy(source: this, recursive = true) {
@@ -92,7 +93,7 @@ export abstract class TipItem extends TipVessel {
   constructor(size: number, design: Design, fastest: number) {
     super(design.inside, fastest);
     this.size = size;
-    for (const part of copies(design, this.marks)) this.build(part);
+    for (const part of copies(design, this.marks, this.liquid)) this.build(part);
   }
 
   override copy(source: this, recursive = true) {

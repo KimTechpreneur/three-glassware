@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Group, InstancedMesh, Mesh, Vector3, type Object3D } from "three";
-import { Beaker, Burette, ConicalFlask, Pour } from "../src/index.ts";
+import { Beaker, Burette, ConicalFlask, Funnel, Pour } from "../src/index.ts";
 import { Splash } from "../src/splash.ts";
 import type { Stream } from "../src/stream.ts";
 import { TipVessel } from "../src/tip-vessel.ts";
@@ -48,6 +48,77 @@ test("a stream goes from the outlet to the surface inside a moved group", () => 
   assert.ok(Math.abs(Math.min(...heights) - flask.level) < 0.002);
 });
 
+/** The sharpest turn of a stream between two of its rings, in degrees. Where it has no width, one part ends and the next begins. */
+function sharpest(pour: Object3D) {
+  const { drawRange, attributes: { position } } = (pour.children[0].children[0] as Mesh).geometry, sides = 12;
+  let worst = 0, last: Vector3 | undefined, step: Vector3 | undefined;
+  for (let ring = 0; ring <= drawRange.count / (sides * 6); ring++) {
+    const points = Array.from({ length: sides }, (_, i) => new Vector3().fromBufferAttribute(position, ring * sides + i));
+    const middle = points.reduce((sum, point) => sum.addScaledVector(point, 1 / sides), new Vector3());
+    if (points[0].distanceTo(middle) < 1e-5) {
+      last = step = undefined;
+      continue;
+    }
+    const way: Vector3 | undefined = last && middle.clone().sub(last);
+    if (way && way.length() < 1e-5) continue;
+    if (step && way) worst = Math.max(worst, (way.angleTo(step) * 180) / Math.PI);
+    last = middle;
+    step = way;
+  }
+  return worst;
+}
+
+for (const [scene, slow] of [["in the README", false], ["in Getting started", true]] as const) {
+  for (const rate of [30, 60, 144]) test(`the stream ${scene} never folds at ${rate} frames a second`, () => {
+    const flask = new ConicalFlask(), beaker = new Beaker(), pour = new Pour(beaker, flask), lip = new Vector3(0.012, 0.16, 0);
+    beaker.volume = 150;
+    for (let frame = 0; frame < 5 * rate; frame++) {
+      beaker.tip(slow ? Math.min(1.6, 0.3 + frame / rate / 2) : 1.6, lip);
+      pour.update(1 / rate);
+      const turn = sharpest(pour);
+      assert.ok(turn < 10, `a turn of ${turn.toFixed(1)} degrees at ${(frame / rate).toFixed(2)} s`);
+      assert.ok(Math.abs(beaker.volume + flask.volume + pour.inFlight + pour.spilled - 150) < 1e-9);
+    }
+  });
+}
+
+test("a stream begins at the mouth, not inside the liquid", () => {
+  const beaker = new Beaker(), pour = new Pour(beaker, new ConicalFlask());
+  beaker.volume = 150;
+  beaker.tip(1.6, new Vector3(0.012, 0.16, 0));
+  run(pour, 0.2);
+  const inside = Math.max(...skin(pour).map((point) => beaker["mouth"][1] - beaker.worldToLocal(point).y));
+  assert.ok(Math.abs(inside) < 0.004, `${inside} m inside`);
+});
+
+test("a stream comes over the lip at every tilt, and never starts below it", () => {
+  const beaker = new Beaker(), pour = new Pour(beaker, new ConicalFlask()), lip = new Vector3(0.012, 0.16, 0);
+  beaker.volume = 150;
+  for (let angle = 0.3; angle < 1.6; angle += 1 / 120) {
+    beaker.tip(angle, lip);
+    pour.update(1 / 60);
+    if (!pour["falling"]["flow"]) continue;
+    const { position } = (pour.children[0].children[0] as Mesh).geometry.attributes;
+    const lowest = Math.min(...Array.from({ length: 12 }, (_, i) => position.getY(i)));
+    assert.ok(lowest > beaker.outlet.y, `${((beaker.outlet.y - lowest) * 1000).toFixed(1)} mm below the lip at ${angle.toFixed(2)} radians`);
+  }
+});
+
+test("what runs over a rim stays near the glass", () => {
+  const from = new Beaker(), full = new Funnel(), pour = new Pour(from, full);
+  full.open = 0;
+  full.volume = full.capacity;
+  from.volume = 100;
+  from.tip(1.6, new Vector3(0.012, 0.17, 0));
+  run(pour, 0.4);
+  const { drawRange, attributes: { position } } = (pour["running"].children[0] as Mesh).geometry, rim = full["mouth"][0];
+  assert.ok(pour.spilled > 10 && drawRange.count);
+  for (let i = 0; i < (drawRange.count / 72 + 1) * 12; i++) {
+    const off = Math.hypot(position.getX(i), position.getZ(i)) - rim;
+    assert.ok(off < 0.012, `${(off * 1000).toFixed(1)} mm from the rim`);
+  }
+});
+
 test("a stream narrows as it falls faster", () => {
   const { burette, pour } = overTap(0.5), { bore, speed } = tipOf(burette);
   run(pour, 1);
@@ -91,6 +162,16 @@ test("a stream that stops and starts again leaves a gap", () => {
   const [low, high] = [fallenIn(1 / 60) + 0.002, fallenIn(1 / 30) - 0.002];
   assert.ok(drawn.some((fallen) => fallen < low) && drawn.some((fallen) => fallen > high));
   assert.ok(!drawn.some((fallen) => fallen > low && fallen < high));
+});
+
+test("the last liquid at a lip hangs as a round drop, however little it is", () => {
+  const from = new Beaker(), pour = new Pour(from, new ConicalFlask());
+  from.volume = 40;
+  from.tip(1.6, new Vector3(0, 0.2, 0));
+  run(pour, 4);
+  const left = skin(pour), size = (axis: "x" | "y") => Math.max(...left.map((p) => p[axis])) - Math.min(...left.map((p) => p[axis]));
+  assert.equal(from.volume, 0);
+  assert.ok(left.length && size("x") < 2.3 * size("y"), `${size("x") * 1000} by ${size("y") * 1000} mm`);
 });
 
 test("a long thin stream breaks into drops and a short one does not", () => {
