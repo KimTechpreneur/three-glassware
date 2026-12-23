@@ -35,7 +35,7 @@ const TRACE = /* glsl */ `
   uniform float uWidth;
   uniform vec2 uRipple;
   uniform float uLens;
-  uniform mat4 modelViewMatrix;
+  uniform mat4 modelViewMatrix, projectionMatrix;
   varying vec3 vAt, vRay, vMiddle;
   varying vec4 vSurface;
 
@@ -89,9 +89,12 @@ const TRACE = /* glsl */ `
   // Depth of colour after a run that began where the inside is this wide. A narrow stem shows as much as the drops that leave it.
   float depth(float run, float wide) { return max(run / uWidth, THREAD * min(run / wide, 1.0)); }
 
+  // How far the last ray would have run to the glass.
+  float whole;
+
   // The same as leave, but stopping at the surface too.
   float traverse(vec3 o, vec3 d, out vec3 n) {
-    float run = leave(o, d, n), rise = dot(vSurface.xyz, d), top = (vSurface.w - dot(vSurface.xyz, o)) / rise;
+    float run = whole = leave(o, d, n), rise = dot(vSurface.xyz, d), top = (vSurface.w - dot(vSurface.xyz, o)) / rise;
     if (rise <= 0.0 || top >= run) return run;
     n = vSurface.xyz;
     return max(top, 0.0);
@@ -114,10 +117,16 @@ const TRACE = /* glsl */ `
     #endif
   }`;
 
+/** Special depth buffers go by other rules, under names that have changed over the versions. */
+const DEEP = /* glsl */ `
+  #if !(defined(TINTS) || defined(USE_LOGDEPTHBUF) || defined(USE_LOGARITHMIC_DEPTH_BUFFER) || defined(USE_REVERSEDEPTHBUF) || defined(USE_REVERSED_DEPTH_BUFFER))
+    #define DEEP
+  #endif`;
+
 const BODY = /* glsl */ `
   vec3 d = normalize(vRay), at = vAt, n, exit;
   float above = dot(vSurface.xyz, at) - vSurface.w, cover = 1.0, mirror = 0.0;
-  vec2 side = wall(at.y);
+  vec2 side;
   // The liquid creeps up the glass, which draws a dark line round the front.
   float creep = 1.0 - smoothstep(0.3, 1.0, abs(above) / max(0.0007, 1.5 * fwidth(above)));
   if (above > 0.0) {
@@ -136,6 +145,7 @@ const BODY = /* glsl */ `
     n = normalize(vSurface.xyz - vec3(at.x, 0.0, at.z) / max(away, 1e-5) * climb + spread / max(far, 1e-5) * ring);
     mirror = 0.02 + 0.98 * pow(1.0 - clamp(-dot(d, n), 0.0, 1.0), 5.0);
   } else {
+    side = wall(at.y);
     n = d.y > 0.0 && at.y < uOutline[0].y + 1e-6 ? vec3(0.0, -1.0, 0.0) : facing(at, side.y);
     // Smoothed normals can turn away from the eye at an outline.
     n = normalize(n - d * max(dot(n, d) + 0.02, 0.0));
@@ -143,6 +153,11 @@ const BODY = /* glsl */ `
 
   vec3 dye = max(diffuse, vec3(0.002)), way = refract(d, n, 1.0 / 1.33);
   float run = traverse(at, way, exit), wide = 2.0 * side.x;
+  #ifdef DEEP
+    // What stands in the liquid may be drawn later than it, so it only hides what is behind.
+    vec4 end = projectionMatrix * modelViewMatrix * vec4(at + way * whole, 1.0);
+    gl_FragDepth = 0.5 + 0.5 * end.z / end.w;
+  #endif
   at += way * run;
   vec3 through = pow(dye, vec3(depth(run, wide)));
   vec4 light = beyond(at, way, exit, d, through, 0.15);
@@ -266,6 +281,7 @@ export class Liquid {
         .replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERTEX}`);
       shader.fragmentShader = `${shader.fragmentShader.split("void main() {")[0]}${ENVIRONMENT}${DEPTH}
         #ifdef TRACED
+          ${DEEP}
           ${TRACE}
         #endif
         void main() {
