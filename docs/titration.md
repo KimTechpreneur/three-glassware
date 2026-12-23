@@ -8,8 +8,6 @@ At the end of this page you have the whole experiment in your browser, with a ta
 
 Put each block below the last one, in `src/main.ts`.
 
-<!-- GAP, dragging and gear: turn the tap by hand, and hold the burette with a stand, when both are finished. -->
-
 ## 1. The room
 
 The same as in Getting started, with the camera on the tap and the flask.
@@ -123,6 +121,17 @@ answer.onchange = () => {
 ```
 
 ## Try this
+
+- **Hold the burette with a stand.** Its plate goes just under the flask, so nothing else has to move:
+
+```ts
+import { Stand } from "three-glassware";
+
+const stand = new Stand();
+stand.position.y = -stand.top;
+stand.hold(burette, stand.top + 0.16);
+scene.add(stand);
+```
 
 - **Take away the pH number.** Now the learner has the colour and nothing else, as in a school laboratory.
 - **Use vinegar.** Change `HCl` to `CH3COOH`. The pH starts near 2.9 and rises sooner, and the end is at the same volume.

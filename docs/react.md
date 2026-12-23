@@ -112,15 +112,42 @@ A vessel has `onEmpty`, which runs when the last of its liquid leaves.
 export const Large = () => <Beaker args={[600]} defaultVolume={400} color="teal" />;
 ```
 
-`Beaker`, `Burette`, `ConicalFlask`, `Pipette` and `OpenVessel` are ready to import. One line turns any other [item](items.md) into a component:
+Every [item](items.md), piece of equipment and [effect](effects.md) has a component of the same name.
 
 ```tsx
-import { ReagentBottle } from "three-glassware";
-import { glassware } from "three-glassware/react";
+import { ReagentBottle } from "three-glassware/react";
 
-const Bottle = glassware(ReagentBottle);
+export const Shelf = () => <ReagentBottle args={[500]} closed defaultVolume={400} color="orange" />;
+```
 
-export const Shelf = () => <Bottle args={[500]} closed defaultVolume={400} color="orange" />;
+## Equipment and effects
+
+`Held` puts what is inside it into the equipment around it. `at` is the height on a `Stand`, or the place in a `TestTubeRack`. On a stand without `at`, things stand on the plate.
+
+```tsx
+import { Bubbles, BunsenBurner, Flame, Held, RoundBottomFlask, Shade, Stand, Steam } from "three-glassware/react";
+
+export function Boiling() {
+  const stand = useRef<ComponentRef<typeof Stand>>(null);
+  const flask = useRef<ComponentRef<typeof RoundBottomFlask>>(null);
+  return (
+    <>
+      <Stand ref={stand}>
+        <Held>
+          <BunsenBurner gas={0.8}>
+            <Flame position={[0, 0.155, 0]} gas={0.8} air={0.6} roof={flask} />
+          </BunsenBurner>
+        </Held>
+        <Held at={0.21}>
+          <RoundBottomFlask ref={flask} defaultVolume={140} />
+        </Held>
+      </Stand>
+      <Bubbles vessel={flask} rate={0.8} />
+      <Steam vessel={flask} rate={0.8} />
+      <Shade vessel={stand} />
+    </>
+  );
+}
 ```
 
 ## Your own glassware
@@ -135,7 +162,7 @@ const wall: Profile = [[0, 0], [0.012, 0], [0.012, 0.1], [0.01, 0.1], [0.01, 0.0
 export const Tube = () => <OpenVessel args={[inside, wall]} defaultVolume={15} color="crimson" />;
 ```
 
-[Your own glassware](your-own-glassware.md) explains the two outlines. A class of your own becomes a component with `glassware`, as above.
+[Your own glassware](your-own-glassware.md) explains the two outlines. `glassware(YourClass)` turns a class of your own into a component.
 
 ## Use the rest of the kit
 

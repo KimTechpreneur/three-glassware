@@ -30,7 +30,38 @@ Without a number you get the size in bold.
 
 `tip(angle, at)` leans a vessel over its lip. [Pouring and dripping](pouring.md) shows how.
 
-<!-- GAP, gear: what holds up a round flask and a test tube goes here when stands and racks are finished. -->
+A round bottom flask and a test tube cannot stand by themselves. The equipment below holds them.
+
+## Equipment
+
+| | What it does | Controls |
+|---|---|---|
+| `Stand` | Holds glass in a clamp on its rod | `hold(item, height)` returns the `Clamp` |
+| `TestTubeRack` | Six places for tubes of 20, 70 or 100 mL | `hold(tube, place)`, counted from 0 on the left |
+| `Tripod` | Has a gauze to stand things on | `hold(item)` |
+| `Hotplate` | Heats and stirs | `hold(item)`, `heat` and `stir` from 0 to 1 |
+| `BunsenBurner` | Goes with a [`Flame`](effects.md) | `gas` from 0 to 1, and `flame`, the place where the flame stands |
+
+```ts
+import { ConicalFlask, Hotplate, RoundBottomFlask, Shade, Stand } from "three-glassware";
+
+const stand = new Stand();
+const round = new RoundBottomFlask();
+const clamp = stand.hold(round, 0.15);
+
+const hotplate = new Hotplate();
+hotplate.position.x = 0.3;
+hotplate.hold(new ConicalFlask());
+hotplate.heat = 0.5;
+
+scene.add(stand, new Shade(stand), hotplate, new Shade(hotplate));
+```
+
+Here the lowest point of the round flask is 150 mm above the bench. `clamp.position.y` moves the clamp and the glass up and down together.
+
+What a piece holds is its child, so it moves along when you move the piece. `top` is the height of the surface that things stand on.
+
+A hotplate turns its knobs, lights its lamp and turns a stirring bar. It does not make the water hot: [effects](effects.md) show that.
 
 ## Vessels that you open
 

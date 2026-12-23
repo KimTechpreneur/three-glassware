@@ -13,4 +13,7 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 - `studio` light for glass and `Shade` for the bench, with coloured light through the liquid
 - Components for React Three Fiber in `three-glassware/react`
 
-<!-- GAP: dragging, effects and gear get a line each when they are finished. -->
+- `Stand` with clamps, `TestTubeRack`, `Tripod`, `BunsenBurner` and `Hotplate`
+- `Bubbles`, `Steam`, `Flame`, `Plume` and `Precipitate`
+
+<!-- GAP: dragging gets a line when it is finished. -->

@@ -72,6 +72,10 @@ Light is followed through the glass and the liquid in every pixel they cover. So
 
 Memory is seldom the problem. Equal items share their shapes, and all print comes from one sheet of letters.
 
+## One heavy effect at a time
+
+Many plumes at once, or a solid while it forms, can take a whole frame by themselves. [Effects](effects.md) says which ones are heavy.
+
 ## Free what you no longer need
 
 ```ts

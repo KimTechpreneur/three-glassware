@@ -35,7 +35,9 @@ beaker.color.set("orange");
 scene.add(beaker, new Shade(beaker));
 ```
 
-`Shade` is the shadow on the bench. Liquid in a round glass works like a lens, so the shadow has a bright, coloured patch in it. It follows the beaker when you move it.
+`Shade` is the shadow on the bench. Liquid in a round glass works like a lens, so the shadow has a bright, coloured patch in it. It follows the beaker when you move it. A beaker on a stand, a tripod, a hotplate or a rack throws its shade there.
+
+Equipment can have a shade too, with `new Shade(stand)`. On a laptop it took about 60 ms when it first appeared and 10 ms each time the piece turned, so do not spin equipment in every frame.
 
 Its own `position.y` is the height of the bench. `beaker.dispose()` removes it as well.
 

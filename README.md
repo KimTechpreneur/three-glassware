@@ -57,7 +57,7 @@ Everything is life size. One unit is one metre, and 1 mL is the same as 1 cm³.
 
 `new Beaker()` holds 250 mL and `new Beaker(600)` holds 600. [Items](docs/items.md) lists every size and control.
 
-<!-- GAP, gear: stands, clamps, racks and burners go here when they are finished. -->
+There is equipment to go with it: `Stand` with its clamps, `TestTubeRack`, `Tripod`, `BunsenBurner` and `Hotplate`. And there are effects: `Bubbles`, `Steam`, `Flame`, `Plume` and `Precipitate`.
 
 ## Guides
 
@@ -65,17 +65,18 @@ Everything is life size. One unit is one metre, and 1 mL is the same as 1 cm³.
 - [Items](docs/items.md)
 - [Pouring and dripping](docs/pouring.md)
 - [Build a titration](docs/titration.md), with pH and indicators
+- [Bubbles, steam, solids and flames](docs/effects.md)
 - [How glass and liquid look](docs/look.md)
 - [React Three Fiber](docs/react.md)
 - [Your own glassware](docs/your-own-glassware.md)
 - [Phones](docs/phones.md)
 
-<!-- GAP, dragging and effects: a guide for each goes here when they are finished. -->
+<!-- GAP, dragging: a guide goes here when it is finished. -->
 
 ## Good to know
 
 - It needs Three.js 0.160 or newer and its `WebGLRenderer`. `WebGPURenderer` is not supported.
-- A beaker, a flask and a pour add about 16.5 kB to your page, compressed, on top of Three.js.
+- The first example adds about 19 kB to your page, compressed, on top of Three.js.
 - Volumes, levels and flow work without a page, so you can also use them on a server or in a worker.
 - It is a model for teaching and for games. Do not plan or measure real laboratory work with it.
 
