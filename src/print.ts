@@ -69,7 +69,7 @@ export function inked(shape: BufferGeometry, color: Color, liquid = new Liquid()
         if (above > 0.0 && way.y < 0.0) far = min(far, -vAt.y / way.y);
         if (above < 0.0 && down < 0.0) far = min(far, meets);
         // The walls throw light back through the liquid, and a surface that one looks along mostly mirrors the room.
-        float behind = min(2.5 * max(far - near, 0.0) / uWidth, 1.0) * (above < 0.0 ? 1.0 : min(2.0 * down, 1.0)), ground = bright(pow(max(uLiquid, vec3(0.002)), vec3(behind)));
+        float behind = min(2.5 * max(far - near, 0.0) / uWidth, 1.0) * (above < 0.0 ? 1.0 : min(3.0 * down, 1.0)), ground = bright(pow(max(uLiquid, vec3(0.002)), vec3(behind)));
         // The outline becomes the ink where it stands out from that at least half as well again.
         bool swap = behind > 0.0 && abs(log(bright(outline) / ground)) > abs(log(bright(diffuse) / ground)) + 0.4;
         outgoingLight = mix(outline, outgoingLight, (swap ? edge : inked) / diffuseColor.a);
