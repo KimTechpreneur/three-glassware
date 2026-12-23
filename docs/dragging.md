@@ -49,6 +49,7 @@ A tap opens when you drag it up and stays where you leave it. The first part of 
 |---|---|---|
 | Tab | Goes to the next one | The same |
 | Enter | Picks it up or puts it down | Closes it, or opens it to single drops |
+| Escape | Puts it down | |
 | Left and right | Move it, also over the next mouth | |
 | Up and down | Move it back and forth. Over a mouth, up pours and down stops | Open and close it |
 
