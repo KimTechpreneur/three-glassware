@@ -8,8 +8,6 @@ const POINTS = 16;
 const SWELL = 0.0007;
 /** How far the bottom corner is cut, so that it stays inside the rounded glass. */
 const BEVEL = 0.0022;
-/** Width in metres of the liquid that a stream takes its colour from. */
-const WIDE = 0.07;
 const UP = new Vector3(0, 1, 0);
 
 const VERTEX = /* glsl */ `
@@ -22,8 +20,11 @@ const VERTEX = /* glsl */ `
     vMiddle = (uPoint - modelMatrix[3].xyz) * turn / (uUnit * uUnit);
   #endif`;
 
-const CLOUD = /* glsl */ `
+const DEPTH = /* glsl */ `
   uniform float uCloud, uUnit;
+
+  // Depth of colour of a thread, as a share of its vessel's. By its own thickness it would look like water.
+  const float THREAD = 0.6;
 
   // Share of the light that solid grains send back before it gets through, along with the colour of the liquid.
   float hidden(float run) { return 1.0 - pow(max(1.0 - uCloud, 0.001), run); }`;
@@ -85,7 +86,10 @@ const TRACE = /* glsl */ `
     return max(end, 0.0);
   }
 
-  // The same, but stopping at the surface too.
+  // Depth of colour after a run that began where the inside is this wide. A narrow stem shows as much as the drops that leave it.
+  float depth(float run, float wide) { return max(run / uWidth, THREAD * min(run / wide, 1.0)); }
+
+  // The same as leave, but stopping at the surface too.
   float traverse(vec3 o, vec3 d, out vec3 n) {
     float run = leave(o, d, n), rise = dot(vSurface.xyz, d), top = (vSurface.w - dot(vSurface.xyz, o)) / rise;
     if (rise <= 0.0 || top >= run) return run;
@@ -113,6 +117,7 @@ const TRACE = /* glsl */ `
 const BODY = /* glsl */ `
   vec3 d = normalize(vRay), at = vAt, n, exit;
   float above = dot(vSurface.xyz, at) - vSurface.w, cover = 1.0, mirror = 0.0;
+  vec2 side = wall(at.y);
   // The liquid creeps up the glass, which draws a dark line round the front.
   float creep = 1.0 - smoothstep(0.3, 1.0, abs(above) / max(0.0007, 1.5 * fwidth(above)));
   if (above > 0.0) {
@@ -123,29 +128,30 @@ const BODY = /* glsl */ `
     if (cover + creep <= 0.0) discard;
     at += d * max(fall, 0.0);
     vec3 spread = at - vMiddle;
-    float away = length(at.xz), gap = wall(at.y).x - away, far = length(spread), wave = far - uRipple.x;
+    side = wall(at.y);
+    float away = length(at.xz), gap = side.x - away, far = length(spread), wave = far - uRipple.x;
     // At the very edge of the glass a ray can start just outside, and miss.
     cover *= step(0.0, gap);
     float climb = 0.9 * exp(-max(gap, 0.0) / 0.0012), ring = uRipple.y * 0.35 * sin(wave * 900.0) * exp(-wave * wave * 40000.0);
     n = normalize(vSurface.xyz - vec3(at.x, 0.0, at.z) / max(away, 1e-5) * climb + spread / max(far, 1e-5) * ring);
     mirror = 0.02 + 0.98 * pow(1.0 - clamp(-dot(d, n), 0.0, 1.0), 5.0);
   } else {
-    n = d.y > 0.0 && at.y < uOutline[0].y + 1e-6 ? vec3(0.0, -1.0, 0.0) : facing(at, wall(at.y).y);
+    n = d.y > 0.0 && at.y < uOutline[0].y + 1e-6 ? vec3(0.0, -1.0, 0.0) : facing(at, side.y);
     // Smoothed normals can turn away from the eye at an outline.
     n = normalize(n - d * max(dot(n, d) + 0.02, 0.0));
   }
 
   vec3 dye = max(diffuse, vec3(0.002)), way = refract(d, n, 1.0 / 1.33);
-  float run = traverse(at, way, exit);
+  float run = traverse(at, way, exit), wide = 2.0 * side.x;
   at += way * run;
-  vec3 through = pow(dye, vec3(run / uWidth));
+  vec3 through = pow(dye, vec3(depth(run, wide)));
   vec4 light = beyond(at, way, exit, d, through, 0.15);
   // Light that meets the glass at a slant is split: some gets out, and the rest crosses once more. Weighing both leaves no hard edges.
   float back = 1.0 - smoothstep(0.62, 0.92, dot(way, exit));
   if (back > 0.0) {
     way = reflect(way, exit);
     float again = traverse(at, way, exit);
-    vec3 deep = pow(dye, vec3((run + again) / uWidth));
+    vec3 deep = pow(dye, vec3(depth(run + again, wide)));
     // Half of it, since the room is seldom as bright as the light that was set up for the glass.
     light = mix(light, 0.5 * beyond(at + way * again, way, exit, d, deep, 0.3), back);
     through = mix(through, deep, back);
@@ -159,7 +165,7 @@ const BODY = /* glsl */ `
     light *= (1.0 - mirror) * (1.0 - creep);
     if (mirror > 0.0) light += mirror * vec4(lit(reflect(d, n), 0.12), 1.0);
     if (uCloud > 0.0) {
-      float share = hidden(run / uWidth) * (1.0 - mirror) * (1.0 - creep);
+      float share = hidden(depth(run, wide)) * (1.0 - mirror) * (1.0 - creep);
       light = mix(light, vec4(diffuse * lit(n, 1.0), 1.0), share);
     }
     gl_FragColor = vec4(light.rgb / max(light.a, 1e-4), light.a * max(cover, creep));
@@ -173,11 +179,9 @@ const FLOWING = /* glsl */ `
   // At the very edge a mirror looks straight on, and what is really behind shows better than the room.
   float straight = abs(dot(d, n)), mirror = (0.02 + 0.98 * pow(1.0 - straight, 5.0)) * smoothstep(0.0, 0.4, straight);
   vec3 off = 1.33 * way + (straight - 1.33 * deep) * (n + 2.0 * deep * way);
-  // How fast the normal turns gives the radius, and a colour is that of light through a vessel about this wide.
-  float radius = length(fwidth(vViewPosition)) / max(length(fwidth(vNormal)), 1e-6), run = 2.0 * deep * radius / (uUnit * WIDE);
   // Near the edge the whole room is squeezed into a pixel, so it is averaged.
-  float soft = min(length(fwidth(off)), 1.0);
-  vec3 through = pow(max(diffuse, vec3(0.002)), vec3(min(run, 1.0)));
+  float soft = min(length(fwidth(off)), 1.0), run = THREAD * deep;
+  vec3 through = pow(max(diffuse, vec3(0.002)), vec3(run));
   float bend = smoothstep(0.0, 0.5, 1.0 - dot(off, d)), dim = 1.0 - min(through.r, min(through.g, through.b)), part = bend + (1.0 - bend) * dim;
   vec3 light = through * mix(vec3(1.0), environment(off, max(0.1, soft)), bend);
   if (uCloud > 0.0) {
@@ -260,7 +264,7 @@ export class Liquid {
           varying vec4 vSurface;
           void main() {`)
         .replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERTEX}`);
-      shader.fragmentShader = `${shader.fragmentShader.split("void main() {")[0]}${ENVIRONMENT}${CLOUD}
+      shader.fragmentShader = `${shader.fragmentShader.split("void main() {")[0]}${ENVIRONMENT}${DEPTH}
         #ifdef TRACED
           ${TRACE}
         #endif
@@ -270,7 +274,7 @@ export class Liquid {
           #ifdef TRACED
             ${BODY}
           #else
-            ${FLOWING.replace("WIDE", String(WIDE))}
+            ${FLOWING}
           #endif
           #ifdef TINTS
             ${TINT}
