@@ -43,7 +43,7 @@ export function Split({ share, onShare, children, className }: Props) {
         className="group/line absolute inset-y-0 w-11 -translate-x-1/2 cursor-ew-resize touch-pan-y before:absolute before:inset-y-0 before:left-1/2 before:w-px before:-translate-x-1/2 before:bg-white before:mix-blend-difference focus-visible:outline-none"
       >
         <span className="absolute bottom-10 left-1/2 grid size-11 -translate-x-1/2 place-items-center rounded-full border-[2.5px] border-ink bg-page text-ink transition-transform group-hover/line:scale-110 group-focus-visible/line:outline-2 group-focus-visible/line:outline-offset-3 group-focus-visible/line:outline-ink group-active/line:scale-110">
-          <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M7 5 2.5 10 7 15M13 5l4.5 5-4.5 5" /></svg>
+          <svg viewBox="0 0 20 20" aria-hidden className="size-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M7 5 2.5 10 7 15M13 5l4.5 5-4.5 5" /></svg>
         </span>
       </div>
     </div>
