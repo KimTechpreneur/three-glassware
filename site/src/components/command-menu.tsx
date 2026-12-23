@@ -2,10 +2,11 @@ import { Command } from "cmdk";
 import { Dialog } from "radix-ui";
 import type { ReactNode } from "react";
 import { INSTALL } from "@/content/commands.ts";
+import { GUIDES } from "@/content/guides.ts";
 import { ITEMS } from "@/content/items.ts";
 import { range } from "@/content/sizes.ts";
 import { LIQUIDS, type Liquid } from "@/content/liquids.ts";
-import { GUIDES, REPO, to } from "@/lib/base.ts";
+import { REPO, to } from "@/lib/base.ts";
 import { setLook, useTheme } from "@/lib/look.ts";
 import { Kbd } from "./ui/kbd.tsx";
 
@@ -46,8 +47,8 @@ export default function CommandMenu({ open, onOpenChange }: { open: boolean; onO
               <Command.Group heading="Items" className={group}>
                 {ITEMS.map(({ slug, name, title }) => <Entry key={slug} aside={range(name)} onSelect={go(to(`items/${slug}/`))}>{title}</Entry>)}
               </Command.Group>
-              <Command.Group heading="Read" className={group}>
-                <Entry onSelect={go(GUIDES)}>Guides</Entry>
+              <Command.Group heading="Guides" className={group}>
+                {Object.values(GUIDES).map(({ title, href }) => <Entry key={title} onSelect={go(href)}>{title}</Entry>)}
                 <Entry onSelect={go(REPO)}>Code on GitHub</Entry>
               </Command.Group>
               <Command.Group heading="Do" className={group}>

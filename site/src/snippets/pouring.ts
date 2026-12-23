@@ -6,7 +6,7 @@ import { Beaker, ConicalFlask, Pour, Shade, studio } from "three-glassware";
 const beaker = new Beaker(), flask = new ConicalFlask();
 beaker.volume = VOLUME; // mL
 beaker.color.set("COLOUR");
-beaker.tip(TILT, new Vector3(0.006, 0.176, 0));
+beaker.tip(TILT, new Vector3(0.012, 0.16, 0));
 
 const pour = new Pour(beaker, flask), timer = new Timer();
 scene.environment = studio(renderer);

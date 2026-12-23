@@ -2,10 +2,8 @@ import MEASURES from "virtual:measures";
 import burette from "@/snippets/burette.ts?snippet";
 import opens from "@/snippets/opens.ts?snippet";
 import tips from "@/snippets/tips.ts?snippet";
-import beakerReact from "@/snippets/beaker-react.tsx?snippet";
 import buretteReact from "@/snippets/burette-react.tsx?snippet";
 import opensReact from "@/snippets/opens-react.tsx?snippet";
-import pipetteReact from "@/snippets/pipette-react.tsx?snippet";
 import tipsReact from "@/snippets/tips-react.tsx?snippet";
 import type { Sized, Specimen, SpecimenView } from "@/stage/acts/specimen.ts";
 import { isWide, SIZES, type ItemName } from "./sizes.ts";
@@ -33,100 +31,100 @@ export interface Item {
   pairs: ItemName[];
 }
 
-/** Code for items that tip and for items that open. `component` names one that the kit has no React component for yet. */
-const tipping = (name: ItemName, variable: string, component?: string) => ({
+/** The code for an item that tips and for one that opens. `variable` is its name in the Three.js code. */
+const tipping = (name: ItemName, variable: string) => ({
   "Three.js": rename(tips, { ReagentBottle: name, bottle: variable }),
-  React: component ? rename(tipsReact, { ReagentBottle: name, Bottle: component }) : rename(beakerReact, { Beaker: name }),
+  React: rename(tipsReact, { ReagentBottle: name }),
 });
-const opening = (name: ItemName, variable: string, component?: string) => ({
+const opening = (name: ItemName, variable: string) => ({
   "Three.js": rename(opens, { SeparatingFunnel: name, funnel: variable }),
-  React: component ? rename(opensReact, { SeparatingFunnel: name, TapFunnel: component }) : pipetteReact,
+  React: rename(opensReact, { SeparatingFunnel: name }),
 });
 
 export const ITEMS: Item[] = [
   {
     slug: "beaker", name: "Beaker", title: "Beaker", short: "beaker", control: "Tilt",
     line: "For holding and pouring. The lip keeps the stream in one place.",
-    description: "Glass beakers of 50 to 1000 mL for Three.js. Set the volume, tip one and it pours over its lip.",
+    description: "Glass beakers from 50 to 1000 mL for Three.js. Set the volume, tip one and it pours over its lip.",
     code: tipping("Beaker", "beaker"), pairs: ["ConicalFlask", "MeasuringCylinder"],
   },
   {
     slug: "conical-flask", name: "ConicalFlask", title: "Erlenmeyer (conical) flask", short: "flask", control: "Tilt",
     line: "For mixing. The narrow neck keeps the liquid in while you swirl.",
-    description: "Erlenmeyer flasks, also called conical flasks, of 50 to 1000 mL for Three.js. They fill to the right height at any volume.",
+    description: "Erlenmeyer flasks, also called conical flasks, from 50 to 1000 mL for Three.js. They fill to the right height at any volume.",
     code: tipping("ConicalFlask", "flask"), pairs: ["Burette", "Beaker"],
   },
   {
-    slug: "measuring-cylinder", name: "MeasuringCylinder", title: "Measuring (graduated) cylinder", short: "cylinder", control: "Tilt",
-    line: "For measuring a volume. The narrow tube puts the lines far apart.",
-    description: "Measuring cylinders, also called graduated cylinders, of 25 to 1000 mL for Three.js, with a printed scale that is right.",
-    code: tipping("MeasuringCylinder", "cylinder", "Cylinder"), pairs: ["Beaker", "ConicalFlask"],
+    slug: "round-bottom-flask", name: "RoundBottomFlask", title: "Round bottom flask", short: "flask", control: "Tilt",
+    line: "For heating. Warmth spreads evenly round a ball.",
+    description: "Round bottom flasks from 50 to 2000 mL for Three.js, with the level worked out for the ball and the neck.",
+    code: tipping("RoundBottomFlask", "flask"), pairs: ["Funnel", "Beaker"],
   },
   {
     slug: "volumetric-flask", name: "VolumetricFlask", title: "Volumetric flask", short: "flask", control: "Tilt", cover: "Stopper",
-    line: "For making a solution. It holds its size exactly at the ring on its neck.",
-    description: "Volumetric flasks of 50 to 1000 mL with a stopper for Three.js. Each one holds its size exactly at the ring.",
-    code: tipping("VolumetricFlask", "flask", "Flask"), pairs: ["Pipette", "Funnel"],
+    line: "For making a solution of an exact strength. Fill it to the ring.",
+    description: "Volumetric flasks from 50 to 1000 mL for Three.js, with a ring, a stopper and an exact volume at the mark.",
+    code: tipping("VolumetricFlask", "flask"), pairs: ["Pipette", "Funnel"],
   },
   {
-    slug: "burette", name: "Burette", title: "Burette (buret)", short: "burette", control: "Tap", part: { height: 0.19, y: 0.082 },
-    line: "For adding a little at a time. Has a tap that turns.",
-    description: "A 50 mL burette, or buret, for Three.js. Its tap lets out single drops, and its scale has a line every 0.1 mL.",
-    code: { "Three.js": burette, React: buretteReact }, pairs: ["ConicalFlask", "Funnel"],
-  },
-  {
-    slug: "pipette", name: "Pipette", title: "Pipette (pipet)", short: "pipette", control: "Release", part: { height: 0.36, y: 0.168 },
-    line: "For moving one exact volume. Comes with its rubber filler.",
-    description: "A 25 mL pipette, or pipet, for Three.js, with a rubber filler. Fill it, move it and let it out.",
-    code: opening("Pipette", "pipette"), pairs: ["VolumetricFlask", "Beaker"],
-  },
-  {
-    slug: "separating-funnel", name: "SeparatingFunnel", title: "Separating (separatory) funnel", short: "funnel", control: "Tap", cover: "Stopper",
-    line: "For letting liquid out from below. Has a tap and a stopper.",
-    description: "Separating funnels, also called separatory funnels, of 100 to 500 mL for Three.js, with a tap that turns and a stopper.",
-    code: opening("SeparatingFunnel", "funnel", "TapFunnel"), pairs: ["ConicalFlask", "Beaker"],
-  },
-  {
-    slug: "dropper", name: "Dropper", title: "Dropper", short: "dropper", control: "Squeeze",
-    line: "For single drops. Squeeze the teat and they fall.",
-    description: "A glass dropper with a rubber teat for Three.js. It holds 1.5 mL and lets out single drops when you squeeze it.",
-    code: opening("Dropper", "dropper", "GlassDropper"), pairs: ["TestTube", "WatchGlass"],
-  },
-  {
-    slug: "round-bottom-flask", name: "RoundBottomFlask", title: "Round bottom flask", short: "flask", control: "Tilt",
-    line: "For heating. Round glass warms evenly.",
-    description: "Round bottom flasks of 50 to 2000 mL for Three.js. Set the volume and the liquid finds its height in the ball.",
-    code: tipping("RoundBottomFlask", "flask", "Flask"), pairs: ["SeparatingFunnel", "Funnel"],
+    slug: "measuring-cylinder", name: "MeasuringCylinder", title: "Measuring (graduated) cylinder", short: "cylinder", control: "Tilt",
+    line: "For measuring any volume. Read it at eye level.",
+    description: "Measuring cylinders, or graduated cylinders, from 25 to 1000 mL for Three.js. The scale is right at every line.",
+    code: tipping("MeasuringCylinder", "cylinder"), pairs: ["Beaker", "Dropper"],
   },
   {
     slug: "test-tube", name: "TestTube", title: "Test tube", short: "test tube", control: "Tilt",
-    line: "For small amounts. Plain glass with a round bottom.",
-    description: "Test tubes of 20, 70 and 100 mL for Three.js. They fill, tip and pour like the larger glass.",
-    code: tipping("TestTube", "tube", "Tube"), pairs: ["Dropper", "Beaker"],
+    line: "For trying a little of something.",
+    description: "Test tubes of 20, 70 and 100 mL for Three.js. Fill them, tip them and pour.",
+    code: tipping("TestTube", "tube"), pairs: ["Dropper", "ReagentBottle"],
   },
   {
     slug: "reagent-bottle", name: "ReagentBottle", title: "Reagent bottle", short: "bottle", control: "Tilt", cover: "Stopper",
-    line: "For keeping a liquid. Take the stopper out before you pour.",
-    description: "Glass reagent bottles of 100 to 500 mL with a stopper for Three.js. Nothing leaves while the stopper is in.",
-    code: tipping("ReagentBottle", "bottle", "Bottle"), pairs: ["Beaker", "Dropper"],
+    line: "For keeping a solution. Take the stopper out before you pour.",
+    description: "Reagent bottles from 100 to 500 mL for Three.js, with a ground glass stopper that opens and closes.",
+    code: { "Three.js": tips, React: tipsReact }, pairs: ["Beaker", "Dropper"],
+  },
+  {
+    slug: "burette", name: "Burette", title: "Burette (buret)", short: "burette", control: "Tap", part: { height: 0.19, y: 0.082, pitch: 0 },
+    line: "For adding a little at a time. Has a tap that turns.",
+    description: "A 50 mL burette, or buret, for Three.js. Its tap lets out single drops, and its scale reads to 0.1 mL.",
+    code: { "Three.js": burette, React: buretteReact }, pairs: ["ConicalFlask", "Pipette"],
+  },
+  {
+    slug: "pipette", name: "Pipette", title: "Pipette (pipet)", short: "pipette", control: "Release", part: { height: 0.36, y: 0.168, pitch: 0 },
+    line: "For moving one exact volume. Comes with its rubber filler.",
+    description: "A 25 mL pipette, or pipet, for Three.js, with a rubber filler. Fill it, move it and let it out.",
+    code: opening("Pipette", "pipette"), pairs: ["ConicalFlask", "VolumetricFlask"],
+  },
+  {
+    slug: "dropper", name: "Dropper", title: "Dropper", short: "dropper", control: "Squeeze",
+    line: "For a drop here and there. Squeeze the teat.",
+    description: "A glass dropper with a rubber teat for Three.js. Squeeze it a little and single drops fall.",
+    code: opening("Dropper", "dropper"), pairs: ["TestTube", "WatchGlass"],
+  },
+  {
+    slug: "separating-funnel", name: "SeparatingFunnel", title: "Separating funnel", short: "funnel", control: "Tap", cover: "Stopper",
+    line: "Has a tap at the bottom and a stopper at the top.",
+    description: "Separating funnels from 100 to 500 mL for Three.js, with a tap that turns and a stopper.",
+    code: { "Three.js": opens, React: opensReact }, pairs: ["Beaker", "ConicalFlask"],
   },
   {
     slug: "funnel", name: "Funnel", title: "Funnel", short: "funnel", control: "Flow",
-    line: "For filling narrow necks. What goes in runs out of the stem.",
-    description: "Glass funnels 35 and 70 mm wide for Three.js. What you pour in runs out of the stem.",
-    code: opening("Funnel", "funnel", "GlassFunnel"), pairs: ["VolumetricFlask", "Burette"],
+    line: "For filling a narrow neck without a mess.",
+    description: "Glass funnels, 35 and 70 mm wide, for Three.js. What you pour in runs out of the stem.",
+    code: opening("Funnel", "funnel"), pairs: ["VolumetricFlask", "ReagentBottle"],
   },
   {
     slug: "petri-dish", name: "PetriDish", title: "Petri dish", short: "dish", control: "Tilt", cover: "Lid",
-    line: "For thin layers. Flat and wide, with a lid.",
-    description: "A Petri dish 100 mm wide for Three.js, with a lid you can take off. It fills to a thin, level layer.",
-    code: tipping("PetriDish", "dish", "Dish"), pairs: ["Dropper", "WatchGlass"],
+    line: "For growing cultures. Has a lid.",
+    description: "A 100 mm Petri dish with a lid for Three.js.",
+    code: tipping("PetriDish", "dish"), pairs: ["Dropper", "Pipette"],
   },
   {
     slug: "watch-glass", name: "WatchGlass", title: "Watch glass", short: "watch glass", control: "Tilt",
-    line: "A shallow bowl for small amounts. It also covers a beaker.",
-    description: "Watch glasses 60, 80 and 100 mm wide for Three.js. A few mL already make a wide pool.",
-    code: tipping("WatchGlass", "glass", "Glass"), pairs: ["Beaker", "Dropper"],
+    line: "For covering a beaker or drying a sample.",
+    description: "Watch glasses of 60, 80 and 100 mm for Three.js.",
+    code: tipping("WatchGlass", "glass"), pairs: ["Beaker", "Dropper"],
   },
 ];
 

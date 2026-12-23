@@ -1,13 +1,11 @@
-declare const ARGS: 250, VOLUME: number, OPEN: number;
+declare const ARGS: 250, VOLUME: number, CLOSED: boolean, OPEN: number;
 // ---cut---
-import { SeparatingFunnel } from "three-glassware";
-import { glassware } from "three-glassware/react";
+import { SeparatingFunnel } from "three-glassware/react";
 
-const TapFunnel = glassware(SeparatingFunnel);
-
-<TapFunnel
+<SeparatingFunnel
   args={[ARGS]}
-  volume={VOLUME}
+  defaultVolume={VOLUME}
   color="COLOUR"
+  closed={CLOSED}
   open={OPEN}
 />;

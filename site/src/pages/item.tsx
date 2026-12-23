@@ -12,6 +12,7 @@ import { ScaleSlider } from "@/components/ui/scale-slider.tsx";
 import { Segmented } from "@/components/ui/segmented.tsx";
 import { Slider } from "@/components/ui/slider.tsx";
 import { View } from "@/components/view.tsx";
+import { GUIDES } from "@/content/guides.ts";
 import { facts, itemOf, ITEMS, make, whole, type Item } from "@/content/items.ts";
 import { LIQUIDS, type Liquid } from "@/content/liquids.ts";
 import { SIZES } from "@/content/sizes.ts";
@@ -115,6 +116,7 @@ export function ItemPage({ item }: { item: Item }) {
               )}
               <div className="grid grid-cols-[5.5rem_1fr] items-center"><span className="text-soft">Liquid</span><LiquidPicker /></div>
             </div>
+            {closed && turn > 0 && <p className="text-soft">The {cover?.toLowerCase()} is {cover === "Lid" ? "on" : "in"}, so nothing leaves.</p>}
             <NoGlass />
             <CodePanel
               tabs={code}
@@ -127,10 +129,13 @@ export function ItemPage({ item }: { item: Item }) {
             <Button kind="line" size="s" className="w-fit" onClick={copy}>
               {copied ? <CopyLabel copied /> : `Copy a link to this ${short}`}
             </Button>
+            <p className="flex flex-wrap gap-x-8 gap-y-2 text-small">
+              {[GUIDES.items, GUIDES.pouring, GUIDES.react].map(({ title, href }) => <a key={title} href={href} className="py-1 font-medium underline decoration-line underline-offset-4 hover:decoration-ink">{title}</a>)}
+            </p>
             <div className="grid grid-cols-3 gap-4 border-t border-line pt-8">
-              <Figure caption={across ? "wide" : "marked to"}>{size}&nbsp;{unit}</Figure>
+              <Figure caption="sold as">{size}&nbsp;{unit}</Figure>
               <Figure caption="to the brim">{brim < 10 ? brim : Math.round(brim)}&nbsp;mL</Figure>
-              <Figure caption={cover ? `tall, with its ${cover.toLowerCase()}` : "tall"}>{((high - low) * 100).toFixed(1)}&nbsp;cm</Figure>
+              <Figure caption="tall">{((high - low) * 100).toFixed(1)}&nbsp;cm</Figure>
             </div>
           </div>
         </div>

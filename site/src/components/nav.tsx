@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { GUIDES, REPO, to } from "@/lib/base.ts";
+import { DOCS, REPO, to } from "@/lib/base.ts";
 import { MenuIcon, SearchIcon } from "./icons.tsx";
 import { ThemeSwitch } from "./theme-switch.tsx";
 import { Button } from "./ui/button.tsx";
@@ -8,7 +8,7 @@ import { Sheet } from "./ui/sheet.tsx";
 
 const CommandMenu = lazy(() => import("./command-menu.tsx"));
 
-const LINKS = [["Items", to("#items")], ["Scenes", to("#scenes")], ["Guides", GUIDES]];
+const LINKS = [["Items", to("#items")], ["Scenes", to("#scenes")], ["Guides", DOCS]];
 const link = "rounded-s px-2 py-2.5 font-medium text-soft hover:text-ink";
 
 /** The bar at the top of every page. `gap` leaves it open in the middle on wide screens, for the burette. */

@@ -21,7 +21,7 @@ export class Bench extends Group {
         // The lamp points at the side where the light comes out of the glass.
         float far = dot(at, at), near = dot(at - vec2(0.12, -0.06), at - vec2(0.12, -0.06));
         // It ends before the edge of its view, where a cut would show.
-        gl_FragColor = vec4(lamp * (0.45 * exp(-far * 3.5) + 0.55 * exp(-near * 22.0)) * smoothstep(1.0, 0.3, far) * smoothstep(0.0, 0.4, 1.0 - abs(seen.x / seen.w)), 1.0);
+        gl_FragColor = vec4(lamp * (0.45 * exp(-far * 3.5) + 0.55 * exp(-near * 22.0)) * smoothstep(1.0, 0.3, far) * smoothstep(0.0, 0.4, 1.0 - abs(seen.x / seen.w)) * smoothstep(0.0, 0.3, 1.0 + seen.y / seen.w), 1.0);
       }`,
   }));
 

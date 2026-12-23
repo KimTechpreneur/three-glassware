@@ -22,7 +22,7 @@ export function Segmented<Choice extends string>({ choices, value, onChange, lab
       {Object.entries<string>(choices).map(([choice, name]) => (
         <ToggleGroup.Item
           key={choice} value={choice}
-          className="h-10 rounded-s px-4 text-small font-medium text-soft hover:text-ink data-[state=on]:text-page max-md:min-w-9 max-md:px-2.5"
+          className="h-10 rounded-s px-4 text-small font-medium text-soft hover:text-ink data-[state=on]:text-page max-md:flex-1 max-md:px-2"
         >
           {name}
         </ToggleGroup.Item>

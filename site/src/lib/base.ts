@@ -3,4 +3,4 @@ export const to = (path = "") => `${import.meta.env.BASE_URL}${path}`;
 
 export const HOME = "https://kimtechpreneur.github.io/three-glassware/";
 export const REPO = "https://github.com/KimTechpreneur/three-glassware";
-export const GUIDES = `${REPO}/tree/main/docs`;
+export const DOCS = `${REPO}/tree/main/docs`;
