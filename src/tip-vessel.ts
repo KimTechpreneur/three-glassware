@@ -6,6 +6,9 @@ import { GRAVITY } from "./water.ts";
 /** Glass round the opening of a tip, in metres. Drops wet it, so they hang from its outside. */
 const GLASS = 0.001;
 
+/** Keeps a setting from 0 to 1. What is not a number counts as 0. */
+export const share = (value: number) => (value > 0 ? Math.min(1, value) : 0);
+
 /** A vessel that empties through its tip, which is also its origin. */
 export abstract class TipVessel extends Vessel {
   private readonly fastest: number;
@@ -25,7 +28,7 @@ export abstract class TipVessel extends Vessel {
 
   /** How far it is open, from 0 closed to 1. */
   get open() { return this.opened; }
-  set open(share: number) { this.opened = Math.min(1, Math.max(0, share)); }
+  set open(value: number) { this.opened = share(value); }
 
   // Torricelli's law: the flow goes with the root of the height above the tip.
   get outflow() {

@@ -1,6 +1,7 @@
-import { Group, MathUtils, Vector3, type Object3D } from "three";
+import { Group, Vector3, type Object3D } from "three";
 import { remembered } from "../item.ts";
 import { fused, solid } from "../shapes.ts";
+import { share } from "../tip-vessel.ts";
 import { Gear } from "./gear.ts";
 import { BLACK, BRASS, cut, IRON, knob, ring, STEEL } from "./parts.ts";
 
@@ -62,8 +63,8 @@ export class BunsenBurner extends Gear {
 
   /** How far the gas is turned on, from 0 to 1. */
   get gas() { return this.flow; }
-  set gas(share: number) {
-    this.flow = MathUtils.clamp(share, 0, 1);
+  set gas(value: number) {
+    this.flow = share(value);
     this.valve.rotation.y = this.flow * TURN;
   }
 

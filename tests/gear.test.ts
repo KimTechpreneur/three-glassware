@@ -191,3 +191,9 @@ test("each hotplate lights its own lamp", () => {
   assert.ok(glow(hot) > 1 && glow(cold) === 0);
   assert.ok(glow(hot.clone()) > 1);
 });
+
+test("a tap, valve or knob set to something that is not a number is shut", () => {
+  const burette = new Burette(), burner = new BunsenBurner(), hotplate = new Hotplate();
+  burette.open = burner.gas = hotplate.heat = hotplate.stir = NaN;
+  assert.deepEqual([burette.open, burner.gas, hotplate.heat, hotplate.stir], [0, 0, 0, 0]);
+});

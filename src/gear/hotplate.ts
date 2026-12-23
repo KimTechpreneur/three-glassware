@@ -1,7 +1,8 @@
-import { Group, MathUtils, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three";
+import { Group, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three";
 import { remembered } from "../item.ts";
 import { RED, RUBBER, WHITE } from "../materials.ts";
 import { fused, solid } from "../shapes.ts";
+import { share } from "../tip-vessel.ts";
 import { Gear, meet } from "./gear.ts";
 import { BLACK, cut, knob, plan, slab } from "./parts.ts";
 
@@ -97,14 +98,14 @@ export class Hotplate extends Gear {
 
   /** How far the heat is turned up, from 0 to 1. */
   get heat() { return this.shares.heat; }
-  set heat(share: number) {
-    this.turn("heat", share);
+  set heat(value: number) {
+    this.turn("heat", value);
     this.lamp.emissiveIntensity = 1.6 * this.heat;
   }
 
   /** How fast it stirs, from 0 to 1 for 1500 turns a minute. */
   get stir() { return this.shares.stir; }
-  set stir(share: number) { this.turn("stir", share); }
+  set stir(value: number) { this.turn("stir", value); }
 
   /** Stands an item on the middle of the plate. */
   hold(item: Object3D) {
@@ -134,8 +135,8 @@ export class Hotplate extends Gear {
     this.lamp.dispose();
   }
 
-  private turn(name: "heat" | "stir", share: number) {
-    this.shares[name] = MathUtils.clamp(share, 0, 1);
+  private turn(name: "heat" | "stir", value: number) {
+    this.shares[name] = share(value);
     this.getObjectByName(name)!.rotation.y = TURN * (1 - 2 * this.shares[name]);
   }
 }
