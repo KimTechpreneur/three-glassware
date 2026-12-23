@@ -17,6 +17,7 @@ const VERTEX = /* glsl */ `
     mat3 turn = mat3(modelMatrix);
     vRay = (isOrthographic ? -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]) : (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition) * turn;
     vSurface = vec4(uNormal * turn, dot(uNormal, uPoint - modelMatrix[3].xyz)) / uUnit;
+    vMiddle = (uPoint - modelMatrix[3].xyz) * turn / (uUnit * uUnit);
   #endif`;
 
 const CLOUD = /* glsl */ `
@@ -32,7 +33,7 @@ const TRACE = /* glsl */ `
   uniform vec2 uRipple;
   uniform float uLens;
   uniform mat4 modelViewMatrix;
-  varying vec3 vAt, vRay;
+  varying vec3 vAt, vRay, vMiddle;
   varying vec4 vSurface;
 
   // Radius of the inside at a height, and how fast it widens.
@@ -93,11 +94,12 @@ const BODY = /* glsl */ `
     cover = fall > 0.0 ? smoothstep(0.0, max(fwidth(spare), 1e-5), spare) : 0.0;
     if (cover + creep <= 0.0) discard;
     at += d * max(fall, 0.0);
-    float away = length(at.xz), gap = wall(at.y).x - away, wave = away - uRipple.x;
+    vec3 spread = at - vMiddle;
+    float away = length(at.xz), gap = wall(at.y).x - away, far = length(spread), wave = far - uRipple.x;
     // At the very edge of the glass a ray can start just outside, and miss.
     cover *= step(0.0, gap);
-    float slope = 0.9 * exp(-max(gap, 0.0) / 0.0012) - uRipple.y * 0.35 * sin(wave * 900.0) * exp(-wave * wave * 40000.0);
-    n = normalize(vSurface.xyz - vec3(at.x, 0.0, at.z) / max(away, 1e-5) * slope);
+    float climb = 0.9 * exp(-max(gap, 0.0) / 0.0012), ring = uRipple.y * 0.35 * sin(wave * 900.0) * exp(-wave * wave * 40000.0);
+    n = normalize(vSurface.xyz - vec3(at.x, 0.0, at.z) / max(away, 1e-5) * climb + spread / max(far, 1e-5) * ring);
     mirror = 0.02 + 0.98 * pow(1.0 - clamp(-dot(d, n), 0.0, 1.0), 5.0);
   } else {
     vec2 w = wall(at.y);
@@ -181,7 +183,7 @@ export class Liquid {
   get cloud() { return this.uniforms.uCloud.value; }
   set cloud(share: number) { this.uniforms.uCloud.value = share; }
 
-  /** Draws a ring on the surface, `radius` metres from the middle. */
+  /** Draws a ring on the surface, `radius` metres round the point that `settle` was given. */
   ripple(radius: number, strength: number) {
     this.uniforms.uRipple.value.set(radius, strength);
   }
@@ -217,7 +219,7 @@ export class Liquid {
         .replace("void main() {", `
           uniform vec3 uPoint, uNormal;
           uniform float uUnit;
-          varying vec3 vAt, vRay;
+          varying vec3 vAt, vRay, vMiddle;
           varying vec4 vSurface;
           void main() {`)
         .replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERTEX}`);
