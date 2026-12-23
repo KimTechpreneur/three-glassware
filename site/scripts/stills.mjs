@@ -13,6 +13,8 @@ const PAGES = [
   ...[...await named("items", "slug"), ...await named("extras", "slug")].map((slug) => `items/${slug}/`),
   ...(await named("scenes", "name")).map((name) => `scenes/${name}/`),
 ];
+/** Sizes in pixels. A scene with controls keeps the height that it has on the page. */
+const SIZES = { pairs: [1920, 640], titration: [1268, 528], "boiling-flask": [1268, 528] };
 const wanted = process.argv[2] ?? "";
 const CHROME = process.env.CHROME_PATH ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 
@@ -68,7 +70,7 @@ for (const theme of ["dark", "light"]) {
       const file = `${name}-${theme}.webp`;
       if (done.has(file) || !file.includes(wanted)) continue;
       done.add(file);
-      const [width, height] = name.endsWith("-tall") ? [1200, 1000] : [name === "pairs" ? 1920 : 1536, 640];
+      const [width, height] = name.endsWith("-tall") ? [1200, 1000] : SIZES[name] ?? [1536, 640];
       if (!(await run(alone(name, theme, width, height)))) throw new Error(`${file} did not play`);
       const { data } = await send("Page.captureScreenshot", { format: "webp", quality: 82, clip: { x: 0, y: 0, width, height, scale: 1 } });
       await writeFile(join("public/stills", file), Buffer.from(data, "base64"));
@@ -78,11 +80,12 @@ for (const theme of ["dark", "light"]) {
 }
 
 // The section with both kinds of light, with other words, is the card.
+await send("Emulation.setScrollbarsHidden", { hidden: true });
 await send("Emulation.setDeviceMetricsOverride", { width: 1200, height: 630, deviceScaleFactor: 1, mobile: false });
 await send("Page.navigate", { url: SITE });
 await wait(5000);
 await run(`(async () => {
-  document.head.insertAdjacentHTML("beforeend", "<style>header, .nav, #light [role=slider] { display: none !important } #light [data-split] { height: 630px }</style>");
+  document.head.insertAdjacentHTML("beforeend", "<style>header, .nav, #light [role=slider] { display: none !important } #light [data-split] { height: 630px } #light .beside { translate: 0 -60px }</style>");
   for (const half of document.querySelectorAll("#light [data-split] .beside")) {
     half.querySelector("h2").textContent = "Lab glassware that knows how much it holds";
     half.querySelector("p").textContent = "For Three.js";

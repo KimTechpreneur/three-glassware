@@ -47,7 +47,7 @@ export function Titration() {
       </div>
       <div ref={section} className="h-[380svh]">
         <div ref={card} className="card sticky top-16 grid h-[calc(100svh-5rem)] grid-rows-[minmax(0,1fr)_auto] p-2 lg:top-18 lg:max-h-[52rem] lg:grid-cols-[1.1fr_1fr] lg:grid-rows-1">
-          <div data-crop className="window"><View act={titration} onAct={setAct} still="titration" label="A burette over a flask. The flask turns pink." className="absolute inset-0" /></div>
+          <div data-crop className="window"><View act={titration} onAct={setAct} still="end-point" label="A burette over a flask. The flask turns pink." className="absolute inset-0" /></div>
           <div className="flex min-w-0 flex-col justify-center gap-5 px-4 pt-5 pb-3 md:px-8 md:py-8 lg:gap-8">
             <div className="flex gap-10">
               <Figure caption="base added">{added.toFixed(2)}&nbsp;mL</Figure>
