@@ -10,7 +10,7 @@ const reading = find("reading"), sliderName = find("slider-name");
 const renderer = new WebGLRenderer({ canvas, antialias: true });
 renderer.toneMapping = NeutralToneMapping;
 renderer.setClearColor("#ffffff");
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 
 const scene = new Scene(), camera = new PerspectiveCamera(30, 1, 0.01, 10), controls = new OrbitControls(camera, canvas);
 scene.environment = studio(renderer);
