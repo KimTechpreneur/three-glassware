@@ -6,6 +6,9 @@ import { dropVolume } from "./water.ts";
 
 /** Drops that follow each other faster than this, per second, run together into a stream. */
 const FASTEST_DRIP = 8;
+/** The longest step, and the most that one frame may take, in seconds. A page that was hidden should not empty the vessel at once. */
+const STEP = 0.1;
+const LONGEST = 0.5;
 /** Pace of the ripples, in m/s, and seconds between the splashes of a stream. */
 const RIPPLE = 0.12;
 const SPLASH_GAP = 0.24;
@@ -66,9 +69,10 @@ export class Pour extends Group<PourEvents> {
 
   /** Moves everything on by `seconds`. */
   update(seconds: number) {
-    // A page that was hidden should not empty the vessel in one step.
-    const dt = Math.min(seconds, 0.1);
-    if (!(dt > 0)) return;
+    for (let left = Math.min(seconds, LONGEST); left > 1e-6; left -= STEP) this.step(Math.min(left, STEP));
+  }
+
+  private step(dt: number) {
     const { from, to, jet, falling } = this;
     this.unit = from.getWorldScale(moved).y || 1e-9;
     from.aim(jet);

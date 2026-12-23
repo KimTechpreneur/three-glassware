@@ -107,6 +107,16 @@ test("water thins a colour out, and more of the same colour changes nothing", ()
   assert.ok(flask.color.g > 0.7 && flask.color.g < 0.8);
 });
 
+test("a slow computer pours as fast as a quick one", () => {
+  const landed = [1 / 60, 1 / 5, 1 / 2].map((frame) => {
+    const { flask, pour } = overFlask(150, 1.2);
+    for (let t = 0; t < 0.999; t += frame) pour.update(frame);
+    return flask.volume;
+  });
+  assert.ok(landed[0] > 40);
+  for (const volume of landed) near(volume, landed[0], landed[0] * 0.01);
+});
+
 test("an empty vessel takes the colour that is poured in", () => {
   const flask = new ConicalFlask(), teal = new Color("teal");
   flask.receive(10, teal);
