@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import "three";
+import { Object3D, Vector3 } from "three";
 import ReactThreeTestRenderer from "@react-three/test-renderer";
 import { createElement as h, createRef, Fragment, StrictMode, Suspense, type ComponentRef, type ReactNode } from "react";
 import * as kit from "../src/index.ts";
 import * as components from "../src/react/index.ts";
 
-const { Beaker, Burette, ConicalFlask, OpenVessel, Pour, useVessel } = components;
+const { Beaker, Bubbles, Burette, ConicalFlask, Flame, Held, Hotplate, OpenVessel, Plume, Pour, RoundBottomFlask, Stand, Steam, TestTube } = components;
+const { TestTubeRack, useVessel } = components;
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -185,14 +186,74 @@ test("the core entry never reaches React", () => {
   assert.deepEqual([...seen].filter((name) => /react/.test(name)), []);
 });
 
-test("every vessel of the kit has a component", () => {
-  const vessels = Object.entries(kit).filter(([, item]) => typeof item === "function" && "receive" in (item.prototype ?? {})).map(([name]) => name);
-  assert.ok(vessels.length >= 15);
-  assert.deepEqual(vessels.filter((name) => !(name in components)), []);
+test("every item of the kit has a component", () => {
+  const items = Object.entries(kit).filter(([, item]) => typeof item === "function" && item.prototype instanceof Object3D).map(([name]) => name);
+  assert.ok(items.length >= 27, `${items.length} items`);
+  assert.deepEqual(items.filter((name) => !(name in components)), []);
 });
 
-test("marks take a colour, as the liquid does", async () => {
-  const ref = createRef<ComponentRef<typeof Beaker>>();
-  await render(h(Beaker, { ref, marks: "#ff0000" }));
-  assert.equal(ref.current!.marks.getHexString(), "ff0000");
+test("the vessel says when a drop lands and when the last of its liquid leaves", async () => {
+  const burette = createRef<ComponentRef<typeof Burette>>(), flask = createRef<ComponentRef<typeof ConicalFlask>>();
+  let drops = 0, emptied = 0;
+  const renderer = await render(h(Fragment, null,
+    h(Burette, { ref: burette, volume: 0.2, open: 0.05, position: [0, 0.16, 0], onEmpty: () => emptied++ }),
+    h(ConicalFlask, { ref: flask }),
+    h(Pour, { from: burette, to: flask, onDrop: ({ volume }) => (drops += volume) })));
+  await frames(renderer, 8);
+  assert.equal(emptied, 1);
+  assert.ok(Math.abs(drops - flask.current!.volume) < 1e-9 && drops > 0, `${drops} dropped`);
+});
+
+test("Held puts items in the gear around it, and lets them go again", async () => {
+  const stand = createRef<ComponentRef<typeof Stand>>(), burette = createRef<ComponentRef<typeof Burette>>();
+  const flask = createRef<ComponentRef<typeof ConicalFlask>>(), tube = createRef<ComponentRef<typeof TestTube>>();
+  const scene = (held: boolean, height = 0.16) => h(Fragment, null,
+    h(Stand, { ref: stand },
+      held && h(Held, { at: height }, h(Burette, { ref: burette })),
+      h(Held, null, h(ConicalFlask, { ref: flask }))),
+    h(TestTubeRack, null, h(Held, { at: 2 }, h(TestTube, { ref: tube }))));
+  const renderer = await render(scene(true));
+  const at = (object: Object3D) => object.getWorldPosition(new Vector3()).toArray().map((v) => Math.round(v * 1000) / 1000);
+  assert.deepEqual(at(burette.current!), [0, 0.16, 0]);
+  assert.deepEqual(at(flask.current!), [0, stand.current!.top, 0]);
+  assert.ok(tube.current!.getWorldPosition(new Vector3()).x < 0);
+  await update(renderer, scene(true, 0.2));
+  assert.deepEqual(at(burette.current!), [0, 0.2, 0]);
+  const inStand = stand.current!.children.length, glass = burette.current!.getObjectByProperty("type", "Mesh")!;
+  await update(renderer, scene(false));
+  // The clamp is gone, and nothing is left of what it held.
+  assert.equal(stand.current!.children.length, inStand - 1);
+  assert.equal(stand.current!.getObjectsByProperty("type", "Mesh").includes(glass), false);
+});
+
+test("effects wait for their vessel and then move by themselves", async () => {
+  const flask = createRef<ComponentRef<typeof RoundBottomFlask>>(), bubbles = createRef<ComponentRef<typeof Bubbles>>();
+  const steam = createRef<ComponentRef<typeof Steam>>(), flame = createRef<kit.Flame>(), plate = createRef<ComponentRef<typeof Hotplate>>();
+  const scene = (heated: boolean) => h(Fragment, null,
+    h(Bubbles, { ref: bubbles, vessel: flask, rate: 1 }),
+    h(Steam, { ref: steam, vessel: flask, rate: 1 }),
+    h(Flame, { ref: flame, roof: heated ? flask : 0.2 }),
+    h(Hotplate, { ref: plate, stir: 0.3 }, h(Held, null, h(Beaker, { volume: 100 }))),
+    h(RoundBottomFlask, { ref: flask, volume: 130, position: [0, 0.2, 0] }));
+  const renderer = await render(scene(true));
+  const bar = plate.current!.getObjectByName("stirring bar")!, still = bar.rotation.y;
+  await frames(renderer, 1);
+  assert.ok(bubbles.current!.visible && steam.current!.visible);
+  assert.equal(flame.current!.roof, flask.current);
+  assert.notEqual(bar.rotation.y, still);
+  await update(renderer, scene(false));
+  assert.equal(flame.current!.roof, 0.2);
+});
+
+test("a Plume takes the colour of the vessel it is poured from, or its own", async () => {
+  const flask = createRef<ComponentRef<typeof ConicalFlask>>(), beaker = createRef<ComponentRef<typeof Beaker>>();
+  const poured = createRef<kit.Plume>(), plain = createRef<kit.Plume>();
+  const renderer = await render(h(Fragment, null,
+    h(Beaker, { ref: beaker, color: "crimson" }),
+    h(ConicalFlask, { ref: flask }),
+    h(Plume, { ref: poured, vessel: flask, from: beaker }),
+    h(Plume, { ref: plain, vessel: flask, color: "teal" })));
+  await frames(renderer, 0.2);
+  assert.equal(poured.current!.color, beaker.current!.color);
+  assert.equal(plain.current!.color.getHexString(), "008080");
 });

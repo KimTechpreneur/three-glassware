@@ -50,6 +50,54 @@
           "type": "registry:component"
         }
       ]
+    },
+    {
+      "name": "titration",
+      "type": "registry:block",
+      "title": "Titration",
+      "description": "A burette drips base into acid. You turn the tap, read the volume and the pH, and the flask turns pink by itself.",
+      "dependencies": [
+        "three-glassware",
+        "three",
+        "@react-three/fiber"
+      ],
+      "devDependencies": [
+        "@types/three"
+      ],
+      "files": [
+        {
+          "path": "titration.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "glass-stage.tsx",
+          "type": "registry:component"
+        }
+      ]
+    },
+    {
+      "name": "boiling-flask",
+      "type": "registry:block",
+      "title": "Boiling flask",
+      "description": "A round flask over a Bunsen burner, with flame, bubbles and steam, and one dial for the heat.",
+      "dependencies": [
+        "three-glassware",
+        "three",
+        "@react-three/fiber"
+      ],
+      "devDependencies": [
+        "@types/three"
+      ],
+      "files": [
+        {
+          "path": "boiling-flask.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "glass-stage.tsx",
+          "type": "registry:component"
+        }
+      ]
     }
   ]
 }

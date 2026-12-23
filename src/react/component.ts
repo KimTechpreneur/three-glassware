@@ -15,7 +15,7 @@ type Controls<T> = {
 }[Exclude<keyof T, keyof Group>];
 
 type Settings<T> =
-  & Partial<Pick<T, Controls<T>>>
+  & Partial<Pick<T, Exclude<Controls<T>, "color" | "marks">>>
   & { [K in "color" | "marks" as T extends { [name in K]: Color } ? K : never]?: ColorRepresentation }
   // `defaultVolume` fills the vessel once, when it first appears.
   & (T extends Vessel ? { defaultVolume?: number; onEmpty?: () => void } : unknown)
