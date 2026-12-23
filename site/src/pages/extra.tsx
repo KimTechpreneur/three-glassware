@@ -30,7 +30,7 @@ export function ExtraPage({ extra }: { extra: Extra }) {
     <>
       <Nav />
       <main id="page" className="page">
-        <div className="grid gap-x-16 lg:grid-cols-[1fr_32.5rem]">
+        <div className="grid gap-x-16 lg:grid-cols-[1fr_clamp(32.5rem,38vw,34rem)]">
           <View
             act={async () => new (await import("@/stage/acts/extras.ts")).Showing(name, values, true, 1.2)}
             onAct={setAct} still={`${slug}-tall`} label={label} turns
