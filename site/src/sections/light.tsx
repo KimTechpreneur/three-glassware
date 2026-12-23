@@ -1,0 +1,93 @@
+import { useContext, useEffect, useRef, useState } from "react";
+import { LiquidPicker } from "@/components/liquid-picker.tsx";
+import { NavPicture } from "@/components/nav.tsx";
+import { stop } from "@/components/rail.tsx";
+import { Split } from "@/components/split.tsx";
+import { Segmented } from "@/components/ui/segmented.tsx";
+import { View } from "@/components/view.tsx";
+import { ROOMS } from "@/content/rooms.ts";
+import { setLook, sweep, useRoom, useTheme, type Theme } from "@/lib/look.ts";
+import { useLiquidColour } from "@/lib/use-liquid-colour.ts";
+import { BESIDE } from "@/lib/use-media.ts";
+import type { Pairs } from "@/stage/acts/pairs.ts";
+import type { Rail } from "@/stage/acts/rail.ts";
+import { StageContext } from "@/stage/open-stage.ts";
+
+const pairs = async () => new (await import("@/stage/acts/pairs.ts")).Pairs(matchMedia(BESIDE).matches);
+
+/** The burette of the page, drawn again in the light of this half. */
+function Tube({ rail }: { rail: Rail | undefined }) {
+  const box = useRef<HTMLDivElement>(null), stage = useContext(StageContext);
+  useEffect(() => {
+    if (!rail || !stage) return;
+    let hide: (() => void) | undefined;
+    void stage.then((open) => { hide = open?.show(box.current!, async () => rail); });
+    return () => hide?.();
+  }, [stage, rail]);
+  return <div ref={box} className="pointer-events-none fixed inset-x-0 top-0 h-lvh" />;
+}
+
+function Half({ theme, rail }: { theme: Theme; rail: Rail | undefined }) {
+  const [act, setAct] = useState<Pairs>();
+  useLiquidColour(act, theme);
+  return (
+    <>
+      <Tube rail={rail} />
+      {/* Both halves say the same, so one is enough to hear. */}
+      <div aria-hidden={theme === "dark"} className="page relative pt-24 lg:pt-32">
+        <div className="beside">
+          <h2 className="text-title font-semibold">Change the light. The glass answers.</h2>
+          <p className="mt-5 max-w-[27.5rem] text-lead text-soft">
+            Drag the line. On one side the light comes from behind the glass. On the other the background is dark, and the edges shine.
+          </p>
+        </div>
+      </div>
+      <View act={pairs} onAct={setAct} still="pairs" label="A flask, a beaker and a round flask on each side of the burette." className="absolute inset-x-0 bottom-0 h-1/2 lg:h-[56%]" />
+    </>
+  );
+}
+
+/** The same glass in two kinds of light. The bar at the top follows the line too. */
+export function Light({ rail }: { rail: Rail | undefined }) {
+  const [share, setShare] = useState(0.5), theme = useTheme(), room = useRoom();
+  const pane = useRef<HTMLDivElement>(null), bars = { light: useRef<HTMLDivElement>(null), dark: useRef<HTMLDivElement>(null) };
+
+  useEffect(() => {
+    const follow = () => {
+      const { top, bottom, width } = pane.current!.getBoundingClientRect(), line = share * width;
+      const tall = bars.light.current!.clientHeight, from = Math.max(0, top), to = Math.max(0, tall - bottom);
+      // The ground of the real bar stops where the pane passes under it, or it would show in the opening for the burette.
+      document.documentElement.style.setProperty("--bar", `inset(${to ? tall - to : 0}px 0 ${to ? 0 : tall - Math.min(tall, from)}px)`);
+      for (const [side, bar] of Object.entries(bars)) {
+        bar.current!.style.clipPath = `inset(${from}px ${side === "light" ? width - line : 0}px ${to}px ${side === "light" ? 0 : line}px)`;
+        bar.current!.style.visibility = from + to >= tall ? "hidden" : "visible";
+      }
+    };
+    follow();
+    addEventListener("scroll", follow, { passive: true });
+    addEventListener("resize", follow);
+    return () => {
+      removeEventListener("scroll", follow);
+      removeEventListener("resize", follow);
+      document.documentElement.style.removeProperty("--bar");
+    };
+  }, [share]);
+
+  return (
+    <section id="light" {...stop(33, 0.42)} className="mt-section">
+      <NavPicture theme="light" ref={bars.light} />
+      <NavPicture theme="dark" ref={bars.dark} />
+      <div ref={pane}>
+        <Split share={share} onShare={setShare} className="h-[calc(100svh-5.5rem)] min-h-140 max-md:h-160">{(side) => <Half theme={side} rail={rail} />}</Split>
+      </div>
+      <div className="page relative flex flex-wrap items-center gap-x-12 gap-y-4 bg-page py-5">
+        <div className="flex items-center gap-4"><span className="text-soft">Liquid</span><LiquidPicker /></div>
+        <div className="flex items-center gap-4"><span className="text-soft">Reflections</span><Segmented label="Reflections" choices={ROOMS} value={room} onChange={(next) => setLook({ room: next })} /></div>
+        <div className="flex items-center gap-4 lg:ml-auto">
+          <span className="text-soft">Background</span>
+          <Segmented label="Background of the whole page" choices={{ light: "Bright field", dark: "Dark field" }} value={theme} onChange={(next) => sweep(next)} />
+        </div>
+      </div>
+    </section>
+  );
+}

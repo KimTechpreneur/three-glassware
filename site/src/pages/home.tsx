@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Footer } from "@/components/footer.tsx";
 import { Gauge } from "@/components/gauge.tsx";
 import { Nav } from "@/components/nav.tsx";
-import { Rail, stop } from "@/components/rail.tsx";
+import { Rail } from "@/components/rail.tsx";
 import { Ending } from "@/sections/ending.tsx";
 import { Hero } from "@/sections/hero.tsx";
+import { Light } from "@/sections/light.tsx";
 import { Pour } from "@/sections/pour.tsx";
 import { RealSize } from "@/sections/real-size.tsx";
 import { ShelfSection } from "@/sections/shelf.tsx";
@@ -18,14 +19,18 @@ export function Home() {
       <Rail onAct={setRail} />
       <Gauge rail={rail} />
       <Nav gap />
-      <main id="page" className="page">
-        <Hero />
-        <Pour />
-        <RealSize rail={rail} />
-        <ShelfSection />
-        <Titration />
-        <section {...stop(38)} className="beside h-[100vh]" />
-        <Ending />
+      <main id="page">
+        <div className="page">
+          <Hero />
+          <Pour />
+          <RealSize rail={rail} />
+          <ShelfSection />
+          <Titration />
+        </div>
+        <Light rail={rail} />
+        <div className="page">
+          <Ending />
+        </div>
       </main>
       <Footer />
     </>

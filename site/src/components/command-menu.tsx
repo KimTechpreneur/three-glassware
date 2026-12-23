@@ -7,7 +7,7 @@ import { ITEMS } from "@/content/items.ts";
 import { range } from "@/content/sizes.ts";
 import { LIQUIDS, type Liquid } from "@/content/liquids.ts";
 import { REPO, to } from "@/lib/base.ts";
-import { setLook, useTheme } from "@/lib/look.ts";
+import { setLook, sweep, useTheme } from "@/lib/look.ts";
 import { Kbd } from "./ui/kbd.tsx";
 
 const Entry = ({ onSelect, children, aside }: { onSelect: () => void; children: ReactNode; aside?: string }) => (
@@ -53,7 +53,7 @@ export default function CommandMenu({ open, onOpenChange }: { open: boolean; onO
               </Command.Group>
               <Command.Group heading="Do" className={group}>
                 <Entry onSelect={act(() => navigator.clipboard.writeText(INSTALL))}>Copy the install command</Entry>
-                <Entry onSelect={act(() => setLook({ theme: other }))}>Switch to {other === "dark" ? "dark" : "bright"} field</Entry>
+                <Entry onSelect={act(() => sweep(other))}>Switch to {other === "dark" ? "dark" : "bright"} field</Entry>
                 {(Object.keys(LIQUIDS) as Liquid[]).map((liquid) => (
                   <Entry key={liquid} onSelect={act(() => setLook({ liquid }))}>
                     Change the liquid to {LIQUIDS[liquid].name.toLowerCase()}

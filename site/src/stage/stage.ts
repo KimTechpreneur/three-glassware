@@ -1,5 +1,6 @@
 import { Color, NeutralToneMapping, WebGLRenderer, type Texture } from "three";
 import { studio } from "three-glassware";
+import type { Room } from "@/content/rooms.ts";
 import type { Act } from "./act.ts";
 
 interface View {
@@ -27,7 +28,8 @@ const isDark = (element: HTMLElement) => element.closest<HTMLElement>("[data-the
 export class Stage {
   private readonly canvas: HTMLCanvasElement;
   private readonly renderer: WebGLRenderer;
-  private readonly views = new Map<Element, View>();
+  /** In the order of the page, so that what comes later lies in front. */
+  private views = new Map<Element, View>();
   private readonly calm = matchMedia("(prefers-reduced-motion: reduce)");
   private readonly watcher: IntersectionObserver;
   private studio: Texture;
@@ -54,6 +56,8 @@ export class Stage {
     // Opened answers, changed tabs and late fonts move the views without a scroll.
     new ResizeObserver(() => this.next()).observe(document.body);
     new MutationObserver(() => this.wakeAll()).observe(document.documentElement, { attributeFilter: ["data-theme"] });
+    new MutationObserver(() => this.relight()).observe(document.documentElement, { attributeFilter: ["data-room"] });
+    if (document.documentElement.dataset.room !== "studio") void this.relight();
     addEventListener("scroll", () => this.next(), { passive: true });
     this.calm.addEventListener("change", () => {
       for (const { act } of this.views.values()) act?.hold(this.calm.matches);
@@ -61,15 +65,13 @@ export class Stage {
     canvas.addEventListener("webglcontextlost", () => {
       for (const { element } of this.views.values()) delete element.dataset.live;
     });
-    canvas.addEventListener("webglcontextrestored", () => {
-      this.studio = studio(this.renderer);
-      this.wakeAll();
-    });
+    canvas.addEventListener("webglcontextrestored", () => this.relight());
   }
 
   /** Plays an act inside `element`. `create` makes it once the element comes near. Returns how to stop it. */
   show(element: HTMLElement, create: () => Promise<Act>) {
     this.views.set(element, { element, create, picture: element.querySelector("canvas"), asked: false, near: false, awake: true, kept: false });
+    this.views = new Map([...this.views].sort(([a], [b]) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING ? 1 : -1)));
     this.watcher.observe(element);
     return () => {
       this.watcher.unobserve(element);
@@ -108,6 +110,14 @@ export class Stage {
     view.awake = true;
     view.kept = false;
     this.next();
+  }
+
+  /** Puts all glass in the room that the page asks for. */
+  private async relight() {
+    const { light } = await import("./rooms.ts"), next = await light(document.documentElement.dataset.room as Room, this.renderer);
+    this.studio.dispose();
+    this.studio = next;
+    this.wakeAll();
   }
 
   private wakeAll() {

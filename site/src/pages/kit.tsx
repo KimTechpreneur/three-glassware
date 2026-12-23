@@ -51,7 +51,7 @@ function Scene({ theme }: { theme?: "light" | "dark" }) {
 
 /** Every component of the site in its states. */
 export function Kit() {
-  const [tilt, setTilt] = useState(50), [share, setShare] = useState(30), [choice, setChoice] = useState("softbox");
+  const [tilt, setTilt] = useState(50), [line, setLine] = useState(0.5), [share, setShare] = useState(30), [choice, setChoice] = useState("softbox");
   return (
     <>
       <Nav />
@@ -121,7 +121,7 @@ export function Kit() {
 
         <Part title="Grid of demonstrations"><Bento><Drops className="md:row-span-2" /><Level /><Mix /></Bento></Part>
 
-        <Part title="Light and dark" note="One scene drawn twice, once in each studio."><Split className="h-120">{(theme) => <Scene theme={theme} />}</Split></Part>
+        <Part title="Light and dark" note="One scene drawn twice, once in each studio."><Split share={line} onShare={setLine} className="h-120">{(theme) => <Scene theme={theme} />}</Split></Part>
 
         <Part title="Scenes"><SceneChooser stage={() => <Scene />} /></Part>
 

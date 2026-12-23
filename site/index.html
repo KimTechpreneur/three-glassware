@@ -6,9 +6,10 @@
     <!--head-->
     <script>
       {
-        const { dataset } = document.documentElement, { theme, liquid } = localStorage;
+        const { dataset } = document.documentElement, { theme, liquid, room } = localStorage;
         dataset.theme = theme ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
         dataset.liquid = liquid ?? "pink";
+        dataset.room = room ?? "studio";
       }
     </script>
   </head>
