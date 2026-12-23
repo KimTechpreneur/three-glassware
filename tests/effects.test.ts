@@ -225,6 +225,8 @@ test("a flame spreads under the vessel right above it, and follows a round floor
   const { x } = room(beaker);
   beaker.position.x = 0.2;
   assert.ok(room(beaker).y > 20 && room(beaker).x < x);
+  beaker.position.set(0, -0.05, 0);
+  assert.ok(room(beaker).y > 20);
 });
 
 test("steam needs a hot liquid, and fades when it cools", () => {
