@@ -8,9 +8,10 @@ import { pourAngle } from "../pouring.ts";
 import { Spring } from "../spring.ts";
 import { Wall } from "../wall.ts";
 
-/** The first fill starts at this reading and rises this fast, both in mL. */
-const LOW = 12;
+/** The first fill starts at this reading and rises this fast, both in mL. It is this many seconds old in the first frame. */
+const LOW = 15;
 const RISE = 7.5;
+const AHEAD = 0.4;
 /** Past this reading the camera rises over the flask and the tap can be seen to run. */
 const ENDING = 44;
 /** Where the lip of the beaker stays. */
@@ -55,6 +56,8 @@ export class Rail extends Act {
     this.beaker.volume = 100;
     this.balance();
     this.scene.add(this.wall, bench, this.flask, this.burette, this.beaker, this.fill, this.tap);
+    // The still picture has the stream in the air, and the live glass takes over from it.
+    if (this.missing) this.pour(AHEAD);
   }
 
   /** Where the row of items is on the screen, in pixels, and how much of it is there. */
@@ -88,6 +91,7 @@ export class Rail extends Act {
 
   protected override rest() {
     this.missing = 0;
+    this.fill.reset();
     this.balance();
   }
 
