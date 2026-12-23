@@ -3,7 +3,7 @@ import { Pour as Stream } from "../index.ts";
 import { glassware, type ItemProps } from "./component.ts";
 import { useVessels, type VesselSource } from "./use-vessels.ts";
 
-export type PourProps = Omit<ItemProps<typeof Stream>, "args"> & { from: VesselSource; to: VesselSource };
+export type PourProps = Omit<ItemProps<typeof Stream>, "args" | "to"> & { from: VesselSource; to: VesselSource };
 
 const Carrier = /* @__PURE__ */ glassware(Stream);
 

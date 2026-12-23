@@ -24,7 +24,8 @@ const moved = new Vector3();
  */
 export class Pour extends Group<PourEvents> {
   readonly from: Vessel;
-  readonly to: Vessel;
+  /** The vessel below. It may change while liquid is in the air, which then falls into the new one or past it. */
+  to: Vessel;
   /** Liquid lost so far, in cm³: what missed, and what ran over when the vessel below was full. */
   spilled = 0;
   private readonly jet = newJet();

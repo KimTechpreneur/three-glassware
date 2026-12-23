@@ -72,7 +72,7 @@ export class Pours {
     if (run.to === to) return;
     this.end(run);
     run.to = to;
-    Object.assign(run.pour, { to: to ?? this.nowhere });
+    run.pour.to = to ?? this.nowhere;
   }
 
   private end(run: Run) {
