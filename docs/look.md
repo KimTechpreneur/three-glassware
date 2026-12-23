@@ -8,7 +8,7 @@ The samples use the `renderer` and `scene` from [Getting started](getting-starte
 
 ```ts
 import { ACESFilmicToneMapping, Color, NeutralToneMapping } from "three";
-import { Beaker, Shade, studio } from "three-glassware";
+import { Beaker, Shade, Solution, studio } from "three-glassware";
 
 scene.environment = studio(renderer);
 ```
@@ -47,6 +47,27 @@ The colour is what you see when light goes straight through the widest part. The
 
 Water is the default colour, `#f4f7fc`.
 
+## Marks
+
+The print on the glass has a colour too. The blue reads well on white and on dark. A thin outline goes round every mark, so it stays readable over liquid.
+
+```ts
+beaker.marks.set("white");
+```
+
+## Cloudy liquid
+
+Chalk and rust in water hide what is behind them. A vessel becomes cloudy by itself when its `contents` hold a solid. Here limewater meets fizzy water, and chalk appears:
+
+```ts
+const lime = new Beaker();
+lime.position.x = 0.12;
+lime.contents = new Solution({ "Ca(OH)2": 0.015 }, 150).add(new Solution({ CO2: 0.03 }, 50));
+scene.add(lime, new Shade(lime));
+```
+
+`lime.cloud` says how cloudy it is, from 0 to 1. [Build a titration](titration.md) explains `Solution`.
+
 ## Tone mapping
 
 Tone mapping turns the light in the scene into colours for the screen.
@@ -83,4 +104,5 @@ scene.background = new Color("#10131a");
 
 - Glass bends the environment, but not the objects in your scene. A ruler behind a beaker is coloured by the liquid and stays straight.
 - Something clear inside the liquid, such as a bubble of your own, needs a `renderOrder` below 1.
+- `Shade` treats every vessel as round and upright. Under a tipped flask it is a likeness.
 - It uses no transmission pass. That is the usual way to make glass in Three.js, and it draws every solid object a second time in each frame.

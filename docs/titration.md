@@ -99,6 +99,10 @@ renderer.setAnimationLoop((time) => {
 
 Run it and open the tap. For a long time nothing seems to happen. The pH climbs slowly from 1. Near the end, close the tap until single drops fall. One drop turns the flask pink.
 
+Nobody wrote a line that says "turn pink now". The colour follows from the pH, and the pH follows from what is in the flask.
+
+![The flask is pink and the tap is closed](titration.png)
+
 ## 6. Check the answer
 
 Hydrochloric acid and sodium hydroxide react one to one. So the strength of the acid is the strength of the base, times the volume you added, divided by the volume of acid:

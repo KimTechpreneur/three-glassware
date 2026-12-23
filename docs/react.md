@@ -1,6 +1,6 @@
 # React Three Fiber
 
-Every item is also a component. It is the same package, and the components live in `three-glassware/react`.
+The kit has components for React Three Fiber. They are in the same package, under `three-glassware/react`.
 
 ```
 npm install three-glassware three react react-dom @react-three/fiber
@@ -33,10 +33,10 @@ export default function Bench() {
   return (
     <>
       <p>{volume} mL in the flask</p>
-      <Canvas camera={{ position: [0.1, 0.12, 0.5], fov: 30, near: 0.01 }}>
+      <Canvas camera={{ position: [0.1, 0.12, 0.6], fov: 30, near: 0.01 }}>
         <Studio />
-        <group position={[-0.03, -0.11, 0]}>
-          <Beaker ref={beaker} defaultVolume={150} color="royalblue" position={[0.08, 0.17, 0]} rotation-z={1.2} />
+        <group position={[-0.03, -0.13, 0]}>
+          <Beaker ref={beaker} defaultVolume={150} color="royalblue" position={[0.106, 0.208, 0]} rotation-z={1.6} />
           <ConicalFlask ref={flask} />
           <Pour from={beaker} to={flask} />
         </group>
@@ -46,7 +46,7 @@ export default function Bench() {
 }
 ```
 
-There is no `update` to call. The components do it in every frame.
+There is no `update` to call. The components do it in every frame. The surface swings too when you move a vessel.
 
 The camera of a `Canvas` looks at the point 0, 0, 0. The group moves the bench down, so that the glass is in the middle of the picture.
 
@@ -104,6 +104,25 @@ export function Drips() {
 
 A vessel has `onEmpty`, which runs when the last of its liquid leaves.
 
+## Sizes and other items
+
+`args` holds what you would give to the class. This is a 600 mL beaker:
+
+```tsx
+export const Large = () => <Beaker args={[600]} defaultVolume={400} color="teal" />;
+```
+
+`Beaker`, `Burette`, `ConicalFlask`, `Pipette` and `OpenVessel` are ready to import. One line turns any other [item](items.md) into a component:
+
+```tsx
+import { ReagentBottle } from "three-glassware";
+import { glassware } from "three-glassware/react";
+
+const Bottle = glassware(ReagentBottle);
+
+export const Shelf = () => <Bottle args={[500]} closed defaultVolume={400} color="orange" />;
+```
+
 ## Your own glassware
 
 ```tsx
@@ -116,7 +135,7 @@ const wall: Profile = [[0, 0], [0.012, 0], [0.012, 0.1], [0.01, 0.1], [0.01, 0.0
 export const Tube = () => <OpenVessel args={[inside, wall]} defaultVolume={15} color="crimson" />;
 ```
 
-[Your own glassware](your-own-glassware.md) explains the two outlines. If you have a class of your own, `glassware(MyClass)` turns it into a component.
+[Your own glassware](your-own-glassware.md) explains the two outlines. A class of your own becomes a component with `glassware`, as above.
 
 ## Use the rest of the kit
 

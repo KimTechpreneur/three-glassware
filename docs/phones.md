@@ -17,10 +17,10 @@ beaker.volume = 150;
 scene.add(flask, beaker, pour);
 
 let awake = 0;
-/** Keeps drawing for two more seconds, so the last drops can land. */
+/** Keeps drawing for two more seconds, so the surface can calm down. */
 const wake = () => { awake = 2; };
 
-const lip = new Vector3(0, 0.18, 0);
+const lip = new Vector3(0.012, 0.16, 0);
 function tilt(angle: number) {
   beaker.tip(angle, lip);
   wake();
@@ -30,14 +30,14 @@ let last = performance.now();
 renderer.setAnimationLoop((time) => {
   const seconds = (time - last) / 1000;
   last = time;
-  if (beaker.outflow > 0) wake();
+  if (beaker.outflow > 0 || pour.inFlight > 0) wake();
   if (awake <= 0) return;
   awake -= seconds;
   pour.update(seconds);
   renderer.render(scene, camera);
 });
 
-tilt(1.2);
+tilt(1.6);
 ```
 
 Call `wake` for everything that changes the picture: a slider, a new size of the page, a turn of the camera.
@@ -52,14 +52,19 @@ Many phones report a ratio of 3 or more. Going from 3 to 2 draws fewer than half
 
 ## Count your glass
 
-Clear things cost more than solid ones, because what is behind them is drawn too. A row of twenty beakers that hide each other is slow. Five beakers side by side are not.
+Light is followed through the glass and the liquid in every pixel they cover. So the cost depends on how much of the screen is glass, and on how many layers lie behind each other. Five beakers side by side are fine. Twenty that hide each other are slow.
 
 | Item, half full | Draw calls | Triangles |
 |---|---|---|
-| Beaker | 5 | 3,312 |
-| Conical flask | 5 | 6,096 |
-| Pipette | 7 | 5,832 |
-| Burette | 15 | 4,084 |
+| `TestTube` | 4 | 6,528 |
+| `Beaker` | 6 | 20,500 |
+| `ConicalFlask` | 6 | 16,508 |
+| `MeasuringCylinder` | 8 | 28,964 |
+| `Burette` | 13 | 23,482 |
+| `Pipette` | 13 | 22,898 |
+| `SeparatingFunnel` | 15 | 38,410 |
+
+Memory is seldom the problem. Equal items share their shapes, and all print comes from one sheet of letters.
 
 ## Free what you no longer need
 
