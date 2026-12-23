@@ -1,0 +1,43 @@
+import { useEffect, useRef } from "react";
+import { join, PER_ML, ZERO, type Stop } from "@/stage/path.ts";
+
+/** The drawing is in millimetres, from the zero mark down. */
+const ML = PER_ML * 1000;
+const END = 50 * ML;
+const LINES = Array.from({ length: 51 }, (_, ml) => ml);
+const TUBE = `M-9 -42Q-7.7 -40 -7.7 -34V${END + 12}L-3 ${END + 34}V${END + 60}L-1.2 ${END + 106}H1.2L3 ${END + 60}V${END + 34}L7.7 ${END + 12}V-34Q7.7 -40 9 -42`;
+
+/** The burette as a drawing, for browsers without WebGL. It follows the page as the real one does. */
+export function FlatRail({ find }: { find: () => Stop[] }) {
+  const drawing = useRef<SVGGElement>(null), liquid = useRef<SVGRectElement>(null);
+  useEffect(() => {
+    let path = join(find());
+    const draw = () => {
+      const { x, middle, scale, reading } = path(scrollY);
+      drawing.current!.setAttribute("transform", `translate(${x} ${innerHeight / 2 - (ZERO - middle) * scale}) scale(${scale / 1000})`);
+      liquid.current!.setAttribute("y", String(reading * ML));
+    };
+    const watcher = new ResizeObserver(() => {
+      path = join(find());
+      draw();
+    });
+    watcher.observe(document.body);
+    addEventListener("scroll", draw, { passive: true });
+    return () => {
+      watcher.disconnect();
+      removeEventListener("scroll", draw);
+    };
+  }, [find]);
+  return (
+    <svg className="size-full">
+      <clipPath id="tube"><path d={TUBE} /></clipPath>
+      <g ref={drawing}>
+        <rect ref={liquid} x="-9" width="18" height="600" clipPath="url(#tube)" className="fill-liquid" />
+        <path d={TUBE} fill="none" strokeWidth="0.5" className="stroke-soft" />
+        <path d={LINES.map((ml) => `M0.6 ${ml * ML}H7`).join("")} strokeWidth="0.35" className="stroke-ink" />
+        {LINES.map((ml) => <text key={ml} x="-0.6" y={ml * ML + 1.2} fontSize="3.4" textAnchor="end" className="fill-ink">{ml}</text>)}
+        <rect x="-22" y={END + 44} width="44" height="11" rx="2.5" className="fill-ink" />
+      </g>
+    </svg>
+  );
+}

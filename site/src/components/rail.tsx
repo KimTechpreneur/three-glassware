@@ -1,7 +1,9 @@
-import { useContext, useEffect, useRef } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { fillOf, useLiquid, useTheme } from "@/lib/look.ts";
-import type { Rail as RailAct, Stop } from "@/stage/acts/rail.ts";
+import type { Rail as RailAct } from "@/stage/acts/rail.ts";
 import { StageContext } from "@/stage/open-stage.ts";
+import type { Stop } from "@/stage/path.ts";
+import { FlatRail } from "./flat-rail.tsx";
 
 /** Attributes for a section: what the burette reads when the section fills the screen, and how far down the surface sits then, from 0 to 1. */
 export const stop = (reading: number, at = 0.5) => ({ "data-reading": reading, "data-at": at });
@@ -28,7 +30,7 @@ function findStops(): Stop[] {
 /** The burette that runs behind the whole page. `onAct` must stay the same function. */
 export function Rail({ onAct }: { onAct: (act: RailAct) => void }) {
   const box = useRef<HTMLDivElement>(null), act = useRef<RailAct>(null), stage = useContext(StageContext);
-  const colour = fillOf(useLiquid(), useTheme()), wanted = useRef(colour);
+  const colour = fillOf(useLiquid(), useTheme()), wanted = useRef(colour), [flat, setFlat] = useState(false);
 
   useEffect(() => {
     wanted.current = colour;
@@ -43,7 +45,8 @@ export function Rail({ onAct }: { onAct: (act: RailAct) => void }) {
     };
     addEventListener("pointermove", aim, { passive: true });
     stage?.then((open) => {
-      if (!open || gone) return;
+      if (gone) return;
+      if (!open) return setFlat(true);
       hide = open.show(box.current!, async () => {
         const { Rail } = await import("@/stage/acts/rail.ts");
         act.current = new Rail(findStops());
@@ -61,5 +64,5 @@ export function Rail({ onAct }: { onAct: (act: RailAct) => void }) {
     };
   }, [stage, onAct]);
 
-  return <div ref={box} aria-hidden className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-lvh" />;
+  return <div ref={box} aria-hidden className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-lvh">{flat && <FlatRail find={findStops} />}</div>;
 }
