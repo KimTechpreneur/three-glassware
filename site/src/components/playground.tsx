@@ -9,6 +9,7 @@ import react from "@/snippets/pouring-react.tsx?snippet";
 import type { Dripping } from "@/stage/acts/dripping.ts";
 import type { Pouring } from "@/stage/acts/pouring.ts";
 import { CodePanel } from "./code-panel.tsx";
+import { GuideLinks } from "./guide-links.tsx";
 import { LiquidPicker } from "./liquid-picker.tsx";
 import { LiveNumber } from "./live-number.tsx";
 import { NoGlass } from "./no-glass.tsx";
@@ -90,7 +91,7 @@ function PourBench({ intro }: { intro: ReactNode }) {
             <p className="mt-3 max-w-[27.5rem] text-soft">These are your numbers. Copy the code into a scene that has an environment, because glass needs something to reflect.</p>
           </div>
           <CodePanel className="mt-6" tabs={{ "Three.js": pouring, React: react }} values={{ VOLUME: String(volume), TILT: (tilt / DEGREES).toFixed(2), COLOUR: colour, LEFT: left, HIGH: high }} />
-          <p className="past mt-5"><a href={GUIDES.start.href} className="font-medium underline decoration-line underline-offset-4 hover:decoration-ink">New to Three.js? Start with a whole page to copy</a></p>
+          <div className="past mt-5"><GuideLinks guides={[GUIDES.start, GUIDES.dragging]} /></div>
         </div>
       }
     />
