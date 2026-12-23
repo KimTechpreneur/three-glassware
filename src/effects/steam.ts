@@ -46,25 +46,22 @@ const FRAGMENT = /* glsl */ `
   // How much steam can be at a point, then how far it is from one of the thin sheets that steam folds into.
   vec2 steamAt(vec3 at) {
     vec3 held = uTip * at + vec3(0.0, uFloor + uTall, 0.0), from = at - uStart;
-    float high = from.y, share = high / uReach.y, grown = 1.0 + max(high, 0.0) * ${WIDENS} / uMouth, room;
+    float high = from.y, share = high / uReach.y, grown = 1.0 + max(high, 0.0) * ${WIDENS} / uMouth;
     vec2 sway = vec2(sin(high * 0.9 / uMouth - uRise * 5.0 + uSeed), cos(high * 0.7 / uMouth - uRise * 4.1 + uSeed * 2.0)) * 0.16 * uMouth * (grown - 1.0);
     vec2 side = from.xz - sway;
+    // Below the mouth it fills the glass, thinnest at the wall. Just under the mouth it starts to turn into the column.
     float gap = radiusAt(held.y) - length(held.xz), over = dot(held, uFace) - uSurface, across = length(side) / (uMouth * grown);
-    bool inGlass = held.y < uFloor + uTall;
-    if (inGlass ? min(gap, over) <= 0.0 : across > 1.4) return vec2(0.0, 4.0);
+    float free = smoothstep(-0.5 * uMouth, 0.0, held.y - uFloor - uTall), filled = (1.0 - free) * 0.6 * smoothstep(0.0, 0.3 * uMouth, gap) * smoothstep(0.0, 0.25 * uMouth, over);
+    if (filled <= 0.0 && across > 1.4 || free < 1.0 && gap <= 0.0) return vec2(0.0, 4.0);
     // The pattern widens with the column, as gas that spreads does.
     vec3 seat = vec3(side.x / grown, high * 0.6 / sqrt(grown), side.y / grown) / (uMouth * 3.4) + uSeed * 0.137;
     seat.y -= uRise;
     vec3 wide = seat * 0.45 + vec3(0.0, uRise * 0.12, 0.0);
     float a = lumps(wide) - 0.5, b = lumps(wide.zxy + 0.37) - 0.5;
-    if (inGlass) {
-      // Below the mouth it fills the glass, thinnest at the wall.
-      room = 0.6 * smoothstep(0.0, 0.3 * uMouth, gap) * smoothstep(0.0, 0.25 * uMouth, over);
-    } else {
-      // Higher up the column frays and thins out.
-      room = smoothstep(1.0, 0.35, across + 1.3 * b * min(1.0, 3.0 * share)) * smoothstep(-0.4 * uMouth, 0.2 * uMouth, high);
-      room *= pow(clamp(1.0 - share + 0.7 * a * min(1.0, 3.0 * share), 0.0, 1.0), 1.4) * smoothstep(1.0, 0.8, share);
-    }
+    // Higher up the column frays and thins out.
+    float frays = min(1.0, 3.0 * share), column = smoothstep(1.0, 0.35, across + 1.3 * b * frays) * smoothstep(-0.4 * uMouth, 0.2 * uMouth, high);
+    column *= pow(clamp(1.0 - share + 0.7 * a * frays, 0.0, 1.0), 1.4) * smoothstep(1.0, 0.8, share);
+    float room = filled + free * column;
     if (room <= 0.0) return vec2(0.0, 4.0);
     seat += vec3(a, 0.4 * (a - b), b) * 0.6;
     return vec2(room, (lumps(seat) - 0.5) / 0.11);
