@@ -1,4 +1,5 @@
 import { Box2, Group, Mesh, Raycaster, Vector2, Vector3, type MeshStandardMaterial, type BufferGeometry, type Object3D } from "three";
+import { castOfGear } from "./shadow.ts";
 
 /** A piece of equipment. Equal pieces share their shapes. */
 export abstract class Gear extends Group {
@@ -30,6 +31,9 @@ export abstract class Gear extends Group {
     if (recursive) for (const child of source.children) if (!source.parts.includes(child)) this.add(child.clone());
     return this;
   }
+
+  /** What `Shade` draws for it. */
+  cast() { return castOfGear(this); }
 
   /** Frees the memory this piece uses on the graphics chip. What it holds stays as it is. */
   override dispose() {

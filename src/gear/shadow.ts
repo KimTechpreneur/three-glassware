@@ -1,4 +1,5 @@
-import { Box2, DataTexture, LinearFilter, RGFormat, Vector2, Vector3 } from "three";
+import { Box2, DataTexture, LinearFilter, Matrix4, RGFormat, Vector2, Vector3 } from "three";
+import { nearness, REACH, SLANT, WAY, type Cast } from "../cast.ts";
 import type { Gear } from "./gear.ts";
 
 const SIZE = 128;
@@ -12,7 +13,7 @@ const squares = () => new Float32Array(SIZE * SIZE);
 const strength = (height: number) => (1 - Math.min(HIGHEST, Math.max(0, height)) / HIGHEST) ** 2;
 
 /** The shadow of a piece of gear on the bench: red is what it keeps off from the lamp, and green from the room. */
-export class Shadow {
+class Shadow {
   readonly map = new DataTexture(new Uint8Array(SIZE * SIZE * 2), SIZE, SIZE, RGFormat);
   /** The part of the bench that the map covers, in the gear's own space. */
   readonly area = new Box2();
@@ -21,8 +22,7 @@ export class Shadow {
   /** Squares for each metre. */
   private readonly scale: Vector2;
 
-  /** `slant` is how far the lamp's light travels along the bench for each step down. */
-  constructor(gear: Gear, slant: number) {
+  constructor(gear: Gear) {
     const { faces, area, map } = this, at = new Vector3(), face = new Array<number>(9);
     gear.updateWorldMatrix(true, true);
     const home = gear.matrixWorld.clone().invert();
@@ -34,7 +34,7 @@ export class Shadow {
       }
     }
     for (let i = 0; i < faces.length; i += 3) area.expandByPoint(new Vector2(faces[i], faces[i + 2]));
-    area.expandByScalar(HIGHEST * slant * (1 + WIDE / 2));
+    area.expandByScalar(HIGHEST * SLANT * (1 + WIDE / 2));
     this.scale = area.getSize(new Vector2()).set(SIZE / (area.max.x - area.min.x), SIZE / (area.max.y - area.min.y));
     map.magFilter = map.minFilter = LinearFilter;
     this.shut();
@@ -122,4 +122,27 @@ export class Shadow {
     }
     return shares;
   }
+}
+
+/** A shade in the shape of the parts near the bench. */
+export function castOfGear(gear: Gear): Cast {
+  const shadow = new Shadow(gear), { min, max } = shadow.area, local = new Matrix4(), uniforms = { uLight: { value: shadow.map }, uNear: { value: 1 }, uEdge: { value: new Matrix4().makeScale(0, 0, 0) } };
+  let lit = Infinity;
+  return {
+    uniforms,
+    code: `
+      vec2 blocked = texture2D(uLight, vAt / ${(2 * REACH).toFixed(1)} + 0.5).rg;
+      vec3 shade = vec3((1.0 - 0.62 * uNear * blocked.r) * (1.0 - uNear * blocked.g));`,
+    place(world, bench) {
+      const { elements: from } = gear.matrixWorld, unit = Math.hypot(from[4], from[5], from[6]), turn = Math.atan2(-from[2], from[0]);
+      if (Math.abs(turn - lit) > 0.01) {
+        const [x, z] = WAY, cos = Math.cos(turn) * SLANT, sin = Math.sin(turn) * SLANT;
+        shadow.light(x * cos - z * sin, x * sin + z * cos);
+        lit = turn;
+      }
+      local.makeScale((max.x - min.x) / (2 * REACH), 1, (max.y - min.y) / (2 * REACH)).setPosition((min.x + max.x) / 2, 0, (min.y + max.y) / 2);
+      world.makeRotationY(turn).scale(new Vector3(unit, 1, unit)).setPosition(from[12], bench, from[14]).multiply(local);
+      uniforms.uNear.value = nearness((from[13] - bench) / unit);
+    },
+  };
 }

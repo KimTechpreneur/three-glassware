@@ -1,19 +1,11 @@
-import { DataTexture, LinearFilter, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector3, type IUniform, type Object3D } from "three";
-import { Gear } from "./gear/gear.ts";
-import { Shadow } from "./gear/shadow.ts";
+import { DataTexture, LinearFilter, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector3, type Object3D } from "three";
+import { nearness, REACH, SLANT, WAY, type Cast } from "./cast.ts";
+import type { Gear } from "./gear/gear.ts";
 import { TINT, tints } from "./light.ts";
-import type { Vessel } from "./vessel.ts";
+import { Vessel } from "./vessel.ts";
 
 const SIZE = 64;
-/** Half the width of a shade before it is scaled. For a vessel that is in radii. */
-const REACH = 4;
-/** Slope of the lamp: how far light travels along the bench for each step down. */
-const SLANT = 1.05;
 const PHOTONS = 24000;
-/** How high a vessel is lifted, in metres, by the time its shade is mostly gone. */
-const LIFT = 0.05;
-/** The way that the lamp's light goes along the bench, as x and z. */
-const WAY = [0.86, 0.51] as const;
 /** How far above a surface a shade is drawn, in metres, so that it does not flicker there. */
 const ABOVE = 0.0002;
 
@@ -80,23 +72,15 @@ function footprint(vessel: Vessel) {
   return radius;
 }
 
-/** What differs between the shades of things: how the light is worked out, and where the shade lies. */
-interface Cast {
-  uniforms: Record<string, IUniform>;
-  /** GLSL that sets `shade`, which multiplies the bench. */
-  code: string;
-  /** Puts the shade in place for this frame. It is given the height of the bench. */
-  place(world: Matrix4, bench: number): void;
-}
-
 const flat = `${(2 * REACH).toFixed(1)}`;
 const at = new Vector3();
 let light: DataTexture | undefined;
 
 /** The surface that an item stands on or is held above, if it belongs to a piece of gear with one. */
 function surfaceUnder(vessel: Vessel) {
-  for (let up = vessel.parent; up; up = up.parent) {
-    if (!(up instanceof Gear) || !up.surface) continue;
+  for (let up = vessel.parent as Gear | null; up; up = up.parent as Gear | null) {
+    // Most parents are not gear. Asking for the class would load it for people who do not use it.
+    if (!up.surface) continue;
     const { min, max } = up.surface;
     up.worldToLocal(at.setFromMatrixPosition(vessel.matrixWorld));
     // A test tube stands a little deeper, in a hollow.
@@ -131,32 +115,9 @@ function castOfVessel(vessel: Vessel): Cast {
         gear.surface!.getSize(half).multiplyScalar(0.5);
         edge.makeScale(half.x, 1, half.y).setPosition(middle.x, 0, middle.y).premultiply(gear.matrixWorld).invert().multiply(world);
       }
-      uniforms.uNear.value = Math.exp(-Math.max(0, from[13] - bench) / (LIFT * unit));
+      uniforms.uNear.value = nearness((from[13] - bench) / unit);
       uniforms.uClear.value = 1 - vessel.cloud;
       uniforms.uFull.value = Math.min(1, (vessel.volume / vessel.capacity) * 3);
-    },
-  };
-}
-
-/** In the shape of the parts near the bench. */
-function castOfGear(gear: Gear): Cast {
-  const shadow = new Shadow(gear, SLANT), { min, max } = shadow.area, local = new Matrix4(), uniforms = { uLight: { value: shadow.map }, uNear: { value: 1 }, uEdge: { value: new Matrix4().makeScale(0, 0, 0) } };
-  let lit = Infinity;
-  return {
-    uniforms,
-    code: `
-      vec2 blocked = texture2D(uLight, vAt / ${flat} + 0.5).rg;
-      vec3 shade = vec3((1.0 - 0.62 * uNear * blocked.r) * (1.0 - uNear * blocked.g));`,
-    place(world, bench) {
-      const { elements: from } = gear.matrixWorld, unit = Math.hypot(from[4], from[5], from[6]), turn = Math.atan2(-from[2], from[0]);
-      if (Math.abs(turn - lit) > 0.01) {
-        const [x, z] = WAY, cos = Math.cos(turn) * SLANT, sin = Math.sin(turn) * SLANT;
-        shadow.light(x * cos - z * sin, x * sin + z * cos);
-        lit = turn;
-      }
-      local.makeScale((max.x - min.x) / (2 * REACH), 1, (max.y - min.y) / (2 * REACH)).setPosition((min.x + max.x) / 2, 0, (min.y + max.y) / 2);
-      world.makeRotationY(turn).scale(at.set(unit, 1, unit)).setPosition(from[12], bench, from[14]).multiply(local);
-      uniforms.uNear.value = Math.exp(-Math.max(0, from[13] - bench) / (LIFT * unit));
     },
   };
 }
@@ -167,7 +128,7 @@ function castOfGear(gear: Gear): Cast {
  */
 export class Shade extends Mesh<PlaneGeometry, ShaderMaterial> {
   constructor(item: Vessel | Gear) {
-    const { uniforms, code, place } = item instanceof Gear ? castOfGear(item) : castOfVessel(item);
+    const { uniforms, code, place } = item instanceof Vessel ? castOfVessel(item) : item.cast();
     super(new PlaneGeometry(2 * REACH, 2 * REACH).rotateX(-Math.PI / 2), new ShaderMaterial({
       uniforms, toneMapped: false,
       vertexShader: `
