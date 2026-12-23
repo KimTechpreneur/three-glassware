@@ -19,6 +19,7 @@ const CAST = { x: 0.034, y: -0.022 };
 
 /** The burette behind the page. Scrolling lets its liquid out, and the last screen shows all of it in the flask. */
 export class Rail extends Act {
+  override readonly follows = true;
   /** What the burette shows now, in mL, and where its surface is on the screen, in pixels. */
   reading = 0;
   surface = { x: 0, y: 0 };
@@ -46,7 +47,7 @@ export class Rail extends Act {
     const bench = new Bench(0.42, this.flask);
     bench.position.y = BENCH;
     this.beaker.volume = 100;
-    this.settle();
+    this.balance();
     this.scene.add(this.wall, bench, this.flask, this.burette, this.beaker, this.fill, this.tap);
   }
 
@@ -76,11 +77,11 @@ export class Rail extends Act {
 
   protected override rest() {
     this.missing = 0;
-    this.settle();
+    this.balance();
   }
 
   /** Tips the beaker as far as it goes without pouring. */
-  private settle() {
+  private balance() {
     this.still = pourAngle(this.beaker);
     this.tilt.jump(this.still);
   }

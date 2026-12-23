@@ -1,10 +1,12 @@
-import { EventDispatcher, MathUtils, PerspectiveCamera, Scene, Vector3, type Color, type Texture } from "three";
+import { Color, EventDispatcher, MathUtils, PerspectiveCamera, Scene, Vector3, type Texture } from "three";
 import { Spring } from "./spring.ts";
 
 /** What the camera sees: a box of `width` by `height` metres round a middle, from angles in radians, and how strong the light is. */
 export interface Shot { x: number; y: number; z: number; width: number; height: number; yaw: number; pitch: number; light: number }
 
 const FIRST: Shot = { x: 0, y: 0, z: 0, width: 0.02, height: 0.2, yaw: 0.12, pitch: 0.1, light: 1 };
+/** Print on glass for a light and for a dark page. */
+const PRINT = { light: new Color("#0b1640"), dark: new Color("#f2f7f5") };
 /** A long lens, so tall glass does not lean. In radians. */
 export const LENS = (16 * Math.PI) / 180;
 
@@ -12,10 +14,12 @@ export const LENS = (16 * Math.PI) / 180;
 export abstract class Act extends EventDispatcher<{ frame: object; wake: object }> {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(16, 1, 0.01, 30);
+  /** Whether it moves with the page, and so on every scroll. */
+  readonly follows: boolean = false;
   /** True while nothing may move by itself. */
   protected calm = false;
   private readonly shot = Object.fromEntries(Object.entries(FIRST).map(([key, value]) => [key, new Spring(value, 5)])) as Record<keyof Shot, Spring>;
-  private dim = 1;
+  private dark = false;
   private readonly glance = { yaw: new Spring(0, 7), pitch: new Spring(0, 7) };
 
   /** Moves the items on and says whether they want another frame. */
@@ -31,15 +35,25 @@ export abstract class Act extends EventDispatcher<{ frame: object; wake: object 
     this.wake();
   }
 
-  /** Puts the act in a studio and prints the marks on its glass so that they can be read there. */
+  /** Puts the act in a studio, with the look of a light or a dark page. */
   light(studio: Texture, dark: boolean) {
     this.scene.environment = studio;
-    this.dim = dark ? 0.95 : 1;
+    this.dark = dark;
     for (const part of this.scene.children) {
       if ("dark" in part) part.dark = dark;
-      if ("marks" in part) (part.marks as Color).set(dark ? "#f2f7f5" : "#0b1640");
+      if ("marks" in part) (part.marks as Color).copy(PRINT[dark ? "dark" : "light"]);
     }
-    this.wake();
+  }
+
+  /** Takes everything off the stage. */
+  protected empty() {
+    for (const part of [...this.scene.children]) (part as { dispose?: () => void }).dispose?.();
+    this.scene.clear();
+  }
+
+  /** Ends every glide at once. */
+  protected settle() {
+    for (const spring of Object.values(this.shot)) spring.jump(spring.goal);
   }
 
   /** Glides the camera and the light to a new shot. */
@@ -50,8 +64,8 @@ export abstract class Act extends EventDispatcher<{ frame: object; wake: object 
 
   /** Goes to a new shot at once. */
   cut(shot: Partial<Shot>) {
-    for (const [key, value] of Object.entries(shot)) this.shot[key as keyof Shot].jump(value);
-    this.wake();
+    this.direct(shot);
+    this.settle();
   }
 
   /** Looks round the items, on top of the shot. */
@@ -70,7 +84,7 @@ export abstract class Act extends EventDispatcher<{ frame: object; wake: object 
   }
 
   dispose() {
-    for (const item of [...this.scene.children]) (item as { dispose?: () => void }).dispose?.();
+    this.empty();
   }
 
   update(seconds: number) {
@@ -87,6 +101,6 @@ export abstract class Act extends EventDispatcher<{ frame: object; wake: object 
     camera.lookAt(middle);
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
-    this.scene.environmentIntensity = shot.light.value * this.dim;
+    this.scene.environmentIntensity = shot.light.value * (this.dark ? 0.95 : 1);
   }
 }

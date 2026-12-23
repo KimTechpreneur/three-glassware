@@ -2,12 +2,28 @@ import { Color, NeutralToneMapping, WebGLRenderer, type Texture } from "three";
 import { studio } from "three-glassware";
 import type { Act } from "./act.ts";
 
-interface View { element: HTMLElement; create: () => Promise<Act>; act?: Act; near: boolean }
+interface View {
+  readonly element: HTMLElement;
+  readonly create: () => Promise<Act>;
+  /** Holds a copy of the act at rest. A view without one is always drawn. */
+  readonly picture: HTMLCanvasElement | null;
+  act?: Act;
+  asked: boolean;
+  near: boolean;
+  awake: boolean;
+  kept: boolean;
+}
 
 /** Frames slower than this, in seconds, mean the picture is too sharp for the device. */
 const SLOW = 1 / 40;
 
-/** One canvas for the whole page. It draws each act inside its own element, and only while that element is on screen. */
+const colourOf = (element: HTMLElement) => getComputedStyle(element).getPropertyValue("--stage");
+const isDark = (element: HTMLElement) => element.closest<HTMLElement>("[data-theme]")!.dataset.theme === "dark";
+
+/**
+ * One canvas for the whole page. It draws each act inside its own element, and only while that element is on screen.
+ * An act that has come to rest leaves a copy in the page, so scrolling past it costs nothing.
+ */
 export class Stage {
   private readonly canvas: HTMLCanvasElement;
   private readonly renderer: WebGLRenderer;
@@ -20,6 +36,8 @@ export class Stage {
   private last = 0;
   private request = 0;
   private moving = false;
+  /** Acts are made one after another, so a long shelf never holds up the page. */
+  private queue: Promise<unknown> = Promise.resolve();
 
   /** Throws when the browser has no WebGL. */
   constructor(canvas: HTMLCanvasElement) {
@@ -29,111 +47,140 @@ export class Stage {
     this.renderer.autoClear = false;
     this.studio = studio(this.renderer);
     this.watcher = new IntersectionObserver((entries) => {
-      for (const { target, isIntersecting } of entries) this.approach(target, isIntersecting);
+      for (const { target, isIntersecting } of entries) this.approach(this.views.get(target)!, isIntersecting);
     }, { rootMargin: "25% 0px" });
 
     new ResizeObserver(() => this.resize()).observe(canvas);
     // Opened answers, changed tabs and late fonts move the views without a scroll.
-    new ResizeObserver(this.wake).observe(document.body);
-    new MutationObserver(() => this.eachAct(this.light)).observe(document.documentElement, { attributeFilter: ["data-theme"] });
-    addEventListener("scroll", this.wake, { passive: true });
-    this.calm.addEventListener("change", () => this.eachAct(({ act }) => act.hold(this.calm.matches)));
+    new ResizeObserver(() => this.next()).observe(document.body);
+    new MutationObserver(() => this.wakeAll()).observe(document.documentElement, { attributeFilter: ["data-theme"] });
+    addEventListener("scroll", () => this.next(), { passive: true });
+    this.calm.addEventListener("change", () => {
+      for (const { act } of this.views.values()) act?.hold(this.calm.matches);
+    });
     canvas.addEventListener("webglcontextlost", () => {
       for (const { element } of this.views.values()) delete element.dataset.live;
     });
     canvas.addEventListener("webglcontextrestored", () => {
       this.studio = studio(this.renderer);
-      this.eachAct(this.light);
+      this.wakeAll();
     });
   }
 
   /** Plays an act inside `element`. `create` makes it once the element comes near. Returns how to stop it. */
   show(element: HTMLElement, create: () => Promise<Act>) {
-    this.views.set(element, { element, create, near: false });
+    this.views.set(element, { element, create, picture: element.querySelector("canvas"), asked: false, near: false, awake: true, kept: false });
     this.watcher.observe(element);
     return () => {
       this.watcher.unobserve(element);
       this.views.get(element)?.act?.dispose();
       this.views.delete(element);
-      this.wake();
+      this.next();
     };
   }
 
-  private async approach(element: Element, near: boolean) {
-    const view = this.views.get(element);
-    if (!view) return;
-    const first = near && !view.near && !view.act;
+  private approach(view: View, near: boolean) {
     view.near = near;
-    if (first) {
-      const act = await view.create();
-      // It may have left the page in the meantime.
-      if (!this.views.has(element)) return act.dispose();
-      view.act = act;
-      this.light({ element: view.element, act });
-      act.addEventListener("wake", this.wake);
-      if (this.calm.matches) act.hold(true);
+    if (near && !view.asked) {
+      view.asked = true;
+      // When an act cannot load, its still picture stays.
+      this.queue = this.queue.then(() => this.make(view)).catch(() => {});
     }
-    this.wake();
+    this.next();
   }
 
-  private eachAct(change: (view: { element: HTMLElement; act: Act }) => void) {
-    for (const { element, act } of this.views.values()) if (act) change({ element, act });
-    this.wake();
+  private async make(view: View) {
+    view.asked = view.near;
+    if (!view.near) return;
+    const act = await view.create();
+    // It may have left the page in the meantime.
+    if (!this.views.has(view.element)) return act.dispose();
+    view.act = act;
+    act.addEventListener("wake", () => this.wake(view));
+    if (this.calm.matches) act.hold(true);
+    this.next();
+    await new Promise(requestAnimationFrame);
   }
 
-  private readonly light = ({ element, act }: { element: HTMLElement; act: Act }) => {
-    act.light(this.studio, element.closest<HTMLElement>("[data-theme]")!.dataset.theme === "dark");
-  };
+  private wake(view: View) {
+    view.awake = true;
+    view.kept = false;
+    this.next();
+  }
+
+  private wakeAll() {
+    for (const view of this.views.values()) this.wake(view);
+  }
 
   private resize() {
     this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(this.canvas.clientWidth, this.canvas.clientHeight, false);
+    for (const view of this.views.values()) view.kept = false;
     // A new size empties the canvas, so fill it before the page is painted.
     this.draw();
   }
 
-  private readonly wake = () => {
-    this.request ||= requestAnimationFrame(this.frame);
-  };
+  /** Asks for a frame. */
+  private next() {
+    this.request ||= requestAnimationFrame((now) => this.frame(now));
+  }
 
-  private readonly frame = (now: number) => {
+  private frame(now: number) {
     // After a rest the time since the last frame means nothing.
-    const seconds = this.moving ? Math.min(0.1, (now - this.last) / 1000) : 1 / 60;
+    const seconds = this.moving ? Math.min(0.1, (now - this.last) / 1000) : 1 / 60, moved = new Map<Act, boolean>();
     this.last = now;
     this.request = 0;
-    this.moving = false;
-    for (const { act, near } of this.views.values()) if (act && near) this.moving = act.update(seconds) || this.moving;
+    for (const view of this.views.values()) {
+      const { act } = view;
+      if (!act || !view.near || !(view.awake || act.follows)) continue;
+      // Two views may show the same act.
+      if (!moved.has(act)) moved.set(act, act.update(seconds));
+      view.awake = moved.get(act)!;
+    }
+    this.moving = [...moved.values()].includes(true);
     this.draw();
     if (!this.moving) return;
     this.keepPace(seconds);
-    this.wake();
-  };
+    this.next();
+  }
 
   /** Glass needs a real background to tint, so the canvas is never see through. The style sheet gives the colour in `--stage`. */
   private draw() {
-    const { renderer, canvas } = this, tall = canvas.clientHeight;
-    const colour = (element: HTMLElement) => getComputedStyle(element).getPropertyValue("--stage"), behind = colour(document.documentElement);
+    const { renderer, canvas } = this, tall = canvas.clientHeight, wide = canvas.clientWidth, behind = colourOf(document.documentElement), painted = new Set<Element>();
     // The canvas moves with the page and catches up here, so the glass never slides against its card.
     canvas.style.transform = `translateY(${scrollY}px)`;
     renderer.setScissorTest(false);
     renderer.setClearColor(new Color(behind));
     renderer.clear();
     renderer.setScissorTest(true);
-    for (const { element, act, near } of this.views.values()) {
-      if (!act || !near) continue;
-      const box = element.getBoundingClientRect(), crop = (element.closest("[data-crop]") ?? element).getBoundingClientRect();
+    for (const view of this.views.values()) {
+      const { element, act, near, kept, awake, picture } = view;
+      if (!act || !near || kept) continue;
+      const window = element.closest("[data-crop]") ?? element, box = element.getBoundingClientRect(), crop = window.getBoundingClientRect(), own = colourOf(element);
       if (box.bottom <= 0 || box.top >= tall || !crop.width) continue;
-      const own = colour(element);
       renderer.setViewport(box.left, tall - box.bottom, box.width, box.height);
       renderer.setScissor(crop.left, tall - crop.bottom, crop.width, crop.height);
       renderer.setClearColor(new Color(own));
       // On the bare page the glass stands in front of whatever is there already.
-      renderer.clear(own !== behind);
+      renderer.clear(own !== behind && !painted.has(window));
+      painted.add(window);
+      act.light(this.studio, isDark(element));
       act.frame(box.width, box.height);
       renderer.render(act.scene, act.camera);
       act.dispatchEvent({ type: "frame" });
       element.dataset.live = "";
+      view.kept = !awake && !!picture && window === element && box.top >= 0 && box.bottom <= tall && box.left >= 0 && box.right <= wide;
+      if (view.kept) this.copy(picture!, box);
+      element.toggleAttribute("data-kept", view.kept);
     }
+  }
+
+  /** Copies the part of the canvas in `box` into the page. */
+  private copy(picture: HTMLCanvasElement, box: DOMRect) {
+    const { canvas, ratio } = this, bottom = Math.round((canvas.clientHeight - box.bottom) * ratio);
+    picture.width = Math.round(box.width * ratio);
+    picture.height = Math.round(box.height * ratio);
+    picture.getContext("2d")!.drawImage(canvas, -Math.round(box.left * ratio), bottom + picture.height - canvas.height);
   }
 
   /** Draws fewer pixels when the device cannot keep up. */

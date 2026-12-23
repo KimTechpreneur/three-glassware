@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, type HTMLAttributes, type KeyboardEvent, type PointerEvent } from "react";
-import { cn } from "@/lib/cn.ts";
+import { cn } from "@/lib/utils.ts";
 import type { Act } from "@/stage/act.ts";
 import { StageContext } from "@/stage/open-stage.ts";
 import { Still } from "./still.tsx";
@@ -50,6 +50,7 @@ export function View<A extends Act>({ act: load, still, label, turns, className,
       {...(turns ? turning(act) : glancing(act))}
     >
       <Still name={still} className="transition-opacity duration-500 group-data-live/view:opacity-0" />
+      <canvas aria-hidden className="invisible absolute inset-0 size-full rounded-[inherit] group-data-kept/view:visible" />
     </div>
   );
 }
