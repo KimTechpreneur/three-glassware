@@ -440,11 +440,16 @@ test("a dropper and a separating funnel work like the pipette and the burette", 
 });
 
 test("liquid goes through a funnel into the flask that it stands in", () => {
-  const funnel = new Funnel(), { beaker, flask, at, point, run, drag, bring, heard } = lab({ others: [funnel] });
+  const funnel = new Funnel(), { beaker, flask, hands, at, point, run, drag, heard } = lab({ others: [funnel] }), targets: Vessel[] = [];
+  hands.addEventListener("aim", ({ below }) => targets.push(below));
   funnel.position.set(-0.05, 0.09, 0);
   point("pointerdown", at(-0.05, 0.2));
   assert.deepEqual(heard, [], "there is nothing to turn or to carry");
-  const here = bring();
+  const from = at(0.1, 0.04, 0.03), here = at(0.02, 0.08);
+  point("pointerdown", from);
+  drag(from, here);
+  run(0.6);
+  assert.deepEqual(targets, [funnel], "even when the mouth of the flask is nearer");
   drag(here, above(here, 100));
   run(2);
   point("pointerup", above(here, 100), { buttons: 0 });
@@ -477,6 +482,7 @@ test("no vessel loses a drop over any other, however fast the hand tips", () => 
       run(1 / 60);
     }
     run(0.8);
+    assert.ok(from.outflow < 44 * Math.min(1, new Outline(to).mouth / 0.015) ** 2, `${name}: ${from.outflow} cm³ per second is too much for that mouth`);
     point("pointerup", here, { buttons: 0 });
     run(1.3);
     const { spilled } = ends[0] ?? {};
