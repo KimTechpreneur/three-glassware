@@ -25,7 +25,7 @@ export abstract class Act extends EventDispatcher<{ frame: object; wake: object 
   get floods() { return false; }
   /** True while nothing may move by itself. */
   protected calm = false;
-  private readonly shot = Object.fromEntries(Object.entries(FIRST).map(([key, value]) => [key, new Spring(value, 5)])) as Record<keyof Shot, Spring>;
+  protected readonly shot = Object.fromEntries(Object.entries(FIRST).map(([key, value]) => [key, new Spring(value, 5)])) as Record<keyof Shot, Spring>;
   private dark = false;
   private readonly glance = { yaw: new Spring(0, 7), pitch: new Spring(0, 7) };
 

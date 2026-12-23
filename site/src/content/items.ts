@@ -26,6 +26,8 @@ export interface Item {
   cover?: "Stopper" | "Lid";
   /** The part that a card shows, in metres, for items that are too long to show whole. */
   part?: SpecimenView;
+  /** Height of the picture round its surface, in metres, for an item too long to read when it shows whole. */
+  close?: number;
   /** The code that makes it, by the name of its tab. */
   code: Record<"Three.js" | "React", Snippet>;
   /** What it is used with. */
@@ -86,7 +88,7 @@ export const ITEMS: Item[] = [
     code: { "Three.js": tips, React: tipsReact }, pairs: ["Beaker", "Dropper", "Funnel", "TestTube"],
   },
   {
-    slug: "burette", name: "Burette", title: "Burette (buret)", short: "burette", control: "Tap", part: { height: 0.19, y: 0.082, pitch: 0 },
+    slug: "burette", name: "Burette", title: "Burette (buret)", short: "burette", control: "Tap", part: { height: 0.19, y: 0.082, pitch: 0 }, close: 0.2,
     line: "For adding a little at a time. Has a tap that turns.",
     description: "A 50 mL burette, or buret, for Three.js. Its tap lets out single drops, and its scale reads to 0.1 mL.",
     code: { "Three.js": burette, React: buretteReact }, pairs: ["ConicalFlask", "Stand", "Pipette", "Precipitate"],

@@ -6,8 +6,8 @@ import { pourAngle } from "../pouring.ts";
 import { Spring } from "../spring.ts";
 import { Wall } from "../wall.ts";
 
-/** The part of an item to show: the height of the picture and of its middle, in metres, and how far the camera looks down, in radians. */
-export interface SpecimenView { height: number; y: number; pitch?: number }
+/** The part of an item to show: the height of the picture and of its middle, in metres, and how far the camera looks down, in radians. Without a middle it stays with the surface. */
+export interface SpecimenView { height: number; y?: number; pitch?: number }
 
 /** An item as it is sold, in mL or in mm across. */
 export type Sized = Vessel & { readonly size: number };
@@ -21,6 +21,7 @@ export class Specimen extends Act {
   private readonly tilt = new Spring(0, 7);
   private readonly middle = new Vector3();
   private readonly wall?: Wall;
+  private view!: SpecimenView;
   private full = 0;
   /** Catches what falls, out of sight, so a drop has somewhere to go. */
   private pour?: Pour;
@@ -34,26 +35,32 @@ export class Specimen extends Act {
   }
 
   /** Takes another item, and glides to its size. */
-  put(vessel: Sized, full: number, { height, y, pitch = 0.1 }: SpecimenView) {
-    const { scene, middle, wall } = this, tips = vessel instanceof OpenVessel;
+  put(vessel: Sized, full: number, view: SpecimenView) {
+    const { scene, middle, wall } = this;
     this.empty();
     this.vessel = vessel;
     this.full = full;
     this.pour = undefined;
-    middle.y = y;
     scene.add(vessel);
-    if (tips) scene.add(new Bench(Math.max(0.42, height * 2), vessel));
+    if (vessel instanceof OpenVessel) scene.add(new Bench(Math.max(0.42, view.height * 2), vessel));
     else {
       const below = new Beaker(1000);
-      below.position.y = y - height / 2 - 0.2;
+      below.position.y = -0.4;
       this.open = 0;
       this.pour = new Pour(vessel, below);
       scene.add(this.pour);
     }
-    const shot = { y, height, yaw: tips ? 0.12 : 0, pitch: tips ? pitch : 0 };
-    if (wall) scene.add(wall.behind(y, height, shot.yaw, shot.pitch));
+    if (wall) scene.add(wall);
     this.level();
-    this.direct(shot);
+    this.show(view);
+    middle.y = this.shot.y.goal;
+  }
+
+  /** Glides to another part of the item. */
+  show(view: SpecimenView) {
+    const { height, y = this.vessel.level, pitch = 0.1 } = view, tips = this.vessel instanceof OpenVessel;
+    this.view = view;
+    this.direct({ y, height, yaw: tips ? 0.12 : 0, pitch: tips ? pitch : 0 });
   }
 
   /** What it holds, in mL. A burette counts what lies above its last line. */
@@ -103,10 +110,17 @@ export class Specimen extends Act {
     const { vessel, middle, pour } = this, filling = this.share.step(seconds), turning = this.tilt.step(seconds);
     if (filling) this.level();
     pour?.update(seconds);
+    if (this.view.y === undefined) this.shot.y.goal = vessel.level;
     vessel.rotation.z = this.tilt.value;
     vessel.position.copy(middle).applyAxisAngle(Z, this.tilt.value).negate().add(middle);
     vessel.position.y += Math.sin(this.tilt.value) * 0.03;
     return filling || turning || (!!pour && (vessel.outflow > 0 || pour.inFlight > 0));
+  }
+
+  override frame(width: number, height: number) {
+    const { y, height: tall, yaw, pitch } = this.shot;
+    super.frame(width, height);
+    this.wall?.behind(y.value, tall.value, yaw.value, pitch.value);
   }
 
   /** Brings the liquid to the height for `share`. */

@@ -24,6 +24,7 @@ import { useAddress } from "@/lib/use-address.ts";
 import { useCopy } from "@/lib/use-copy.ts";
 import { useLiquidColour } from "@/lib/use-liquid-colour.ts";
 import { useLive } from "@/lib/use-live.ts";
+import { cn } from "@/lib/utils.ts";
 import type { Specimen } from "@/stage/acts/specimen.ts";
 
 const DEGREES = 180 / Math.PI;
@@ -34,13 +35,13 @@ const STAND = { tips: 0.15, opens: 0.06 };
 
 /** One item to try, with the code that makes it. */
 export function ItemPage({ item }: { item: Item }) {
-  const { slug, name, title, short, line, control, cover, code, pairs } = item, tips = control === "Tilt", sizes = SIZES[name] as readonly number[];
+  const { slug, name, title, short, line, control, cover, close, code, pairs } = item, tips = control === "Tilt", sizes = SIZES[name] as readonly number[];
   const [act, setAct] = useState<Specimen>(), [size, setSize] = useState(sizes[0]), { full, brim, low, high, across } = facts(name, size), scale = ticks(full);
   const snap = (volume: number) => Number((Math.round(volume / scale.step) * scale.step).toFixed(2));
-  const [asked, setAsked] = useState(snap(full * 0.6)), [turn, setTurn] = useState(0), [closed, setClosed] = useState(!!cover && tips);
+  const [asked, setAsked] = useState(snap(full * 0.6)), [turn, setTurn] = useState(0), [closed, setClosed] = useState(!!cover && tips), [near, setNear] = useState(!!close);
   const running = !tips && turn > 0, left = useLive(act, (now) => snap(now.volume), asked), volume = running ? left : asked;
   const liquid = useLiquid(), colour = fillOf(liquid, useTheme()), { copied, copy } = useCopy(() => location.href);
-  const unit = across ? "mm" : "mL", kind = tips ? "tips" : "opens", view = whole(name, size, ROOM[kind], STAND[kind]);
+  const unit = across ? "mm" : "mL", kind = tips ? "tips" : "opens", view = close && near ? { height: close } : whole(name, size, ROOM[kind], STAND[kind]);
 
   const resize = (next: number) => {
     const { full: room } = facts(name, next), { step } = ticks(room);
@@ -71,6 +72,7 @@ export function ItemPage({ item }: { item: Item }) {
     return () => { gone = true; };
   }, [act, size]);
   useEffect(() => act?.fill(asked / full), [act, asked]);
+  useEffect(() => act?.show(view), [act, near]);
   useEffect(() => {
     if (!act) return;
     act.closed = closed;
@@ -86,7 +88,11 @@ export function ItemPage({ item }: { item: Item }) {
           <View
             act={async () => new (await import("@/stage/acts/specimen.ts")).Specimen(await make(name, size), full, view, true)}
             onAct={setAct} still={`${slug}-tall`} label={`${title}.`} turns
-            className="mt-14 h-105 lg:sticky lg:top-16 lg:mt-16 lg:h-[calc(100svh-4rem)]"
+            className={cn(
+              "mt-14 h-105 lg:sticky lg:top-16 lg:mt-16 lg:h-[calc(100svh-4rem)]",
+              // On a small screen the page goes on below the cut end of a close up.
+              close && near && "after:absolute after:inset-x-0 after:bottom-0 after:h-24 after:bg-linear-to-t after:from-page lg:after:hidden",
+            )}
           />
           <div className="grid min-w-0 content-start gap-10 pt-8 pb-24 lg:pt-32">
             <div>
@@ -103,6 +109,12 @@ export function ItemPage({ item }: { item: Item }) {
                   setTurn(next);
                 }}
               />
+              {close && (
+                <div className="grid grid-cols-[5.5rem_1fr] items-center">
+                  <span className="text-soft">View</span>
+                  <Segmented label="View" choices={{ near: "Close up", whole: "Whole" }} value={near ? "near" : "whole"} onChange={(next) => setNear(next === "near")} />
+                </div>
+              )}
               {cover && (
                 <div className="grid grid-cols-[5.5rem_1fr] items-center">
                   <span className="text-soft">{cover}</span>
