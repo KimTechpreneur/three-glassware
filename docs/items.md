@@ -39,7 +39,7 @@ Without a number you get the size in bold.
 | `Burette` | **50** mL | `reading` is the number on its scale |
 | `Pipette` | **25** mL | Comes with its rubber filler |
 | `Dropper` | **1.5** mL | `open` squeezes the teat |
-| `SeparatingFunnel` | 100, **250**, 500 mL | Has a tap and a stopper |
+| `SeparatingFunnel` | 100, **250**, 500 mL | Has a tap and a stopper. Holds one liquid, because layers are not modelled |
 | `Funnel` | 35, **70** mm | Always open, unless you set `open` to 0 |
 
 `open` goes from 0, closed, to 1. A little lets out single drops. The origin of these items is the tip, so their `position` is where liquid comes out. The origin of a separating funnel is its tap, and the stem hangs 85 mm below.

@@ -52,7 +52,7 @@ Many phones report a ratio of 3 or more. Going from 3 to 2 draws fewer than half
 
 ## Count your glass
 
-Light is followed through the glass and the liquid in every pixel they cover. So the cost depends on how much of the screen is glass, and on how many layers lie behind each other. Five beakers side by side are fine. Twenty that hide each other are slow.
+Light is followed through the glass and the liquid in every pixel they cover. So the cost depends on how much of the screen is glass, and on how many layers lie behind each other. On a laptop with Intel UHD 630 graphics, five vessels in a row took about 8 ms of the 16 ms that a frame has. We have not measured a real phone yet, so test on yours.
 
 | Item, half full | Draw calls | Triangles |
 |---|---|---|
