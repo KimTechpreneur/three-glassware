@@ -1,7 +1,6 @@
 import { Vector3 } from "three";
-import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { GLASS } from "./materials.ts";
-import { seeThroughMesh, turned } from "./shapes.ts";
+import { glass, reshaped, seeThroughMesh } from "./shapes.ts";
 import { Vessel, type Jet } from "./vessel.ts";
 import { brimful, sine, type Profile } from "./volume.ts";
 import { GRAVITY } from "./water.ts";
@@ -108,18 +107,14 @@ export class OpenVessel extends Vessel {
   }
 
   private blow() {
-    const round = turned(this.wall, 72);
-    if (!this.lip) return seeThroughMesh(round, GLASS);
-    // Without these, the two ends of the turned shape join into one smooth surface.
-    round.deleteAttribute("uv").deleteAttribute("normal");
-    const shape = mergeVertices(round), points = shape.getAttribute("position"), p = new Vector3();
-    const start = this.rim[1] - this.lip.depth;
-    for (let i = 0; i < points.count; i++) {
-      p.fromBufferAttribute(points, i);
-      const flare = Math.max(0, (p.y - start) / this.lip.depth);
-      points.setX(i, p.x - this.reach(Math.atan2(p.z, p.x)) * flare ** 2);
-    }
-    shape.computeVertexNormals();
-    return seeThroughMesh(shape, GLASS);
+    const { lip, rim, wall } = this;
+    if (!lip) return glass(wall);
+    const start = rim[1] - lip.depth;
+    return seeThroughMesh(reshaped(wall, (point) => {
+      // More of the sides go to the lip, which bends most.
+      const off = Math.atan2(point.z, -point.x), near = off - 0.6 * Math.sin(off), radius = Math.hypot(point.x, point.z);
+      const pull = this.reach(Math.PI - Math.abs(near)) * Math.max(0, (point.y - start) / lip.depth) ** 2;
+      point.set(-radius * Math.cos(near) - pull, point.y, radius * Math.sin(near));
+    }, lip), GLASS);
   }
 }
