@@ -1,7 +1,9 @@
 import * as kit from "../index.ts";
 import { glassware } from "./component.ts";
+import { onVessel } from "./effects.ts";
 
 export { glassware, type ItemComponent, type ItemProps } from "./component.ts";
+export { Flame, onVessel, Plume, type FlameProps, type OnVesselProps, type PlumeProps } from "./effects.ts";
 export { Held, type HeldProps } from "./held.ts";
 export { Pour, type PourProps } from "./pour.ts";
 export { useVessel } from "./use-vessel.ts";
@@ -29,3 +31,7 @@ export const Stand = /* @__PURE__ */ glassware(kit.Stand);
 export const TestTubeRack = /* @__PURE__ */ glassware(kit.TestTubeRack);
 export const Tripod = /* @__PURE__ */ glassware(kit.Tripod);
 
+export const Bubbles = /* @__PURE__ */ onVessel(kit.Bubbles);
+export const Precipitate = /* @__PURE__ */ onVessel(kit.Precipitate);
+export const Shade = /* @__PURE__ */ onVessel(kit.Shade);
+export const Steam = /* @__PURE__ */ onVessel(kit.Steam);
