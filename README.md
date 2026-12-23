@@ -64,14 +64,13 @@ There is equipment to go with it: `Stand` with its clamps, `TestTubeRack`, `Trip
 - [Getting started](docs/getting-started.md)
 - [Items](docs/items.md)
 - [Pouring and dripping](docs/pouring.md)
+- [Pick up and pour by hand](docs/dragging.md), with mouse, touch and keyboard
 - [Build a titration](docs/titration.md), with pH and indicators
 - [Bubbles, steam, solids and flames](docs/effects.md)
 - [How glass and liquid look](docs/look.md)
 - [React Three Fiber](docs/react.md)
 - [Your own glassware](docs/your-own-glassware.md)
 - [Phones](docs/phones.md)
-
-<!-- GAP, dragging: a guide goes here when it is finished. -->
 
 ## Good to know
 
