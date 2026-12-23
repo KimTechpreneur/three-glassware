@@ -106,20 +106,22 @@ for (const theme of ["dark", "light"]) {
 await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
 
 // The section with both kinds of light, with other words, is the card.
-await send("Emulation.setDeviceMetricsOverride", { width: 1200, height: 630, deviceScaleFactor: 1, mobile: false });
-await send("Page.navigate", { url: SITE });
-await wait(5000);
-await run(`(async () => {
-  document.head.insertAdjacentHTML("beforeend", "<style>header, .nav, #light [role=slider] { display: none !important } #light [data-split] { height: 630px } #light .beside { translate: 0 -60px }</style>");
-  for (const half of document.querySelectorAll("#light [data-split] .beside")) {
-    half.querySelector("h2").textContent = "Lab glassware that knows how much it holds";
-    half.querySelector("p").textContent = "For Three.js";
-  }
-  scrollTo({ top: document.querySelector("#light").getBoundingClientRect().top + scrollY, behavior: "instant" });
-  await new Promise((done) => setTimeout(done, 3000));
-})()`);
-const { data } = await send("Page.captureScreenshot", { format: "png" });
-await writeFile("public/card.png", Buffer.from(data, "base64"));
+if ("card.png".includes(wanted)) {
+  await send("Emulation.setDeviceMetricsOverride", { width: 1200, height: 630, deviceScaleFactor: 1, mobile: false });
+  await send("Page.navigate", { url: SITE });
+  await wait(5000);
+  await run(`(async () => {
+    document.head.insertAdjacentHTML("beforeend", "<style>header, .nav, #light [role=slider] { display: none !important } #light [data-split] { height: 630px } #light .beside { translate: 0 -60px }</style>");
+    for (const half of document.querySelectorAll("#light [data-split] .beside")) {
+      half.querySelector("h2").textContent = "Lab glassware that knows how much it holds";
+      half.querySelector("p").textContent = "For Three.js";
+    }
+    scrollTo({ top: document.querySelector("#light").getBoundingClientRect().top + scrollY, behavior: "instant" });
+    await new Promise((done) => setTimeout(done, 3000));
+  })()`);
+  const { data } = await send("Page.captureScreenshot", { format: "png" });
+  await writeFile("public/card.png", Buffer.from(data, "base64"));
+}
 
 chrome.once("exit", () => rm(profile, { recursive: true, force: true, maxRetries: 10 }));
 send("Browser.close");
