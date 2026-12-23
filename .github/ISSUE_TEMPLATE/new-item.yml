@@ -1,0 +1,30 @@
+name: New item
+description: Suggest a piece of glassware, or tell us you want to make one
+title: "New item: "
+labels: ["new item"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: What is it called?
+      description: Add the other names people use, if you know them.
+      placeholder: Specimen jar
+    validations:
+      required: true
+  - type: textarea
+    id: sizes
+    attributes:
+      label: Its sizes
+      description: Height, outer width at each bend and the volume it is marked to. A link to a supplier's drawing is perfect.
+      placeholder: 62 mm high, 43 mm wide, marked to 60 mL
+  - type: textarea
+    id: use
+    attributes:
+      label: What will you do with it?
+      description: One sentence. It helps us choose what to make next.
+  - type: checkboxes
+    id: make
+    attributes:
+      label: Do you want to make it?
+      options:
+        - label: Yes, please keep it for me. I have read CONTRIBUTING.md.

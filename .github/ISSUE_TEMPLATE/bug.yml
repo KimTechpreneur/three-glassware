@@ -1,0 +1,25 @@
+name: Something is wrong
+description: It looks odd, breaks or gives a wrong number
+labels: ["bug"]
+body:
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+      description: Add a picture or a short video if it is something you see.
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: The shortest code that shows it
+      render: ts
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: three-glassware 0.1.0, three 0.188.0, Chrome 143 on Android
+    validations:
+      required: true

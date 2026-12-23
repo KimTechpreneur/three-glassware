@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Read the guides
+    url: https://github.com/KimTechpreneur/three-glassware/tree/main/docs
+    about: Getting started, pouring, your own glassware and a full titration.
