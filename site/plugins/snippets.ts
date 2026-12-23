@@ -19,7 +19,7 @@ export function snippets(): Plugin {
       this.addWatchFile(file);
       const source = (await readFile(file, "utf8")).replaceAll("\r\n", "\n");
       const text = source.slice(source.indexOf(CUT) + (source.includes(CUT) ? CUT.length : 1)).trim();
-      const html = (await highlighter).codeToHtml(text, { lang: file.endsWith("x") ? "tsx" : "ts", theme: theme.name! });
+      const html = (await highlighter).codeToHtml(text, { lang: file.endsWith("x") ? "tsx" : "ts", theme: theme.name!, tabindex: false });
       return `export default ${JSON.stringify({ text, html })}`;
     },
   };
