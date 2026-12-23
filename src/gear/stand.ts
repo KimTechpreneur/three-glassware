@@ -12,6 +12,8 @@ const ROD = { x: 0.018, z: -0.125, radius: 0.006, height: 0.75 };
 const HIGHEST = ROD.height - 0.02;
 /** A clamp's shaft, 150 by 12 mm. */
 const SHAFT = { radius: 0.006, length: 0.15 };
+/** The jaws meet at this radius, in tenths of a millimetre, and close no further. */
+const CLOSED = 12;
 /** Metres from what is held to the pin that the jaws turn on. */
 const PIN = 0.011;
 
@@ -20,7 +22,7 @@ function bow(radius: number, thick: number, back: number, front: number, tab = 0
   const shape = new Shape(), quarter = Math.PI / 2;
   shape.absarc(0, 0, radius, quarter - front, quarter - back, false);
   if (tab) shape.lineTo(0.0008, radius + tab).lineTo(0.0052, radius + tab);
-  shape.absarc(0, 0, radius + thick, quarter - (tab ? Math.asin(0.0052 / radius) : back), quarter - front, true);
+  shape.absarc(0, 0, radius + thick, quarter - (tab ? Math.asin(0.0052 / (radius + thick)) : back), quarter - front, true);
   return shape;
 }
 
@@ -73,7 +75,7 @@ export class Clamp extends Gear {
   private fit(radius: number) {
     this.radius = radius;
     this.strip();
-    this.build(clamp(Math.ceil(radius * 1e4)).clone());
+    this.build(clamp(Math.max(CLOSED, Math.ceil(radius * 1e4))).clone());
   }
 }
 

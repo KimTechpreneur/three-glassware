@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Box3, Mesh, Vector3, type BufferGeometry, type MeshStandardMaterial, type Object3D } from "three";
+import { Box3, CylinderGeometry, Mesh, Vector3, type BufferGeometry, type MeshStandardMaterial, type Object3D } from "three";
 import { Beaker, BunsenBurner, Burette, ConicalFlask, Hotplate, RoundBottomFlask, Stand, TestTube, TestTubeRack, Tripod } from "../src/index.ts";
 import { CORK } from "../src/gear/parts.ts";
 
@@ -60,6 +60,13 @@ test("a clamp for a tall item stays on the rod", () => {
   const stand = new Stand(), rod = new Box3().setFromObject(stand).max.y, burette = new Burette();
   assert.ok(stand.hold(burette, 0.27).position.y < rod - 0.013);
   near(place(burette).y, 0.27);
+});
+
+test("a clamp closes on thin things too", () => {
+  for (const radius of [0.0005, 0.0015, 0.003, 0.0045]) {
+    const clamp = new Stand().hold(new Mesh(new CylinderGeometry(radius, radius, 0.2)), 0.3, 0);
+    for (const { geometry } of meshes(clamp)) assert.ok(geometry.getAttribute("position").array.every(Number.isFinite), `${radius}`);
+  }
 });
 
 test("a clamp closes to the width of what it holds", () => {
