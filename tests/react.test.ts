@@ -4,8 +4,10 @@ import { test } from "node:test";
 import "three";
 import ReactThreeTestRenderer from "@react-three/test-renderer";
 import { createElement as h, createRef, Fragment, StrictMode, Suspense, type ComponentRef, type ReactNode } from "react";
-import { Beaker as Glass, Pour as Stream } from "../src/index.ts";
-import { Beaker, Burette, ConicalFlask, OpenVessel, Pour, useVessel } from "../src/react/index.ts";
+import * as kit from "../src/index.ts";
+import * as components from "../src/react/index.ts";
+
+const { Beaker, Burette, ConicalFlask, OpenVessel, Pour, useVessel } = components;
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -21,7 +23,7 @@ async function frames(renderer: Renderer, seconds: number) {
 
 function rig() {
   const beaker = createRef<ComponentRef<typeof Beaker>>(), flask = createRef<ComponentRef<typeof ConicalFlask>>();
-  const stream = createRef<Stream>();
+  const stream = createRef<kit.Pour>();
   const scene = (pouring = true, source = true) => h(Fragment, null,
     // Ahead of both vessels, so their refs are empty when it first renders.
     pouring && h(Pour, { key: "pour", from: beaker, to: flask, ref: stream }),
@@ -34,7 +36,7 @@ test("a component makes the class and passes props to it", async () => {
   const ref = createRef<ComponentRef<typeof Beaker>>();
   await render(h(Beaker, { ref, volume: 120, color: "royalblue", position: [1, 2, 3], name: "mine" }));
   const beaker = ref.current!;
-  assert.ok(beaker instanceof Glass);
+  assert.ok(beaker instanceof kit.Beaker);
   assert.equal(beaker.volume, 120);
   assert.equal(beaker.color.getHexString(), "4169e1");
   assert.deepEqual(beaker.position.toArray(), [1, 2, 3]);
@@ -52,8 +54,8 @@ test("volume is written when the number changes, and left alone otherwise", asyn
 });
 
 test("defaultVolume fills once, even with a new ref function on every render", async () => {
-  let beaker!: Glass;
-  const element = (defaultVolume: number) => h(Beaker, { ref: (made: Glass | null) => void (made && (beaker = made)), defaultVolume });
+  let beaker!: kit.Beaker;
+  const element = (defaultVolume: number) => h(Beaker, { ref: (made: kit.Beaker | null) => void (made && (beaker = made)), defaultVolume });
   const renderer = await render(element(100));
   assert.equal(beaker.volume, 100);
   beaker.volume = 30;
@@ -84,7 +86,7 @@ test("Pour waits for both refs, then moves liquid and loses none", async () => {
   const { beaker, flask, stream, scene } = rig();
   const renderer = await render(scene());
   await frames(renderer, 2);
-  assert.ok(stream.current instanceof Stream);
+  assert.ok(stream.current instanceof kit.Pour);
   assert.ok(flask.current!.volume > 20, `flask got ${flask.current!.volume}`);
   assert.ok(Math.abs(beaker.current!.volume + flask.current!.volume + stream.current.inFlight - 150) < 1e-6);
 });
@@ -181,4 +183,16 @@ test("the core entry never reaches React", () => {
   }
   assert.ok(seen.has("three"));
   assert.deepEqual([...seen].filter((name) => /react/.test(name)), []);
+});
+
+test("every vessel of the kit has a component", () => {
+  const vessels = Object.entries(kit).filter(([, item]) => typeof item === "function" && "receive" in (item.prototype ?? {})).map(([name]) => name);
+  assert.ok(vessels.length >= 15);
+  assert.deepEqual(vessels.filter((name) => !(name in components)), []);
+});
+
+test("marks take a colour, as the liquid does", async () => {
+  const ref = createRef<ComponentRef<typeof Beaker>>();
+  await render(h(Beaker, { ref, marks: "#ff0000" }));
+  assert.equal(ref.current!.marks.getHexString(), "ff0000");
 });

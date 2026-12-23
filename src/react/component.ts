@@ -16,7 +16,7 @@ type Controls<T> = {
 
 type Settings<T> =
   & Partial<Pick<T, Controls<T>>>
-  & (T extends { color: Color } ? { color?: ColorRepresentation } : unknown)
+  & { [K in "color" | "marks" as T extends { [name in K]: Color } ? K : never]?: ColorRepresentation }
   // `defaultVolume` fills the vessel once, when it first appears.
   & (T extends Vessel ? { defaultVolume?: number; onEmpty?: () => void } : unknown)
   & (T extends Pour ? { onDrop?: (event: { volume: number }) => void } : unknown);
