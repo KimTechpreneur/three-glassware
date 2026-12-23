@@ -1,9 +1,9 @@
 import { Box3, Group, Mesh, Shape, Vector2, Vector3, type Object3D } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { remembered } from "../item.ts";
-import { fused, solid } from "../shapes.ts";
+import { fused } from "../shapes.ts";
 import { area, Gear, meet } from "./gear.ts";
-import { bar, CORK, cut, IRON, screw, slab, STEEL } from "./parts.ts";
+import { bar, CORK, cut, IRON, screw, slab, spun, STEEL } from "./parts.ts";
 
 /** Plate of 210 by 130 mm and rod of 750 by 12 mm. The rod stands behind what is held, and a little to the right, so that the arm passes it. */
 const PLATE = 0.008;
@@ -27,7 +27,7 @@ function bow(radius: number, thick: number, back: number, front: number, tab = 0
   return shape;
 }
 
-const mirrored = (shape: Shape) => new Shape(shape.getPoints(24).map(({ x, y }) => new Vector2(-x, y)));
+const mirrored = (shape: Shape) => new Shape(shape.getPoints(12).map(({ x, y }) => new Vector2(-x, y)));
 
 /** Two equal parts, left and right, halfway up at height zero. */
 function pair(shape: Shape, tall: number, material: Mesh["material"]) {
@@ -89,7 +89,7 @@ function neckOf(item: Object3D) {
 
 const stand = remembered(() => {
   const plate = cut(slab(SURFACE.width, SURFACE.deep, 0.012), PLATE, IRON, 0.0015), rod = bar(ROD.radius, PLATE - 0.003, ROD.height);
-  const nut = solid([[0.005, PLATE - 0.001], [0.0115, PLATE - 0.001], [0.0115, PLATE + 0.006, 0.002], [0.005, PLATE + 0.006]], STEEL);
+  const nut = spun([[0.005, PLATE - 0.001], [0.0115, PLATE - 0.001], [0.0115, PLATE + 0.006, 0.002], [0.005, PLATE + 0.006]], STEEL);
   // Between the rod and what is held, so that neither looks out of place.
   plate.position.set(ROD.x / 2, 0, SURFACE.z);
   for (const part of [rod, nut]) part.position.set(ROD.x, 0, ROD.z);

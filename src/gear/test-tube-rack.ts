@@ -1,8 +1,8 @@
 import { DataTexture, Float32BufferAttribute, Group, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Mesh, type Object3D } from "three";
 import { remembered } from "../item.ts";
-import { fused, solid } from "../shapes.ts";
+import { fused } from "../shapes.ts";
 import { area, Gear } from "./gear.ts";
-import { cut, hole, plan, slab } from "./parts.ts";
+import { cut, hole, plan, slab, spun } from "./parts.ts";
 
 /** Width of the holes in metres, for test tubes of each size in mL. A rolled rim has to pass. */
 const HOLES = { 20: 0.022, 70: 0.033, 100: 0.039 };
@@ -70,14 +70,14 @@ const design = remembered((size: Size) => {
     return end;
   });
   const hollows = places.flatMap((x) => {
-    const wide = radius + 0.0005, hollow = solid([[wide, BOARD - 0.0008], [wide, FLOOR, 0.0028], [0, FLOOR]], material), under = solid([[0, 0.0004], [wide, 0.0004]], material);
+    const wide = radius + 0.0005, hollow = spun([[wide, BOARD - 0.0008], [wide, FLOOR, 0.0028], [0, FLOOR]], material), under = spun([[0, 0.0004], [wide, 0.0004]], material);
     return [hollow, under].map((part) => {
       part.position.set(x, 0, FRONT);
       return grained(part);
     });
   });
   const pegs = places.map((x) => {
-    const peg = grained(solid([[0, 0.005], [0.004, 0.005], [0.004, 0.1, 0.0035], [0, 0.1]], material), true);
+    const peg = grained(spun([[0, 0.005], [0.004, 0.005], [0.004, 0.1, 0.0035], [0, 0.1]], material), true);
     peg.position.set(x, 0, 0.011 - deep / 2);
     return peg;
   });

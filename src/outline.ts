@@ -11,20 +11,20 @@ export const COARSE = 0.00025;
 const WIDEST_STEP = Math.PI / 7;
 
 /** Steps that keep a curve of this radius smooth over `turn` radians. */
-export function stepsFor(radius: number, turn = Math.PI * 2, precision = FINE) {
-  const step = Math.min(WIDEST_STEP, 2 * Math.acos(Math.max(0, 1 - precision / radius)));
+export function stepsFor(radius: number, turn = Math.PI * 2, precision = FINE, widest = WIDEST_STEP) {
+  const step = Math.min(widest, 2 * Math.acos(Math.max(0, 1 - precision / radius)));
   return Math.ceil(turn / step - 1e-6);
 }
 
 /** Turns corners into a smooth line. Its first and last points are never rounded. */
-export function outline(corners: readonly Corner[], precision = FINE): Profile {
+export function outline(corners: readonly Corner[], precision = FINE, widest = WIDEST_STEP): Profile {
   const line = corners.flatMap(([x, y, round = 0], i): Profile => {
     const before = corners[i - 1], after = corners[i + 1];
     if (!round || !before || !after) return [[x, y]];
     const from = Math.atan2(y - before[1], x - before[0]), to = Math.atan2(after[1] - y, after[0] - x);
     const turn = Math.atan2(Math.sin(to - from), Math.cos(to - from)), side = Math.sign(turn);
     if (Math.abs(turn) < 1e-6) return [];
-    const reach = round * Math.tan(Math.abs(turn) / 2), steps = stepsFor(round, Math.abs(turn), precision);
+    const reach = round * Math.tan(Math.abs(turn) / 2), steps = stepsFor(round, Math.abs(turn), precision, widest);
     const centre = [x - reach * Math.cos(from) - side * round * Math.sin(from), y - reach * Math.sin(from) + side * round * Math.cos(from)];
     return Array.from({ length: steps + 1 }, (_, step) => {
       const angle = from + (turn * step) / steps;

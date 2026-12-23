@@ -30,6 +30,13 @@ function gap(item: Object3D, material: MeshStandardMaterial) {
   return least;
 }
 
+test("gear stays light, with few meshes and at most 7000 triangles", () => {
+  for (const gear of [new Stand(), new TestTubeRack(), new Tripod(), new BunsenBurner(), new Hotplate()]) {
+    const parts = meshes(gear), triangles = parts.reduce((sum, { geometry }) => sum + geometry.index!.count / 3, 0);
+    assert.ok(parts.length <= 9 && triangles <= 7000, `${gear.constructor.name} has ${triangles} triangles in ${parts.length} meshes`);
+  }
+});
+
 test("gear stands on the bench, and carries things on its top", () => {
   for (const gear of [new Stand(), new TestTubeRack(), new Tripod(), new BunsenBurner(), new Hotplate()]) near(new Box3().setFromObject(gear).min.y, 0, 2e-4);
   for (const gear of [new Tripod(), new Hotplate()]) {
