@@ -89,16 +89,21 @@ const TRACE = /* glsl */ `
   // Depth of colour after a run that began where the inside is this wide. A narrow stem shows as much as the drops that leave it.
   float depth(float run, float wide) { return max(run / uWidth, THREAD * min(run / wide, 1.0)); }
 
-  // How far the last ray would have run to the glass.
-  float whole;
+  // How far the last ray would have run to the glass, and how much it met the surface instead.
+  float whole, under;
 
-  // The same as leave, but stopping at the surface too.
+  // The same as leave, but stopping at the surface too. That takes over bit by bit above the line where it
+  // meets the glass, or the line would look like the top of a second liquid.
   float traverse(vec3 o, vec3 d, out vec3 n) {
     float run = whole = leave(o, d, n), rise = dot(vSurface.xyz, d), top = (vSurface.w - dot(vSurface.xyz, o)) / rise;
+    under = 0.0;
     if (rise <= 0.0 || top >= run) return run;
-    n = vSurface.xyz;
+    under = smoothstep(0.0, 0.12 * uWidth, rise * (run - top));
     return max(top, 0.0);
   }
+
+  // Share of the light that a slanted face throws back.
+  float thrown(float straight) { return 1.0 - smoothstep(0.62, 0.92, straight); }
 
   vec3 lit(vec3 way, float blur) { return environment(normalize(mat3(modelViewMatrix) * way), blur); }
 
@@ -159,13 +164,16 @@ const BODY = /* glsl */ `
     gl_FragDepth = 0.5 + 0.5 * end.z / end.w;
   #endif
   at += way * run;
+  run = mix(whole, run, under);
   vec3 through = pow(dye, vec3(depth(run, wide)));
   vec4 light = beyond(at, way, exit, d, through, 0.15);
-  // Light that meets the glass at a slant is split: some gets out, and the rest crosses once more. Weighing both leaves no hard edges.
-  float back = 1.0 - smoothstep(0.62, 0.92, dot(way, exit));
+  // Light that meets a face at a slant is split: some gets out, and the rest crosses once more. Weighing both leaves no hard edges.
+  float more = under * thrown(dot(way, vSurface.xyz)) - (1.0 - under) * thrown(dot(way, exit)), back = abs(more);
   if (back > 0.0) {
-    way = reflect(way, exit);
+    way = reflect(way, more > 0.0 ? vSurface.xyz : exit);
     float again = traverse(at, way, exit);
+    again = mix(whole, again, under);
+    exit = normalize(mix(exit, vSurface.xyz, under));
     vec3 deep = pow(dye, vec3(depth(run + again, wide)));
     // Half of it, since the room is seldom as bright as the light that was set up for the glass.
     light = mix(light, 0.5 * beyond(at + way * again, way, exit, d, deep, 0.3), back);
