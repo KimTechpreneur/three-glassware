@@ -22,6 +22,8 @@
   --color-background: var(--page);
   --color-foreground: var(--ink);
   --color-muted: var(--muted);
+  --color-muted-foreground: var(--soft);
+  --color-primary: var(--primary);
   --font-sans: "National Park Variable", "National Park Fallback", system-ui, sans-serif;
   --font-mono: "Sometype Mono Variable", ui-monospace, monospace;
   --text-*: initial;
@@ -64,6 +66,8 @@
   --spacing-gutter: var(--gutter);
   --spacing-section: var(--section);
 }
+
+@layer base { * { border-color: var(--line); } }
 
 @view-transition { navigation: auto; }
 

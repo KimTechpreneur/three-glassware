@@ -18,7 +18,7 @@ export const SceneChooser = ({ className }: { className?: string }) => (
     </TabList>
     {SCENES.map(({ name, title, tall, note }) => (
       <TabPanel key={name} value={name} className="flex min-w-0 flex-col data-[state=inactive]:hidden">
-        <Scene name={name} className={cn("window lg:h-140", tall ? "h-150" : "h-90")} />
+        <Scene name={name} className={cn("window lg:h-132", tall ? "h-146" : "h-90")} />
         <div className="grid gap-4 px-2 pt-5 pb-3">
           {note && <p className="text-small text-soft">{note}</p>}
           <SceneCommand name={name} />
