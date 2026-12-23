@@ -1,4 +1,4 @@
-import { LatheGeometry, Mesh, Vector2, Vector3, type BufferGeometry, type Material } from "three";
+import { LatheGeometry, Mesh, Vector2, Vector3, type BufferGeometry, type Material, type MeshStandardMaterial } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { GLASS, type Faces } from "./materials.ts";
 import { outline, stepsFor, type Corner } from "./outline.ts";
@@ -110,9 +110,11 @@ export const solid = (corners: readonly Corner[], material: Material) => new Mes
 
 /** Joins parts of one material into a single mesh, which is quicker to draw. */
 export function fused(...parts: Mesh[]) {
-  const shapes = parts.map((part) => {
+  const { material } = parts[0], shapes = parts.map((part) => {
     part.updateMatrix();
-    return part.geometry.clone().applyMatrix4(part.matrix);
+    const shape = part.geometry.clone().applyMatrix4(part.matrix);
+    // Places on a texture, which plain materials have no use for and not every shape has.
+    return (material as MeshStandardMaterial).map ? shape : shape.deleteAttribute("uv");
   });
-  return new Mesh(mergeGeometries(shapes), parts[0].material);
+  return new Mesh(mergeGeometries(shapes), material);
 }

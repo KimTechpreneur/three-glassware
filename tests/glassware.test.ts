@@ -160,3 +160,17 @@ test("a wall that is bent faces the way it was bent", () => {
     assert.ok(oval.angleTo(new Vector3().fromBufferAttribute(normal, i)) < 1e-3);
   }
 });
+
+test("squeezing a dropper presses its bulb and leaves the collar round the glass alone", () => {
+  const dropper = new Dropper(), teat = meshes(dropper).find(({ morphTargetInfluences }) => morphTargetInfluences)!;
+  dropper.open = 0.5;
+  assert.deepEqual(teat.morphTargetInfluences, [0.5]);
+  const { position } = teat.geometry.attributes, [pressed] = teat.geometry.morphAttributes.position!, tube = 0.145;
+  let narrowest = 1;
+  for (let i = 0; i < position.count; i++) {
+    const x = Math.abs(position.getX(i)), share = Math.abs(pressed.getX(i)) / x;
+    if (position.getY(i) < tube + 0.002) assert.ok(Math.abs(pressed.getX(i) - position.getX(i)) < 1e-6);
+    else if (x > 1e-3) narrowest = Math.min(narrowest, share);
+  }
+  assert.ok(narrowest < 0.5);
+});
