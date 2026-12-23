@@ -198,6 +198,13 @@ test("a flame goes out when its gas is shut, and comes back", () => {
   assert.ok(!burn(1 / 60, 2, {}, flame).visible);
 });
 
+test("the first picture of a flame shows it as it is set", () => {
+  const flame = Object.assign(new Flame(), { air: 0.6, gas: 0.8 });
+  flame.update(0);
+  const { uAir, uGas } = flame["uniforms"];
+  assert.deepEqual([uAir.value, uGas.value], [0.6, 0.8]);
+});
+
 test("a flame turns to its new air alike at any frame rate, and slower when calm", () => {
   const air = (frame: number, calm = false) => burn(frame, 0.2, { air: 1, calm }, burn(frame, 0.1, { calm }))["uniforms"].uAir.value;
   assert.ok(air(1 / 60) > 0.5 && air(1 / 60) < 0.99);

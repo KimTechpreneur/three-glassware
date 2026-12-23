@@ -139,7 +139,7 @@ export class Flame extends Effect {
   /** `radius` is that of the barrel, in metres. */
   constructor(radius = 0.0055, seed = 1) {
     const uniforms = {
-      uTime: { value: 0 }, uAir: { value: NaN }, uGas: { value: 0 }, uSeed: { value: seed * 1.7 }, uLively: { value: 1 },
+      uTime: { value: 0 }, uAir: { value: NaN }, uGas: { value: NaN }, uSeed: { value: seed * 1.7 }, uLively: { value: 1 },
       uRadius: { value: radius }, uRoom: { value: new Vector3() }, uNoise: { value: noise() },
     };
     super(new CylinderGeometry(1, 1, 1, 24).translate(0, 0.5, 0),
@@ -171,12 +171,16 @@ export class Flame extends Effect {
   protected step(dt: number) {
     const { uAir, uGas } = this.uniforms;
     this.time += dt;
-    uAir.value = Number.isNaN(uAir.value) ? this.air : uAir.value + (this.air - uAir.value) * TURNS * dt;
+    uAir.value += (this.air - uAir.value) * TURNS * dt;
     uGas.value += (this.gas - uGas.value) * TURNS * dt;
   }
 
   protected show(late: number) {
     const { uTime, uAir, uGas, uLively, uRadius: { value: radius }, uRoom } = this.uniforms, room = this.room() / radius;
+    if (Number.isNaN(uAir.value)) {
+      uAir.value = this.air;
+      uGas.value = this.gas;
+    }
     uTime.value = this.time + late;
     uLively.value = this.calm ? 0.35 : 1;
     const reach = MathUtils.lerp(REACH.yellow, REACH.blue, Math.min(1, 2 * uAir.value)), tall = TALL * MathUtils.lerp(0.2, 1, uGas.value);
