@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, DoubleSide, FrontSide, MeshStandardMaterial, SRGBColorSpace, type Vector2, type WebGLProgramParametersWithUniforms,
+  DoubleSide, FrontSide, MeshStandardMaterial, type Vector2, type WebGLProgramParametersWithUniforms,
 } from "three";
 import { ENVIRONMENT } from "./light.ts";
 
@@ -48,12 +48,3 @@ export const GLASS: Faces = { front: glassFace(FrontSide), back: glassFace(Doubl
 export const RUBBER = new MeshStandardMaterial({ color: "#232c4a", roughness: 0.6 });
 export const RED = new MeshStandardMaterial({ color: "#b3382f", roughness: 0.45 });
 export const WHITE = new MeshStandardMaterial({ color: "#f4f6fb", roughness: 0.25 });
-
-export function drawn(width: number, height: number, draw: (g: CanvasRenderingContext2D) => void) {
-  const canvas = Object.assign(document.createElement("canvas"), { width, height });
-  draw(canvas.getContext("2d")!);
-  const map = new CanvasTexture(canvas);
-  map.colorSpace = SRGBColorSpace;
-  map.anisotropy = 8;
-  return map;
-}
