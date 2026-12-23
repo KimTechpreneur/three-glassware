@@ -20,7 +20,7 @@ const POURING = 0.8;
 /** What comes next, for a mouse or a finger and for the keyboard. */
 const HINTS = {
   free: ["Pick up the beaker", "Enter picks it up"],
-  held: ["Bring it over the other glass", "Arrow left and right move it"],
+  held: ["Bring it over the other glass", "Left and right move it, Escape puts it down"],
   over: ["Drag up to pour, down to stop", "Arrow up pours, arrow down stops"],
 };
 /** Seconds after the last touch or drop until all is at rest. */
