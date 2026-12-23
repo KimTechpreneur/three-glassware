@@ -90,7 +90,7 @@ function putAway() {
 ## Make it work with a finger
 
 - Give sliders and buttons at least 44 by 44 pixels.
-- If a finger drags something in the scene, set `renderer.domElement.style.touchAction = "none"`. Otherwise the page scrolls at the same time.
+- If a finger drags something in the scene, set `renderer.domElement.style.touchAction = "none"`. Otherwise the page scrolls at the same time. [`Hands`](dragging.md) does not need this. With it, a finger on an empty part of the canvas still scrolls the page.
 - Leave room at the side of the scene, so that people can still scroll past it.
 
 ## Try it on a real phone
