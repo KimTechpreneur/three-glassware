@@ -21,7 +21,7 @@ const FASTEST = 25;
 const BAR = { half: 0.0125, radius: 0.003, ring: 0.0035 };
 const BAR_NAME = "stirring bar";
 
-const CASE = new MeshStandardMaterial({ color: "#bcc1c7", roughness: 0.45 });
+const CASE = new MeshStandardMaterial({ color: "#9ba0a7", roughness: 0.3 });
 const LAMP = new MeshStandardMaterial({ color: "#5a1410", emissive: "#ff3a1c", emissiveIntensity: 0, roughness: 0.2 });
 
 /** Lays something that was made flat on the sloping panel. */

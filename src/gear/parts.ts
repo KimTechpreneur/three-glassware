@@ -4,7 +4,7 @@ import { WHITE } from "../materials.ts";
 import { outline, stepsFor, type Corner } from "../outline.ts";
 import { turned } from "../shapes.ts";
 
-export const STEEL = new MeshStandardMaterial({ color: "#c5cad2", metalness: 1, roughness: 0.3 });
+export const STEEL = new MeshStandardMaterial({ color: "#abb0b9", metalness: 1, roughness: 0.18 });
 export const IRON = new MeshStandardMaterial({ color: "#48525f", metalness: 0.3, roughness: 0.48 });
 export const BRASS = new MeshStandardMaterial({ color: "#cdb27a", metalness: 1, roughness: 0.32 });
 export const BLACK = new MeshStandardMaterial({ color: "#22262d", roughness: 0.5 });
