@@ -29,34 +29,42 @@ Most of a new item is a list of points, so you need no shader and no physics. Re
 **3. Write the outlines** in a new file in `src/`, such as `src/specimen-jar.ts`:
 
 ```ts
-import { OpenVessel, type Profile } from "three-glassware";
+import { OpenItem, remembered } from "./item.ts";
+import { blown } from "./outline.ts";
+import { Print } from "./print.ts";
 
-const INSIDE: Profile = [[0, 0.002], [0.0195, 0.002], [0.0195, 0.06]];
-const WALL: Profile = [
-  [0, 0], [0.0205, 0], [0.0215, 0.001], [0.0215, 0.0585], [0.0225, 0.061], [0.0205, 0.0615],
-  [0.0197, 0.06], [0.0197, 0.0025], [0.019, 0.002], [0, 0.002],
-];
+/** Width, height and glass in metres, measured on a jar from a school. */
+const SIZES = { 60: [0.043, 0.062, 0.0015] } as const;
+
+const design = remembered((size: keyof typeof SIZES) => {
+  const [width, height, thick] = SIZES[size], radius = width / 2;
+  const shape = blown(
+    [[0, thick], [radius - thick, thick, 0.002], [radius - thick, height, 0.0007]],
+    [[0, 0], [radius, 0, 0.0035], [radius, height, 0.0007]],
+  );
+  return { ...shape, print: new Print(shape).text(`${size} mL`, height * 0.4, width * 0.12).shape() };
+});
 
 /** A 60 mL specimen jar. */
-export class SpecimenJar extends OpenVessel {
-  constructor() {
-    super(INSIDE, WALL);
-  }
+export class SpecimenJar extends OpenItem {
+  constructor(size: keyof typeof SIZES = 60) { super(size, design(size)); }
 }
 ```
 
-Inside `src/`, import from `./open-vessel.ts` and `./volume.ts`, as the other items do.
+`blown` takes two lines, both from the bottom up: the inner side of the glass and the outer side. Each corner is `[radius, height]`, and a third number rounds it. `remembered` lets equal jars share their shape.
+
+More sizes are more rows in `SIZES`. For a stopper look at `src/reagent-bottle.ts`, for a lip at `src/beaker.ts`, and for a scale at `src/measuring-cylinder.ts`.
 
 **4. Export it** from `src/index.ts`.
 
-**5. Test the volume.** Add a line to `tests/vessel.test.ts` that checks `capacity`. It should be a little more than the volume on the mark. If it is far away, one of the points is wrong.
+**5. Test it.** Add it to the list of items in `tests/glassware.test.ts` and to the list in `tests/rendering.test.ts`. The tests then check that it holds what it is sold as and that no liquid shows outside the glass.
 
 **6. Look at it.** Add it to the demo, fill it, tip it, and look from above and from the side. Then take a picture for your pull request.
 
 An item is ready when:
 
 - its sizes come from a real one, and you say which
-- its capacity is right for its marks
+- it holds at least the volume printed on it
 - it stands on height 0
 - it looks clean empty, half full and tipped
 

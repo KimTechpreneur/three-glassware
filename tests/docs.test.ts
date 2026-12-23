@@ -15,7 +15,7 @@ declare const seconds: number;
 
 const pages = ["README.md", "CONTRIBUTING.md", ...readdirSync("docs").filter((name) => name.endsWith(".md")).map((name) => join("docs", name))];
 
-// The samples of a page are read as one program, from top to bottom.
+// The samples of a page are read as one program, from top to bottom. One that says "./" stands for a file in src.
 test("every sample in the docs compiles against the kit", () => {
   const folder = mkdtempSync("docs-samples-");
   try {
@@ -31,7 +31,7 @@ test("every sample in the docs compiles against the kit", () => {
     }));
     for (const page of pages)
       for (const language of ["ts", "tsx"]) {
-        const samples = [...readFileSync(page, "utf8").matchAll(new RegExp(`^\`\`\`${language}\r?\n(.*?)^\`\`\``, "gms"))].map(([, code]) => code);
+        const samples = [...readFileSync(page, "utf8").matchAll(new RegExp(`^\`\`\`${language}\r?\n(.*?)^\`\`\``, "gms"))].map(([, code]) => code.replaceAll('from "./', 'from "../src/'));
         writeFileSync(join(folder, `${basename(page, ".md")}-${language}.${language}`), [...samples, "export {};"].join("\n"));
       }
     const tsc = createRequire(import.meta.url).resolve("typescript/package.json").replace("package.json", "bin/tsc");
