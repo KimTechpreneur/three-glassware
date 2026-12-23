@@ -54,6 +54,19 @@ for (const [what, inside] of Object.entries(ODD)) test(`liquid keeps to ${what}`
   });
 });
 
+test("liquid keeps a rounded floor as it is, and has a sharp one cut", () => {
+  const corners = (inside: Profile) => {
+    let found = 0;
+    new OpenVessel(inside, inside).traverse((part) => {
+      if (part instanceof Mesh && part.material.defines?.TRACED !== undefined) found = part.geometry.parameters.points.length;
+    });
+    return found;
+  };
+  // The closed top adds one point, and a cut corner one more.
+  assert.equal(corners([[0, 0], [0.03, 0], [0.033, 0.001], [0.035, 0.004], [0.035, 0.08]]), 6);
+  assert.equal(corners([[0, 0], [0.03, 0], [0.03, 0.08]]), 5);
+});
+
 test("a shade stays on the bench under its vessel and fades as the vessel is lifted", () => {
   const beaker = new Beaker(), shade = new Shade(beaker);
   shade.position.y = 0.5;
