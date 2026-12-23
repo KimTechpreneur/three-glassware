@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Color, Vector3 } from "three";
-import { Beaker, Burette, ConicalFlask, Pour, type Contents, type Vessel } from "../src/index.ts";
+import { Beaker, Burette, ConicalFlask, Pour, Solution, type Contents, type Vessel } from "../src/index.ts";
 
 const near = (got: number, want: number, within = 1e-9) => assert.ok(Math.abs(got - want) <= within, `${got} is not ${want}`);
 
@@ -52,6 +52,21 @@ test("plain coloured liquid has no contents and mixes by colour", () => {
   for (let i = 0; i < 60; i++) pour.update(1 / 60);
   assert.deepEqual([beaker.contents, flask.contents], [undefined, undefined]);
   near(flask.color.r, 0.002 ** (1 - 20 / flask.volume));
+});
+
+test("a solution that is changed in the glass shows it", () => {
+  const flask = new ConicalFlask(100), base = new Solution({ NaOH: 0.1 }, 25);
+  flask.contents = base;
+  const clear = flask.color.g;
+  base.drip("phenolphthalein");
+  near(flask.volume, 25.15);
+  assert.ok(clear > 0.9 && flask.color.g < 0.3);
+  base.add(50);
+  near(flask.volume, 75.15);
+  // It cannot hold more than fits, and then neither does the solution.
+  base.add(500);
+  near(flask.volume, flask.capacity);
+  near(base.volume, flask.capacity);
 });
 
 test("contents and plain water mix either way round", () => {

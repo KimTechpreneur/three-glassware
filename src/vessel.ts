@@ -92,7 +92,11 @@ export abstract class Vessel extends Group<VesselEvents> {
   }
 
   /** Volume of liquid inside, in cm³. */
-  get volume() { return this.held; }
+  get volume() {
+    // Somebody may have added to the contents directly.
+    if (this.made && this.made.volume !== this.held) this.contents = this.made;
+    return this.held;
+  }
   set volume(cm3: number) {
     const before = this.held;
     this.held = Math.min(this.capacity, cm3 > 0 ? cm3 : 0);
