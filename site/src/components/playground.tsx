@@ -31,13 +31,14 @@ export function Playground({ children }: { children?: ReactNode }) {
   return kind === "beaker" ? <PourBench intro={intro} /> : <DripBench key={kind} kind={kind} intro={intro} />;
 }
 
-/** Controls and code on the left, and the glass beside them for as long as they take. It comes between them on small screens. */
-const Bench = ({ controls, stage, code }: { controls: ReactNode; stage: ReactNode; code?: ReactNode }) => (
-  <div className="grid gap-y-10 lg:grid-cols-2 lg:gap-x-50">
-    <div className="past grid min-w-0 content-center gap-7 lg:min-h-[calc(100svh-4rem)]">{controls}</div>
-    <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+/** Words, controls and code on the left, and the glass beside them for as long as they take. On small screens it comes before the controls. */
+const Bench = ({ intro, stage, controls, code }: { intro: ReactNode; stage: ReactNode; controls: ReactNode; code?: ReactNode }) => (
+  <div className="grid gap-y-8 lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr] lg:gap-x-50">
+    <div className="past grid min-w-0 gap-7 lg:pt-[max(1.5rem,calc(50svh-23rem))]">{intro}</div>
+    <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
       <div data-crop={useBeside() ? undefined : ""} className="relative h-95 rounded-l border border-line md:h-120 lg:sticky lg:top-16 lg:h-[calc(100svh-4rem)] lg:border-0">{stage}</div>
     </div>
+    <div className="past grid min-w-0 content-start gap-7">{controls}</div>
     {code}
   </div>
 );
@@ -58,13 +59,13 @@ function PourBench({ intro }: { intro: ReactNode }) {
   useLiquidColour(act);
   return (
     <Bench
+      intro={intro}
       stage={<>
         <View act={pour} hands onAct={setAct} still="pouring" label="A beaker and a conical flask." className="absolute inset-0 rounded-[inherit] lg:right-[min(-1*var(--gutter),50rem-50vw-var(--gutter))]" />
         {/* Screen readers hear it from the glass itself. */}
         <p aria-hidden className="pointer-events-none absolute top-4 left-4 font-medium lg:top-8">{hint}</p>
       </>}
       controls={<>
-        {intro}
         <ScaleSlider
           label="Tilt" value={tilt} max={90} step={1} line={5} linesPerNumber={3} format={degrees} note={{ at: early, text: `pours from ${early}°` }}
           spoken={`${tilt} degrees, ${volume} mL in the beaker, ${150 - volume} mL in the flask`}
@@ -75,7 +76,7 @@ function PourBench({ intro }: { intro: ReactNode }) {
           <Figure caption="mL in the flask"><LiveNumber act={act} read={({ flask }) => flask.volume} digits={1} start={0} /></Figure>
           {missed > 0
             ? <Figure caption="mL beside the flask">{missed.toFixed(1)}</Figure>
-            : <Figure caption="mL together"><LiveNumber act={act} read={({ beaker, flask }) => beaker.volume + flask.volume} digits={1} start={150} /></Figure>}
+            : <Figure caption="mL together"><LiveNumber act={act} read={(now) => now.together} digits={1} start={150} /></Figure>}
         </div>
         <LiquidPicker />
         {calm && !asked && <p className="text-soft">Motion is off. Press play to see it pour.</p>}
@@ -83,7 +84,7 @@ function PourBench({ intro }: { intro: ReactNode }) {
         <NoGlass />
       </>}
       code={
-        <div className="min-w-0 lg:pb-32">
+        <div className="min-w-0 lg:pt-32 lg:pb-32">
           <div className="past">
             <h3 className="text-number font-semibold">The scene you made</h3>
             <p className="mt-3 max-w-[27.5rem] text-soft">These are your numbers. Copy the code into a scene that has an environment, because glass needs something to reflect.</p>
@@ -106,6 +107,7 @@ function DripBench({ kind, intro }: { kind: "burette" | "pipette"; intro: ReactN
   useLiquidColour(act);
   return (
     <Bench
+      intro={intro}
       stage={
         <View
           act={async () => new (await import("@/stage/acts/dripping.ts")).Dripping(kind)} onAct={setAct} still={kind}
@@ -113,7 +115,6 @@ function DripBench({ kind, intro }: { kind: "burette" | "pipette"; intro: ReactN
         />
       }
       controls={<>
-        {intro}
         <ScaleSlider
           label={label} value={open} max={100} step={1} line={5} linesPerNumber={5} format={(share) => `${share}%`}
           onChange={(next) => { if (act) act.open = next / 100; }}
