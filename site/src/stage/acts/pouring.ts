@@ -14,6 +14,9 @@ const STEADY = 13;
 const BESIDE = new Vector3(0.096, 0, 0);
 const LIP = new Vector3(0.012, 0.16, 0);
 const UP = new Vector3(0, 1, 0);
+/** Middle of the picture, and how far from it a beaker can still be seen, in metres. */
+const MIDDLE = 0.04;
+const SEEN = 0.1;
 /** Tilts in radians: the start of a pour, a pour in full flow and the most a slider allows. */
 const READY = 0.32;
 const POURING = 0.8;
@@ -51,6 +54,12 @@ export class Pouring extends Act {
     beaker.name = "Beaker";
     flask.name = "Flask";
     for (const touch of ["pointerdown", "pointermove", "focusin", "focusout"]) view.addEventListener(touch, () => this.stir(), true);
+    view.addEventListener("keydown", (event) => {
+      if (this.hand !== "over" || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      // A step from here would take the beaker past the flask and out of the picture.
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
     this.hands = new Hands(this.camera, canvas, [beaker, flask]);
     this.hands.update(0);
     // A pour that nobody asked for is not worth hearing.
@@ -66,7 +75,7 @@ export class Pouring extends Act {
     this.hands.addEventListener("pourstart", ({ pour }) => this.pours.add(pour));
     this.scene.add(wall, new Bench(0.42, flask, beaker), flask, beaker, this.hands);
     wall.uniforms.edge.value = 0.9;
-    this.cut({ x: 0.04, y: 0.128, width: 0.2, height: 0.285 });
+    this.cut({ x: MIDDLE, y: 0.128, width: 0.2, height: 0.285 });
     beaker.position.copy(BESIDE);
     this.lift();
     this.fill();
@@ -123,7 +132,7 @@ export class Pouring extends Act {
     this.wall.shade(this.beaker, 0.03, -0.018);
     const busy = turning || this.hand !== "free" || this.beaker.outflow > 0 || this.flask.outflow > 0;
     this.quiet = busy ? 0 : this.quiet + seconds;
-    const { x, y } = this.beaker.position, astray = this.quiet >= LINGER && this.by === "hand" && (y > 0.01 || x < -0.05);
+    const { x, y } = this.beaker.position, astray = this.quiet >= LINGER && this.by === "hand" && (y > 0.01 || Math.abs(x - MIDDLE) > SEEN);
     // Left hanging in the air or out of sight, it goes back over the flask.
     if (astray) this.tilt = READY;
     return astray || this.quiet < LINGER;
