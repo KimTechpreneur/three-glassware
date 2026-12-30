@@ -29,9 +29,11 @@ export class Glow extends Group {
       uniforms: { uColor: { value: color }, uStrength: { value: 0 } },
       vertexShader: `
         varying vec3 vNormal, vSight;
+        varying float vUpright;
         void main() {
           vec4 at = modelViewMatrix * vec4(position, 1.0);
           vNormal = normalMatrix * normal;
+          vUpright = 1.0 - abs(normal.y);
           vSight = isOrthographic ? vec3(0.0, 0.0, 1.0) : -at.xyz;
           gl_Position = projectionMatrix * at;
         }`,
@@ -39,9 +41,11 @@ export class Glow extends Group {
         uniform vec3 uColor;
         uniform float uStrength;
         varying vec3 vNormal, vSight;
+        varying float vUpright;
         void main() {
           float edge = 1.0 - abs(dot(normalize(vNormal), normalize(vSight)));
-          gl_FragColor = vec4(uColor, uStrength * mix(0.05, 1.0, pow(edge, 2.5)));
+          // The floor is seen nearly edge on too, and would tint the liquid.
+          gl_FragColor = vec4(uColor, uStrength * vUpright * smoothstep(0.6, 0.95, edge));
           #include <colorspace_fragment>
         }`,
     });
