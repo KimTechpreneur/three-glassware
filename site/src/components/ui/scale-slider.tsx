@@ -1,7 +1,8 @@
 import { Slider } from "radix-ui";
 import { cn } from "@/lib/utils.ts";
 
-const THUMB = 24;
+/** The knob is this wide, in pixels. The scale ends half of it before both edges. */
+export const THUMB = 24;
 
 interface Props {
   label: string;
@@ -23,7 +24,6 @@ interface Props {
 
 /** A slider that reads like the scale on a burette. */
 export function ScaleSlider({ label, value, max, step, onChange, line, linesPerNumber, format, spoken, note, className }: Props) {
-  // The thumb stops at the ends of the track, so the scale has to give it the same room.
   const at = (point: number) => ({ left: `calc(${(point / max) * 100}% + ${(0.5 - point / max) * THUMB}px)` });
   const lines = Array.from({ length: Math.floor(max / line) + 1 }, (_, i) => i);
   return (

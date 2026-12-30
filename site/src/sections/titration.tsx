@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { TITRATION } from "virtual:measures";
 import { stop } from "@/components/rail.tsx";
 import { Figure } from "@/components/ui/figure.tsx";
-import { ScaleSlider } from "@/components/ui/scale-slider.tsx";
+import { ScaleSlider, THUMB } from "@/components/ui/scale-slider.tsx";
 import { View } from "@/components/view.tsx";
 import { GUIDES } from "@/content/guides.ts";
 import { addedAt, DROP, MOST, PINK, SAFETY, shareAt } from "@/content/titration.ts";
@@ -81,18 +81,20 @@ export function Titration() {
 const X = 10, Y = 9;
 const LINE = `M${TITRATION.map(([ml, pH]) => `${ml * X} ${(14 - pH) * Y}`).join("L")}`;
 
-/** The curve that every chemistry book has, drawn as far as the base has gone in. */
+/** The curve that every chemistry book has, drawn as far as the base has gone in. It is as wide as the scale below it, so the ring stands above the knob. */
 const Curve = ({ added, pH }: { added: number; pH: number }) => (
-  <svg viewBox={`-22 -4 ${MOST * X + 30} ${14 * Y + 8}`} role="img" aria-label="The pH stays low, jumps between 24.9 and 25.1 mL and then stays high." className="w-full max-w-[34rem] overflow-visible max-md:hidden side:hidden">
-    {[0, 7, 14].map((step) => (
-      <g key={step}>
-        <path d={`M0 ${(14 - step) * Y}H${MOST * X}`} strokeWidth="1" className="stroke-line" />
-        <text x="-6" y={(14 - step) * Y + 4} textAnchor="end" fontSize="11" className="fill-soft">{step}</text>
-      </g>
-    ))}
-    <clipPath id="passed"><rect x="-5" y="-5" width={added * X + 5} height={14 * Y + 10} /></clipPath>
-    <path d={LINE} fill="none" strokeWidth="1.5" className="stroke-line" />
-    <path d={LINE} fill="none" strokeWidth="2.5" strokeLinejoin="round" clipPath="url(#passed)" className="stroke-ink" />
-    <circle cx={added * X} cy={(14 - pH) * Y} r="5" strokeWidth="2.5" className="fill-page stroke-ink" />
-  </svg>
+  <div style={{ marginInline: THUMB / 2 }} className="side:hidden">
+    <svg viewBox={`0 0 ${MOST * X} ${14 * Y}`} role="img" aria-label="The pH stays low, jumps between 24.9 and 25.1 mL and then stays high." className="w-full overflow-visible">
+      {[0, 7, 14].map((step) => (
+        <g key={step}>
+          <path d={`M0 ${(14 - step) * Y}H${MOST * X}`} strokeWidth="1" className="stroke-line" />
+          <text x="-7" y={(14 - step) * Y + 4} textAnchor="end" fontSize="11" className="fill-soft">{step}</text>
+        </g>
+      ))}
+      <clipPath id="passed"><rect x="-5" y="-5" width={added * X + 5} height={14 * Y + 10} /></clipPath>
+      <path d={LINE} fill="none" strokeWidth="1.25" className="stroke-soft" />
+      <path d={LINE} fill="none" strokeWidth="3" strokeLinejoin="round" clipPath="url(#passed)" className="stroke-ink" />
+      <circle data-ring cx={added * X} cy={(14 - pH) * Y} r="5" strokeWidth="2.5" className="fill-page stroke-ink" />
+    </svg>
+  </div>
 );
