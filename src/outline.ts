@@ -1,4 +1,4 @@
-import type { Lip } from "./open-vessel.ts";
+import type { Lip } from "./lip.ts";
 import type { Profile } from "./volume.ts";
 
 /** A corner of an outline as [radius, height], and the radius of the curve that rounds it. */
@@ -44,12 +44,12 @@ const BRIM = 0.0016;
 /** Outlines of an open vessel, from the inner and the outer side of its glass, each from the bottom up. */
 export function blown(inner: readonly Corner[], outer: readonly Corner[], lip?: Lip): Blown {
   const wall = outline([...outer, ...[...inner].reverse()]), [[x0, y0], [x1, y1]] = inner.slice(-2), share = 1 - BRIM / Math.hypot(x1 - x0, y1 - y0);
-  return { inside: outline([...inner.slice(0, -1), [x0 + (x1 - x0) * share, y0 + (y1 - y0) * share]], COARSE), wall: lip ? bendable(wall, outer[outer.length - 1][1] - lip.depth, lip.depth / 7) : wall, lip };
+  return { inside: outline([...inner.slice(0, -1), [x0 + (x1 - x0) * share, y0 + (y1 - y0) * share]], COARSE), wall: lip ? bendable(wall, lip, outer[outer.length - 1][1]) : wall, lip };
 }
 
-/** Cuts long pieces of the line at every `step` above a height, so that a lip can bend them smoothly. */
-function bendable(line: Profile, from: number, step: number): Profile {
-  const heights = Array.from({ length: 7 }, (_, i) => from + i * step);
+/** Cuts long pieces of a line where the lip is, so that it can bend them smoothly. `rim` is the height of the glass. */
+export function bendable(line: Profile, { depth }: Lip, rim: number): Profile {
+  const step = depth / 7, heights = Array.from({ length: 7 }, (_, i) => rim - depth + i * step);
   return line.flatMap((a, i): Profile => {
     const b = line[i + 1];
     if (!b || Math.hypot(b[0] - a[0], b[1] - a[1]) < step) return [a];

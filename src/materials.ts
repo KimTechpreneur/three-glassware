@@ -1,7 +1,8 @@
 import {
-  DoubleSide, FrontSide, MeshStandardMaterial, type Vector2, type WebGLProgramParametersWithUniforms,
+  DoubleSide, FrontSide, MeshStandardMaterial, type Vector2, type Vector3, type WebGLProgramParametersWithUniforms,
 } from "three";
 import { ENVIRONMENT } from "./light.ts";
+import type { Profile } from "./volume.ts";
 
 export { Liquid } from "./liquid.ts";
 
@@ -10,7 +11,9 @@ export interface Faces {
   front: MeshStandardMaterial;
   back: MeshStandardMaterial;
   /** Liquid follows light through its own shape, so it is told the outline and may change it. */
-  fit?(outline: Vector2[]): Vector2[];
+  fit?(outline: Vector2[]): Profile;
+  /** Moves the points of that once it is round. */
+  move?(point: Vector3): void;
 }
 
 const compile = (shader: WebGLProgramParametersWithUniforms) => {

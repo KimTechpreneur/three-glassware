@@ -1,6 +1,9 @@
-import { Color, FrontSide, MeshStandardMaterial, Vector2, Vector3 } from "three";
+import { Color, FrontSide, MeshStandardMaterial, Vector2, Vector3, Vector4 } from "three";
 import { ENVIRONMENT, TINT, tints } from "./light.ts";
+import { gather, type Lip } from "./lip.ts";
 import type { Faces } from "./materials.ts";
+import { bendable } from "./outline.ts";
+import type { Profile } from "./volume.ts";
 
 /** Room for an outline in the shader. Longer ones get a program of their own. */
 const POINTS = 16;
@@ -24,9 +27,20 @@ export const SIGHT = {
   found: /* glsl */ `
     vAt = position;
     mat3 turn = mat3(modelMatrix);
-    vRay = (isOrthographic ? -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]) : (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition) * turn;
+    vRay = (isOrthographic ? -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]) : (modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition) * turn;
     vSurface = vec4(uNormal * turn, dot(uNormal, uPoint - modelMatrix[3].xyz)) / uUnit;`,
 };
+
+/** GLSL for how far a lip pulls out a point of round glass, along -x. The same as `pull`, and less and less towards the axis. */
+const SPOUT = /* glsl */ `
+  uniform vec4 uLip;
+  uniform vec2 uMouth;
+  // How high over the surface a place is, and how far the lip has pulled it.
+  varying vec2 vOver;
+  float pulled(vec3 p) {
+    float up = max(p.y - uLip.y, 0.0) / uLip.z;
+    return uLip.x * up * up * (0.5 + 0.5 * cos(3.14159 * min(abs(atan(p.z, -p.x)) / uLip.w, 1.0))) * smoothstep(0.0, 0.8 * uMouth.x, length(p.xz));
+  }`;
 
 const DEPTH = /* glsl */ `
   uniform float uCloud, uUnit;
@@ -62,11 +76,11 @@ const TRACE = /* glsl */ `
     return found;
   }
 
-  // How far a ray inside runs before it leaves, and the way out there. Exact, since the inside is a stack of cones and flat rings.
-  float leave(vec3 o, vec3 d, out vec3 n) {
+  // How far a ray inside runs before it leaves round glass, and the way out there. Exact, since the inside is a stack of cones and flat rings.
+  float pierce(vec3 o, vec3 d, out vec3 n) {
     bool up = d.y > 0.0;
     float end = ((up ? uOutline[uPoints - 1].y : uOutline[0].y) - o.y) / d.y;
-    n = vec3(0.0, up ? 1.0 : -1.0, 0.0);
+    n = up ? d : vec3(0.0, -1.0, 0.0);
     // Pieces are tried in the order that the ray passes them, so the first hit is the way out.
     for (int tried = 1; tried < uPoints; tried++) {
       int i = up ? tried : uPoints - tried;
@@ -86,11 +100,45 @@ const TRACE = /* glsl */ `
       float t = B > 0.0 ? -C / (B + s) : (s - B) / A;
       vec3 p = o + d * t;
       if (t > -2e-5 && t < end && p.y > a.y - 2e-5 && p.y < b.y + 2e-5) {
-        n = facing(p, mix(uLean[i].x, uLean[i].y, (p.y - a.y) / (b.y - a.y)));
+        float share = (p.y - a.y) / (b.y - a.y);
+        n = facing(p, mix(uLean[i].x, uLean[i].y, share));
+        // The last piece stands for the open mouth, which throws nothing back.
+        if (i == uPoints - 1) n = normalize(mix(n, d, share));
         return max(t, 0.0);
       }
     }
     return max(end, 0.0);
+  }
+
+  // How far the last ray ran before it touched the glass at all.
+  float touch;
+
+  // The same as pierce, for glass with a lip.
+  float leave(vec3 o, vec3 d, out vec3 n) {
+    float run = pierce(o, d, n), drawn = pulled(o);
+    run += max((drawn - pulled(o + d * run)) * n.x, 0.0) / max(dot(d, n), 0.2);
+    touch = run;
+    if (drawn > 0.0 && d.y < 0.0) {
+      // The floor of a lip rises towards the vessel, so a ray along it soon leaves through it.
+      float soon = 0.0, past = 0.0, from = 0.0, last = 0.0;
+      for (int i = 1; i <= 6; i++) {
+        float t = min(run, (uLip.y - o.y) / d.y) * float(i * i) / 36.0;
+        vec3 p = o + d * t;
+        p.x += pulled(p) - drawn;
+        float gap = wall(p.y).x - length(p.xz);
+        if (gap < 0.0 && past == 0.0) soon = mix(from, t, last / (last - gap));
+        past = min(past, gap);
+        last = gap;
+        from = t;
+      }
+      // Fades in where the ray grazes that floor, or the lip would show hard edges.
+      float hit = smoothstep(0.0, 0.0005, -past);
+      vec3 p = o + d * soon;
+      n = normalize(mix(n, facing(p, atan(tan(wall(p.y).y) - 2.0 * pulled(p) / max(p.y - uLip.y, 1e-4) * p.x / length(p.xz))), hit));
+      if (past < 0.0) touch = soon;
+      run = mix(run, soon, hit);
+    }
+    return run;
   }
 
   // Depth of colour after a run that began where the inside is this wide. A narrow stem shows as much as the drops that leave it.
@@ -99,10 +147,10 @@ const TRACE = /* glsl */ `
   // How far the last ray would have run to the glass, and how much it met the surface instead.
   float whole, under;
 
-  // The same as leave, but stopping at the surface too. That takes over bit by bit above the line where it
+  // The same as leave, but stopping at the surface too, which is this far above the start. That takes over bit by bit above the line where it
   // meets the glass, or the line would look like the top of a second liquid.
-  float traverse(vec3 o, vec3 d, out vec3 n) {
-    float run = whole = leave(o, d, n), rise = dot(vSurface.xyz, d), top = (vSurface.w - dot(vSurface.xyz, o)) / rise;
+  float traverse(vec3 o, float deep, vec3 d, out vec3 n) {
+    float run = whole = leave(o, d, n), rise = dot(vSurface.xyz, d), top = deep / rise;
     under = 0.0;
     if (rise <= 0.0 || top >= run) return run;
     under = smoothstep(0.0, 0.12 * uWidth, rise * (run - top));
@@ -136,8 +184,8 @@ const DEEP = /* glsl */ `
   #endif`;
 
 const BODY = /* glsl */ `
-  vec3 d = normalize(vRay), at = vAt, n, exit;
-  float above = dot(vSurface.xyz, at) - vSurface.w, cover = 1.0, mirror = 0.0;
+  vec3 d = normalize(vRay), at = vAt + vec3(pulled(vAt) - vOver.y, 0.0, 0.0), n, exit;
+  float above = vOver.x, cover = 1.0, mirror = 0.0;
   vec2 side;
   // The liquid creeps up the glass, which draws a dark line round the front.
   float creep = 1.0 - smoothstep(0.3, 1.0, abs(above) / max(0.0007, 1.5 * fwidth(above)));
@@ -147,7 +195,8 @@ const BODY = /* glsl */ `
     float spare = leave(at, d, exit) - fall;
     cover = fall > 0.0 ? smoothstep(0.0, max(fwidth(spare), 1e-5), spare) : 0.0;
     if (cover + creep <= 0.0) discard;
-    at += d * max(fall, 0.0);
+    at += d * max(fall, 0.0) - vec3(pulled(at), 0.0, 0.0);
+    at.x += pulled(at);
     vec3 spread = at - vMiddle;
     side = wall(at.y);
     float away = length(at.xz), gap = side.x - away, far = length(spread), wave = far - uRipple.x;
@@ -158,16 +207,20 @@ const BODY = /* glsl */ `
     mirror = 0.02 + 0.98 * pow(1.0 - clamp(-dot(d, n), 0.0, 1.0), 5.0);
   } else {
     side = wall(at.y);
-    n = d.y > 0.0 && at.y < uOutline[0].y + 1e-6 ? vec3(0.0, -1.0, 0.0) : facing(at, side.y);
+    n = d.y > 0.0 && at.y < uOutline[0].y + 1e-6 ? vec3(0.0, -1.0, 0.0) : d.y < 0.0 && at.y > uMouth.y - 1e-6 ? vec3(0.0, 1.0, 0.0) : facing(at, side.y);
     // Smoothed normals can turn away from the eye at an outline.
     n = normalize(n - d * max(dot(n, d) + 0.02, 0.0));
   }
 
   vec3 dye = max(diffuse, vec3(0.002)), way = refract(d, n, 1.0 / 1.33);
-  float run = traverse(at, way, exit), wide = 2.0 * side.x;
+  float run = traverse(at, max(-above, 0.0), way, exit), wide = 2.0 * side.x;
   #ifdef DEEP
     // What stands in the liquid may be drawn later than it, so it only hides what is behind.
-    vec4 end = projectionMatrix * modelViewMatrix * vec4(at + way * whole, 1.0);
+    // Under a lip that can be the outside of the same vessel, which has to be found without the bend.
+    vec3 off, line = way;
+    float drawn = pulled(at);
+    if (drawn > 0.0) leave(at, line = d, off);
+    vec4 end = projectionMatrix * modelViewMatrix * vec4(at + line * touch - vec3(drawn, 0.0, 0.0), 1.0);
     gl_FragDepth = 0.5 + 0.5 * end.z / end.w;
   #endif
   at += way * run;
@@ -178,7 +231,7 @@ const BODY = /* glsl */ `
   float more = under * thrown(dot(way, vSurface.xyz)) - (1.0 - under) * thrown(dot(way, exit)), back = abs(more);
   if (back > 0.0) {
     way = reflect(way, more > 0.0 ? vSurface.xyz : exit);
-    float again = traverse(at, way, exit);
+    float again = traverse(at, max(vSurface.w - dot(vSurface.xyz, at), 0.0), way, exit);
     again = mix(whole, again, under);
     vec3 deep = pow(dye, vec3(depth(run + again, wide)));
     // Half of it, since the room is seldom as bright as the light that was set up for the glass.
@@ -228,14 +281,20 @@ export class Liquid {
   readonly color = new Color("#f4f7fc");
   /** Where the surface is, and what is under it. Until there is liquid, it is far below everything. */
   readonly surface = { uPoint: { value: new Vector3(0, NOWHERE, 0) }, uNormal: { value: new Vector3(0, 1, 0) }, uUnit: { value: 1 }, uWidth: { value: 1 }, uLiquid: { value: this.color } };
+  private readonly lip?: Lip;
+  private readonly rim: number;
   private readonly uniforms = {
     ...this.surface,
     uOutline: { value: [] as Vector2[] }, uLean: { value: [] as Vector2[] }, uPoints: { value: 0 }, uRipple: { value: new Vector2() },
-    uLens: { value: 0 }, uCloud: { value: 0 },
+    uLens: { value: 0 }, uCloud: { value: 0 }, uMouth: { value: new Vector2() }, uLip: { value: new Vector4(0, 0, 1, 1) },
   };
 
-  constructor() {
-    this.faces = { back: this.face(), front: this.face(), fit: (outline) => this.fit(outline) };
+  /** Fills the lip of glass whose rim is at height `rim` too. */
+  constructor(lip?: Lip, rim = 0) {
+    this.lip = lip;
+    this.rim = rim;
+    this.faces = { back: this.face(), front: this.face(), fit: (outline) => this.fit(outline), move: lip && gather };
+    if (lip) this.uniforms.uLip.value.set(lip.length, rim - lip.depth, lip.depth, lip.halfWidth);
   }
 
   /** Sets the surface as the plane that faces `normal` and crosses the upright line through `middle` at world height `level`. `unit` is the world size of a metre. */
@@ -258,9 +317,11 @@ export class Liquid {
   }
 
   /** Takes the inside of a vessel, and gives back the closed outline to draw. */
-  private fit(inside: Vector2[]) {
-    const { uOutline, uLean, uPoints, uWidth } = this.uniforms, outline = inside.map(({ x, y }) => new Vector2(x + Math.min(SWELL, x * 0.15), y));
-    const size = POINTS * Math.ceil(outline.length / POINTS);
+  private fit(inside: Vector2[]): Profile {
+    const { uOutline, uLean, uPoints, uWidth, uMouth } = this.uniforms, outline = inside.map(({ x, y }) => new Vector2(x + Math.min(SWELL, x * 0.15), y));
+    // While it pours, light that leaves by the mouth runs on through the stream, so it is traced as if the wall went on too.
+    const [below, mouth] = outline.slice(-2), traced = [...outline, mouth.clone().sub(below).setLength(mouth.x / 2).add(mouth)];
+    const size = POINTS * Math.ceil(traced.length / POINTS);
     for (const material of [this.faces.back, this.faces.front]) Object.assign(material.defines!, { TRACED: "", POINTS: size });
     this.faces.back.defines!.TINTS = "";
     tints(this.faces.back, (scene) => {
@@ -269,9 +330,10 @@ export class Liquid {
     });
     // Hides the scales and near walls of vessels further back, which are drawn later.
     this.faces.front.depthWrite = true;
-    uOutline.value = Array.from({ length: size }, (_, i) => outline[i] ?? new Vector2());
-    uPoints.value = outline.length;
-    const ways = outline.map((point, i) => point.clone().sub(outline[Math.max(0, i - 1)]));
+    uOutline.value = Array.from({ length: size }, (_, i) => traced[i] ?? new Vector2());
+    uPoints.value = traced.length;
+    uMouth.value = mouth;
+    const ways = traced.map((point, i) => point.clone().sub(traced[Math.max(0, i - 1)]));
     const gentle = (own: Vector2, next?: Vector2) => !!next?.lengthSq() && Math.abs(own.cross(next)) < 0.6 * own.dot(next);
     // Where two pieces meet gently they share a direction, so that a curve looks round.
     const lean = (own: Vector2, next?: Vector2) => {
@@ -281,10 +343,11 @@ export class Liquid {
     uLean.value = Array.from({ length: size }, (_, i) => (ways[i] ? new Vector2(lean(ways[i], ways[i - 1]), lean(ways[i], ways[i + 1])) : new Vector2()));
     uWidth.value = 2 * Math.max(...inside.map(({ x }) => x));
     // Drawn with the top closed and a sharp corner cut. Light is still traced to the true corner.
-    const [floor, corner, next = corner] = outline, drawn = [...outline, new Vector2(0, outline[outline.length - 1].y)];
+    const [floor, corner, next = corner] = outline, drawn = [...outline, new Vector2(0, mouth.y)];
     const cut = Math.min(BEVEL, corner.x - floor.x, corner.distanceTo(next));
     if (floor.y === corner.y && !gentle(ways[1], ways[2])) drawn.splice(1, 1, new Vector2(corner.x - cut, corner.y), next.clone().sub(corner).setLength(cut).add(corner));
-    return drawn;
+    const line = drawn.map(({ x, y }) => [x, y] as const);
+    return this.lip ? bendable(line, this.lip, this.rim) : line;
   }
 
   private face() {
@@ -294,18 +357,21 @@ export class Liquid {
       Object.assign(shader.uniforms, this.uniforms);
       shader.vertexShader = shader.vertexShader
         .replace("void main() {", `
-          ${SIGHT.given}${SIGHT.passed}
+          ${SIGHT.given}${SIGHT.passed}${SPOUT}
           varying vec3 vMiddle;
           void main() {`)
         .replace("#include <begin_vertex>", `
           #include <begin_vertex>
           #ifdef TRACED
+            vOver.y = pulled(position);
+            transformed.x -= vOver.y;
             ${SIGHT.found}
+            vOver.x = dot(vSurface.xyz, transformed) - vSurface.w;
             vMiddle = (uPoint - modelMatrix[3].xyz) * turn / (uUnit * uUnit);
           #endif`);
       shader.fragmentShader = `${shader.fragmentShader.split("void main() {")[0]}${ENVIRONMENT}${DEPTH}
         #ifdef TRACED
-          ${DEEP}${SIGHT.passed}
+          ${DEEP}${SIGHT.passed}${SPOUT}
           ${TRACE}
         #endif
         void main() {

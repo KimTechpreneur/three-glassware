@@ -37,7 +37,9 @@ export function inked(shape: BufferGeometry, color: Color, liquid = new Liquid()
         varying vec4 vInk;
         ${SIGHT.given}${SIGHT.passed}
         void main() {
-          vInk = ink;
+          vInk = ink;`)
+      .replace("#include <begin_vertex>", `
+          #include <begin_vertex>
           ${SIGHT.found}`);
     shader.fragmentShader = shader.fragmentShader
       .replace("void main() {", `
