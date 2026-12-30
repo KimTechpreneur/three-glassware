@@ -55,6 +55,14 @@ export class Pours {
     return [...this.runs.values()].some(({ pour, to }) => to === vessel && pour.inFlight > 0);
   }
 
+  /** Ends every pour and takes away what is in the air. */
+  reset() {
+    for (const run of this.runs.values()) {
+      this.end(run);
+      run.pour.reset();
+    }
+  }
+
   dispose() {
     for (const { pour } of this.runs.values()) pour.dispose();
     this.nowhere.dispose();

@@ -32,6 +32,8 @@ Screen readers say the `name` of a vessel, so give each one a name. `Hands` pour
 
 `hands.vessels` is a list that you can change at any time. `hands.dispose()` ends it all.
 
+For a button that starts over, call `hands.reset()` first. It lets go of everything and takes away what is in the air. Then set the positions, rotations and volumes again.
+
 ## The gesture
 
 1. **Drag a vessel near another one.** Its lip goes over the mouth by itself, and an arrow shows the way.

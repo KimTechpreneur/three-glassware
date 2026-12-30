@@ -187,12 +187,22 @@ export class Hands extends Group<HandsEvents> {
     return !!this.carries.get(vessel)?.carry.held && ![...this.grips.values()].some((grip) => grip.vessel === vessel);
   }
 
-  override dispose() {
+  /** Lets go of everything where it is, and takes away what is in the air. For a scene that starts over, before you put the vessels back. */
+  reset() {
     for (const id of this.grips.keys()) this.letGo(id);
+    for (const [vessel, { carry }] of this.carries) {
+      if (carry.held) this.release(vessel);
+      this.forget(vessel);
+    }
+    this.pours.reset();
+    this.cork();
+  }
+
+  override dispose() {
+    this.reset();
     this.dispatchEvent({ type: "dispose" });
     this.listening.abort();
     this.labels?.dispose();
-    for (const vessel of this.carries.keys()) this.forget(vessel);
     for (const glow of this.glows.values()) glow.dispose();
     this.pours.dispose();
     this.clear();

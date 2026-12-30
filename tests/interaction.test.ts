@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { CylinderGeometry, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, Scene, ShaderMaterial, Vector3, type Camera } from "three";
 import { calm, Element } from "./page.ts";
 import {
-  Beaker, BunsenBurner, Burette, ConicalFlask, Dropper, Funnel, Hands, Hotplate, MeasuringCylinder, OpenVessel, PetriDish, Pipette, ReagentBottle, RoundBottomFlask,
+  Beaker, BunsenBurner, Burette, ConicalFlask, Dropper, Funnel, Hands, Hotplate, MeasuringCylinder, OpenVessel, PetriDish, Pipette, Pour, ReagentBottle, RoundBottomFlask,
   SeparatingFunnel, Stand, TestTube, TestTubeRack, Tripod, VolumetricFlask, WatchGlass, type HandsEvents, type Vessel,
 } from "../src/index.ts";
 import { Outline } from "../src/interaction/outline.ts";
@@ -634,6 +634,36 @@ test("dispose lets go and stops listening", () => {
   assert.equal(canvas.style.cursor, "");
   point("pointerdown", at(-0.05, 0.03, 0.03));
   assert.deepEqual(heard, ["grab", "release"]);
+});
+
+test("a reset lets go, takes away what is in the air and puts the stopper back", () => {
+  const bottle = new ReagentBottle(), { hands, beaker, flask, at, run, drag, point, heard } = lab({ others: [bottle] });
+  bottle.position.x = 0.25;
+  bottle.volume = 100;
+  const start = at(0.25, 0.05, 0.03), over = at(-0.02, 0.17);
+  point("pointerdown", start);
+  drag(start, over);
+  run(0.8);
+  drag(over, above(over, 100));
+  run(0.3);
+  hands.take(beaker);
+  const pours = hands.children.filter((child) => child instanceof Pour);
+  assert.ok(pours.some((pour) => pour.inFlight > 0) && !bottle.closed);
+  hands.reset();
+  assert.ok(pours.every((pour) => !pour.inFlight && !pour.spilled));
+  assert.ok(bottle.closed);
+  assert.deepEqual(heard.slice(-3).sort(), ["pourend", "release", "release"]);
+  // The page puts everything back, and nothing pulls on it any more.
+  for (const [vessel, x] of [[bottle, 0.25], [beaker, 0.1], [flask, -0.05]] as const) {
+    vessel.position.set(x, 0, 0);
+    vessel.rotation.set(0, 0, 0);
+    vessel.volume = 50;
+  }
+  point("pointermove", at(0, 0.1));
+  run(1);
+  near(bottle.position.x, 0.25, 1e-9);
+  near(beaker.position.y, 0, 1e-9);
+  assert.equal(bottle.volume + beaker.volume + flask.volume, 150);
 });
 
 /** How far the corners of a piece of gear reach into a vessel, in metres. */
