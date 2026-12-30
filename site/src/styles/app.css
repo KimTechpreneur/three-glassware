@@ -9,6 +9,9 @@
 /* The latter alone, and a page at twice its size on a laptop. It comes after `lg` and corrects it. */
 @custom-variant side (@media (min-width: 43.75rem) and (max-width: 62.49rem) and (max-height: 35rem));
 
+/* The bar has room for its links beside the burette, which stands in the middle of low windows. */
+@custom-variant bar (@media (min-width: 52.5rem) or ((min-width: 47.5rem) and (min-height: 35.01rem)));
+
 @theme inline {
   --breakpoint-*: initial;
   --breakpoint-md: 43.75rem;

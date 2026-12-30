@@ -13,22 +13,22 @@ const LINKS = [["Items", to("items/")], ["Scenes", to("#scenes")], ["Guides", DO
 const link = "rounded-s px-2 py-2.5 font-medium text-soft hover:text-ink";
 
 const Bar = ({ onSearch }: { onSearch?: () => void }) => (
-  <div className="page flex h-14 items-center text-small md:h-16">
-    <a href={to()} className="-ml-2 rounded-s px-2 py-2.5 font-semibold text-ink">three-glassware</a>
-    <nav aria-label="Main" className="ml-5 hidden gap-2 md:flex">
+  <div className="page flex h-14 items-center text-small bar:h-16">
+    <a href={to()} className="-ml-2 rounded-s px-2 py-2.5 font-semibold whitespace-nowrap text-ink">three-glassware</a>
+    <nav aria-label="Main" className="ml-5 hidden gap-2 bar:flex">
       {LINKS.map(([name, href]) => <a key={name} href={href} className={link}>{name}</a>)}
     </nav>
-    <div className="ml-auto flex items-center gap-1 md:gap-2">
+    <div className="ml-auto flex items-center gap-1 bar:gap-2">
       <button
         type="button" onClick={onSearch} aria-keyshortcuts="Control+K"
-        className="mr-1 hidden h-9 items-center gap-2 rounded-m border border-line bg-raised pr-2.5 pl-3 text-soft hover:text-ink md:flex"
+        className="mr-1 hidden h-9 items-center gap-2 rounded-m border border-line bg-raised pr-2.5 pl-3 text-soft hover:text-ink bar:flex"
       >
         <SearchIcon /> <span className="pr-6">Search</span> <Kbd>Ctrl K</Kbd>
       </button>
-      <Button kind="bare" size="icon" aria-label="Search" className="md:hidden" onClick={onSearch}><SearchIcon /></Button>
+      <Button kind="bare" size="icon" aria-label="Search" className="bar:hidden" onClick={onSearch}><SearchIcon /></Button>
       <ThemeSwitch />
-      <a href={REPO} className={`${link} -mr-2 hidden md:block`}>GitHub</a>
-      <Sheet title="Menu" trigger={<Button kind="bare" size="icon" aria-label="Menu" className="-mr-3 md:hidden"><MenuIcon /></Button>}>
+      <a href={REPO} className={`${link} -mr-2 hidden bar:block`}>GitHub</a>
+      <Sheet title="Menu" trigger={<Button kind="bare" size="icon" aria-label="Menu" className="-mr-3 bar:hidden"><MenuIcon /></Button>}>
         <nav aria-label="Main" className="mt-4 grid text-lead">
           {[...LINKS, ["GitHub", REPO]].map(([name, href]) => <a key={name} href={href} className="border-b border-line py-4 font-medium">{name}</a>)}
         </nav>
