@@ -47,6 +47,12 @@ function agrees(item: Item, volumes: number[]) {
 }
 const every = (step: number, from: number, to: number) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step);
 
+test("every item can be made and cloned without a message from Three.js", (t) => {
+  const said = [t.mock.method(console, "error", () => {}), t.mock.method(console, "warn", () => {})];
+  for (const item of [...items(), new Funnel(), new WatchGlass(), new PetriDish()]) item.clone();
+  assert.deepEqual(said.flatMap(({ mock }) => mock.calls.map((call) => call.arguments.join(" "))), []);
+});
+
 test("every item holds what it is sold as", () => {
   for (const item of items()) assert.ok(item.capacity >= item.size, `${named(item)} holds ${item.capacity}`);
 });

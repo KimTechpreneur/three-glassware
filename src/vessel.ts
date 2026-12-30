@@ -256,7 +256,7 @@ export abstract class Vessel extends Group<VesselEvents> {
   /** Adds the item's own parts, which `copy` and `dispose` tell apart from what users add. */
   protected build(...parts: Object3D[]) {
     this.parts.push(...parts);
-    this.add(...parts);
+    if (parts.length) this.add(...parts);
   }
 
   /** Adds a stopper or lid, which is on until `closed` takes it off. */
