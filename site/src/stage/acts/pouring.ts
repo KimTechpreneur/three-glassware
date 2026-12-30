@@ -41,6 +41,7 @@ export class Pouring extends Act {
   private readonly angle = new Spring(READY, 6);
   /** Holds what the beaker holds, to try the tilt on. */
   private readonly trial: Beaker;
+  private start = 0;
   private by: "itself" | "slider" | "hand" = "itself";
   /** The way of both from where they stood to the pour, from 0 to 1. */
   private readonly way = new Spring(0, 7);
@@ -111,10 +112,14 @@ export class Pouring extends Act {
     this.wake();
   }
 
-  /** The tilt at which the beaker starts to pour what is in it now, in radians. */
+  /** The tilt at which the beaker starts to pour what is in it now, in radians. It is found again for each whole mL, as that takes a while. */
   get early() {
-    this.trial.volume = this.beaker.volume;
-    return pourAngle(this.trial);
+    const volume = Math.round(this.beaker.volume);
+    if (volume !== this.trial.volume) {
+      this.trial.volume = volume;
+      this.start = pourAngle(this.trial);
+    }
+    return this.start;
   }
 
   /** What is in both and in the air between them, in mL. */
