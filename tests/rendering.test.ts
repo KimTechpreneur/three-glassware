@@ -110,6 +110,20 @@ test("marks know the liquid behind them, and that an empty vessel has none", () 
   assert.ok(uPoint.value.y < -1000, "after the last drop");
 });
 
+test("a line and its number have one tone, decided over the whole mark", () => {
+  const beaker = new Beaker(), decided = new Map<string, Set<string>>();
+  beaker.traverse((part) => {
+    const heart = part instanceof Mesh && part.geometry.getAttribute("heart"), ink = heart && part.geometry.getAttribute("ink");
+    if (heart) for (let i = 0; i < heart.count; i++) {
+      const height = heart.getY(i).toFixed(5), kinds = decided.get(height) ?? new Set();
+      decided.set(height, kinds.add([heart.getX(i), heart.getZ(i), heart.getW(i)].map((value) => value.toFixed(5)).join()));
+      assert.ok(heart.getW(i) >= ink.getZ(i) / 2 - 1e-9);
+    }
+  });
+  // Four marks and the size.
+  assert.deepEqual([...decided.values()].map(({ size }) => size), [1, 1, 1, 1, 1]);
+});
+
 test("a shade stays on the bench under its vessel and fades as the vessel is lifted", () => {
   const beaker = new Beaker(), shade = new Shade(beaker);
   shade.position.y = 0.5;

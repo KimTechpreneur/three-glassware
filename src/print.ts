@@ -1,4 +1,4 @@
-import { BackSide, BufferGeometry, Float32BufferAttribute, FrontSide, MeshStandardMaterial, type Color, type WebGLProgramParametersWithUniforms } from "three";
+import { BackSide, BufferGeometry, Color, Float32BufferAttribute, FrontSide, MeshStandardMaterial, type Scene, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
 import { font, REACH, SHEET, typeset } from "./font.ts";
 import { Liquid, SIGHT } from "./liquid.ts";
 import { outerRadius, stepsFor, type Blown } from "./outline.ts";
@@ -24,50 +24,58 @@ const RING_TURN = Math.PI / 2;
 /** After how many steps a scale has a long and a medium line, by the first digit of its step. */
 const PATTERN = { 1: [10, 5], 2: [5, 5], 5: [10, 2] };
 
-/** A patch of ink on the glass. `angle` runs round it from the front to the right. The four numbers of `ink` are for the shader. */
-interface Stamp { angle: number; y: number; spread: number; height: number; ink(x: number, y: number): [number, number, number, number] }
+/**
+ * A patch of ink on the glass. `angle` runs round it from the front to the right. The four numbers of `ink` are for the shader.
+ * All parts of one mark have the same tone, by what is behind its `heart`: a height, how far it reaches up and down from there, and an angle if it is short.
+ */
+interface Stamp { angle: number; y: number; spread: number; height: number; heart: [y: number, half: number, angle?: number]; ink(x: number, y: number): [number, number, number, number] }
 
 /** GLSL for the brightness of a colour, on the scale that contrast is measured on. */
 const BRIGHT = "float bright(vec3 color) { return dot(color, vec3(0.2126, 0.7152, 0.0722)) + 0.05; }";
 
 /**
  * Ink with a thin outline in the opposite tone, so that it stays readable on any ground. In front of `liquid` the two change places,
- * or the ink gets darker, where that reads better. A whole letter does so at once, and a line all along.
+ * or the ink gets darker, where that reads better.
  */
 export function inked(shape: BufferGeometry, color: Color, liquid = new Liquid()) {
-  const compile = (shader: WebGLProgramParametersWithUniforms) => {
-    Object.assign(shader.uniforms, liquid.surface, { uFont: { value: font() } });
+  const uRoom = { value: new Color() }, compile = (shader: WebGLProgramParametersWithUniforms) => {
+    Object.assign(shader.uniforms, liquid.surface, { uFont: { value: font() }, uRoom });
     shader.vertexShader = shader.vertexShader
       .replace("void main() {", `
         attribute vec4 ink;
-        attribute vec3 heart;
+        attribute vec4 heart;
         uniform vec3 uLiquid;
+        uniform vec3 uRoom;
         uniform vec3 uCurve;
         uniform float uWidth;
         varying vec4 vInk;
-        varying float vGround;
+        varying vec2 vGround;
         ${SIGHT.given}${SIGHT.passed}
         ${BRIGHT}
+        // How bright the liquid behind a point is, or 0 without any. The glass counts as a pipe with a floor, and the lower half of a curved surface as full.
+        float ground(vec3 p, vec3 way) {
+          float above = dot(vSurface.xyz, p) - vSurface.w - 0.5 * uCurve.z, down = -dot(vSurface.xyz, way), meets = above / down;
+          float far = -2.0 * dot(p.xz, way.xz) / max(dot(way.xz, way.xz), 1e-6), near = above < 0.0 ? 0.0 : down > 0.0 ? meets : far;
+          if (above > 0.0 && way.y < 0.0) far = min(far, -p.y / way.y);
+          if (above < 0.0 && down < 0.0) far = min(far, meets);
+          if (far <= near) return 0.0;
+          // The walls throw light back through the liquid, and a surface that one looks along mirrors the lamps.
+          float through = bright(pow(max(uLiquid, vec3(0.002)), vec3(min(2.5 * (far - near) / uWidth, 1.0))));
+          return mix(0.2, 1.0, bright(uRoom)) * mix(through, 1.0, above < 0.0 ? 0.0 : pow(1.0 - abs(down), 5.0));
+        }
         void main() {
           vInk = ink;`)
       .replace("#include <begin_vertex>", `
-          vec3 transformed = heart;
+          vec3 transformed = heart.xyz;
           ${SIGHT.found}
           transformed = position;
-          // The stretch of the line of sight that is in the liquid behind the mark, as if the glass were a pipe with a floor. The lower half of a curved surface is as dark.
-          vec3 way = normalize(vRay);
-          float above = dot(vSurface.xyz, heart) - vSurface.w - 0.5 * uCurve.z, down = -dot(vSurface.xyz, way), meets = above / down;
-          float far = -2.0 * dot(heart.xz, way.xz) / max(dot(way.xz, way.xz), 1e-6), near = above < 0.0 ? 0.0 : down > 0.0 ? meets : far;
-          if (above > 0.0 && way.y < 0.0) far = min(far, -heart.y / way.y);
-          if (above < 0.0 && down < 0.0) far = min(far, meets);
-          // The walls throw light back through the liquid, and a surface that one looks along mostly mirrors the room.
-          float behind = min(2.5 * max(far - near, 0.0) / uWidth, 1.0) * (above < 0.0 ? 1.0 : min(3.0 * down, 1.0));
-          vGround = behind > 0.0 ? bright(pow(max(uLiquid, vec3(0.002)), vec3(behind))) : 0.0;`);
+          vec3 way = normalize(vRay), high = vec3(0.0, heart.w, 0.0);
+          vGround = vec2(ground(heart.xyz - high, way), ground(heart.xyz + high, way));`);
     shader.fragmentShader = shader.fragmentShader
       .replace("void main() {", `
         uniform sampler2D uFont;
         varying vec4 vInk;
-        varying float vGround;
+        varying vec2 vGround;
         ${BRIGHT}
         float contrast(float one, float other) { return max(one, other) / min(one, other); }
         // Share of a pixel that a stroke covers, so that thin lines fade with distance instead of flickering.
@@ -88,8 +96,10 @@ export function inked(shape: BufferGeometry, color: Color, liquid = new Liquid()
         if (diffuseColor.a < 0.004) discard;
         float own = bright(diffuse);
         vec3 outline = mix(vec3(0.9), vec3(0.01, 0.015, 0.04), step(0.4, own));
-        bool swap = vGround > 0.0 && contrast(bright(outline), vGround) > max(3.0, 1.5 * contrast(own, vGround));
-        if (vGround > own && !swap) outgoingLight *= clamp((vGround / 4.5 - 0.05) / (own - 0.05), 0.0, 1.0);
+        // The other tone has to stand out from the lightest ground behind the mark, and darker ink from the darkest.
+        float most = max(vGround.x, vGround.y), least = min(vGround.x, vGround.y), dark = least > 0.0 ? least : most;
+        bool swap = least > 0.0 && contrast(bright(outline), most) > max(3.0, 1.5 * contrast(own, most));
+        if (!swap && (dark > own || contrast(own, dark) < 3.0)) outgoingLight *= clamp((dark / 4.8 - 0.05) / (own - 0.05), 0.0, 1.0);
         outgoingLight = mix(outline, outgoingLight, (swap ? edge : inked) / diffuseColor.a);
         #include <opaque_fragment>`);
   };
@@ -97,6 +107,11 @@ export function inked(shape: BufferGeometry, color: Color, liquid = new Liquid()
     const material = new MeshStandardMaterial({ roughness: 0.7, transparent: true, depthWrite: false, side });
     material.color = color;
     material.onBeforeCompile = compile;
+    // Liquid looks darker in front of a dark background.
+    material.onBeforeRender = (renderer: WebGLRenderer, { background }: Scene) => {
+      if (!background && renderer.getClearAlpha() === 1) renderer.getClearColor(uRoom.value);
+      else uRoom.value.set(background instanceof Color ? background : "white");
+    };
     material.customProgramCacheKey = () => "glassware-print";
     // All ink shares the sheet of letters, and three.js uploads it again if something still needs it.
     material.addEventListener("dispose", () => font().dispose());
@@ -114,10 +129,10 @@ export class Print {
     this.glass = glass;
   }
 
-  /** A level line, `spread` radians long and centred `angle` radians to the right of the front. */
-  line(y: number, spread: number, angle = 0, thick = LINE) {
+  /** A level line, `spread` radians long and centred `angle` radians to the right of the front. `size` is that of the number beside it. */
+  line(y: number, spread: number, angle = 0, thick = LINE, size = 0) {
     const height = thick + 2 * MARGIN;
-    this.stamps.push({ angle: angle - spread / 2, y: y - height / 2, spread, height, ink: (_, up) => [0, (up - 0.5) * height, 0, thick / 2] });
+    this.stamps.push({ angle: angle - spread / 2, y: y - height / 2, spread, height, heart: [y, size / 2, spread < Math.PI ? angle : undefined], ink: (_, up) => [0, (up - 0.5) * height, 0, thick / 2] });
     return this;
   }
 
@@ -126,7 +141,7 @@ export class Print {
     const { letters, width } = typeset(words), round = size / outerRadius(this.glass.wall, y + size / 2), from = angle - (start ? 0 : (width * round) / 2);
     for (const { x, y: low, width: across, height, uv: [u0, v0, u1, v1] } of letters) {
       this.stamps.push({
-        angle: from + x * round, y: y + low * size, spread: across * round, height: height * size,
+        angle: from + x * round, y: y + low * size, spread: across * round, height: height * size, heart: [y + size / 2, size / 2, 0],
         ink: (right, up) => [u0 + (u1 - u0) * right, v0 + (v1 - v0) * up, size, PEN * size],
       });
     }
@@ -140,7 +155,7 @@ export class Print {
   marks(step: number, most: number, size: number) {
     for (let volume = step; volume <= most; volume += step) {
       const y = this.level(volume);
-      this.line(y, MARK).text(String(volume), y - size / 2, size, MARK / 2 + 0.05, true);
+      this.line(y, MARK, 0, LINE, size).text(String(volume), y - size / 2, size, MARK / 2 + 0.05, true);
     }
     return this;
   }
@@ -160,16 +175,15 @@ export class Print {
   /** Everything collected so far, for `inked`. */
   shape() {
     const position: number[] = [], normal: number[] = [], ink4: number[] = [], heart: number[] = [], index: number[] = [], out = (y: number) => outerRadius(this.glass.wall, y) + LIFT;
-    for (const { angle, y, spread, height, ink } of this.stamps) {
+    for (const { angle, y, spread, height, heart: [tall, half, front], ink } of this.stamps) {
       const low = out(y), middle = out(y + height / 2), high = out(y + height), columns = stepsFor(middle, spread, LIFT);
       const rows = Math.max(1, Math.ceil(Math.sqrt((2 * Math.abs(middle - (low + high) / 2)) / LIFT))), first = position.length / 3;
       for (let i = 0; i <= columns; i++) for (let j = 0; j <= rows; j++) {
         const turn = angle + (spread * i) / columns, sin = Math.sin(turn), cos = Math.cos(turn), up = j / rows, radius = out(y + height * up), at = first + i * (rows + 1) + j;
         position.push(radius * sin, y + height * up, radius * cos);
         normal.push(sin, (low - high) / height, cos);
-        const print = ink(i / columns, up), of = print[2] ? angle + spread / 2 : turn;
-        ink4.push(...print);
-        heart.push(middle * Math.sin(of), y + height / 2, middle * Math.cos(of));
+        ink4.push(...ink(i / columns, up));
+        heart.push(middle * Math.sin(front ?? turn), tall, middle * Math.cos(front ?? turn), half);
         if (i < columns && j < rows) index.push(at, at + rows + 1, at + 1, at + rows + 1, at + rows + 2, at + 1);
       }
     }
@@ -177,8 +191,7 @@ export class Print {
     shape.setAttribute("position", new Float32BufferAttribute(position, 3));
     shape.setAttribute("normal", new Float32BufferAttribute(normal, 3));
     shape.setAttribute("ink", new Float32BufferAttribute(ink4, 4));
-    // The middle of the letter, or of the line at that angle.
-    shape.setAttribute("heart", new Float32BufferAttribute(heart, 3));
+    shape.setAttribute("heart", new Float32BufferAttribute(heart, 4));
     return shape;
   }
 }
