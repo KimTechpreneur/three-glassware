@@ -1,4 +1,4 @@
-import { BackSide, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, PlaneGeometry, PMREMGenerator, Scene, SphereGeometry, type WebGLRenderer } from "three";
+import { BackSide, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, PlaneGeometry, PMREMGenerator, Scene, SphereGeometry, type Texture, type WebGLRenderer } from "three";
 
 const ROOM = 0.95;
 
@@ -24,7 +24,7 @@ function card(light: number, width: number, height: number) {
  * Light for glass, as a photographer would set it up: pale all round, dark cards that draw the outlines, and tall lamps for the highlights.
  * Use it as `scene.environment`.
  */
-export function studio(renderer: WebGLRenderer) {
+export function studio(renderer: WebGLRenderer): Texture {
   const scene = new Scene(), room = new MeshBasicMaterial({ side: BackSide });
   room.color.setScalar(ROOM);
   scene.add(new Mesh(new SphereGeometry(10, 32, 16), room));

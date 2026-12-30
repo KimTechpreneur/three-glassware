@@ -1,6 +1,8 @@
 import { Box2, Group, Mesh, Raycaster, Vector2, Vector3, type MeshStandardMaterial, type BufferGeometry, type Object3D } from "three";
 import { castOfGear } from "./shadow.ts";
 
+type Part = Mesh<BufferGeometry, MeshStandardMaterial>;
+
 /** A piece of equipment. Equal pieces share their shapes. */
 export abstract class Gear extends Group {
   /** Height of the surface that things stand on, if it has one. */
@@ -10,8 +12,8 @@ export abstract class Gear extends Group {
   private readonly parts: Object3D[] = [];
 
   /** What it is made of, without what it holds. */
-  get meshes() {
-    const found: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
+  get meshes(): Part[] {
+    const found: Part[] = [];
     for (const own of this.parts) own.traverse((part) => { if (part instanceof Mesh) found.push(part); });
     return found;
   }
