@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { TITRATION } from "virtual:measures";
+import { Intro } from "@/components/intro.tsx";
 import { stop } from "@/components/rail.tsx";
 import { Figure } from "@/components/ui/figure.tsx";
 import { ScaleSlider, THUMB } from "@/components/ui/scale-slider.tsx";
@@ -38,19 +39,16 @@ export function Titration() {
   useEffect(() => { if (act) act.base = added; }, [act, added]);
 
   return (
-    <section id="titration" {...stop(27)} className="pt-section">
-      <div className="beside pb-10 lg:pb-14">
-        <h2 className="text-title font-semibold">The colour turns by itself</h2>
-        <p className="mt-5 max-w-[30rem] text-lead text-soft">
-          Put acid in the flask and base in the burette. Nobody wrote “turn pink now”. The pH follows from what is in the flask, and the colour follows from the pH.
-        </p>
-      </div>
-      <div ref={section} className="h-[380svh]">
-        <div ref={card} className="card sticky top-16 grid h-[calc(100svh-5rem)] grid-rows-[minmax(0,1fr)_auto] p-2 lg:top-18 lg:max-h-[52rem] lg:grid-cols-[1.1fr_1fr] lg:grid-rows-1 side:grid-cols-[1fr_1.4fr]">
+    <section id="titration" {...stop(19)} className="pt-section">
+      <Intro title="The colour turns by itself">
+        Put acid in the flask and base in the burette. Nobody wrote “turn pink now”. The pH follows from what is in the flask, and the colour follows from the pH.
+      </Intro>
+      <div ref={section} className="h-[calc(var(--card)+50svh)] [--card:calc(100svh-5rem)] lg:[--card:min(100svh-6rem,41rem)]">
+        <div ref={card} className="card sticky top-16 grid h-(--card) grid-rows-[minmax(0,1fr)_auto] p-2 lg:top-18 lg:grid-cols-[1.1fr_1fr] lg:grid-rows-1 side:grid-cols-[1fr_1.4fr]">
           <div data-crop className="window"><View act={titration} onAct={setAct} still="end-point" label="A burette over a flask. The flask turns pink." className="absolute inset-0" /></div>
           {/* Silent at both ends, so nobody hears of it who jumps past. */}
           <p role="status" className="sr-only">{added > 0 && added < MOST && `The flask is ${pH < PINK ? "clear" : "pink"}.`}</p>
-          <div className="flex min-w-0 flex-col justify-center gap-5 px-4 pt-5 pb-3 md:px-8 md:py-8 lg:gap-8 side:gap-3 side:px-6 side:py-0">
+          <div className="flex min-w-0 flex-col justify-center gap-5 px-4 pt-5 pb-3 md:px-8 md:py-8 side:gap-3 side:px-6 side:py-0">
             <div className="flex gap-10">
               <Figure caption="base added">{added.toFixed(2)}&nbsp;mL</Figure>
               <Figure caption="in the flask">pH&nbsp;{pH.toFixed(1)}</Figure>

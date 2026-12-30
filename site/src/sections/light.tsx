@@ -76,11 +76,11 @@ export function Light({ rail }: { rail: Rail | undefined }) {
   }, [share]);
 
   return (
-    <section id="light" {...stop(33, 0.42)} className="mt-section">
+    <section id="light" {...stop(24, 0.42)} className="mt-section">
       <NavPicture theme="light" ref={bars.light} />
       <NavPicture theme="dark" ref={bars.dark} />
       <div ref={pane}>
-        <Split share={share} onShare={setShare} className="h-[calc(100svh-5.5rem)] min-h-140 max-md:h-160 side:h-160">{(side) => <Half theme={side} rail={rail} />}</Split>
+        <Split share={share} onShare={setShare} className="h-160 lg:h-[80svh] lg:min-h-140 side:h-160">{(side) => <Half theme={side} rail={rail} />}</Split>
       </div>
       <div className="page relative flex flex-wrap items-center gap-x-12 gap-y-4 bg-page py-5">
         <div className="flex items-center gap-4"><span className="text-soft">Liquid</span><LiquidPicker /></div>

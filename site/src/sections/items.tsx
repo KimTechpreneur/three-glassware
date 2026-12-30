@@ -1,0 +1,75 @@
+import { useEffect, useRef, type CSSProperties } from "react";
+import { NoGlass } from "@/components/no-glass.tsx";
+import { Still } from "@/components/still.tsx";
+import { Button } from "@/components/ui/button.tsx";
+import { facts, itemOf } from "@/content/items.ts";
+import { LINE_UP } from "@/content/line-up.ts";
+import { SIZES, type ItemName } from "@/content/sizes.ts";
+import { to } from "@/lib/base.ts";
+import { cn } from "@/lib/utils.ts";
+import type { Rail } from "@/stage/acts/rail.ts";
+
+const Name = ({ name, className }: { name: ItemName; className?: string }) => {
+  const { slug, title } = itemOf(name), { low, high } = facts(name, SIZES[name][0]);
+  return (
+    <a href={to(`items/${slug}/`)} className={cn("group/name block rounded-s text-small leading-tight", className)}>
+      {/* The other name of an item would not fit here. */}
+      <span className="block font-medium group-hover/name:underline group-hover/name:underline-offset-4">{title.replace(/ ?\(.+\)/, "")}</span>
+      <span className="block pt-0.5 text-soft">{((high - low) * 100).toFixed(1)}&nbsp;cm</span>
+    </a>
+  );
+};
+
+/** The camera moves back, and the tube turns out to be one item on a bench. The glass belongs to the burette of the page. */
+export function Items({ rail }: { rail: Rail | undefined }) {
+  const row = useRef<HTMLDivElement>(null), names = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (!rail) return;
+    // The names go where the glass goes, and leave before it sinks.
+    const follow = () => {
+      const { style } = names.current!, { bench, pitch, here } = rail.row, { top } = row.current!.getBoundingClientRect();
+      style.opacity = here ? String(Math.max(0, 1 - 8 * (1 - here))) : "";
+      if (!here) return;
+      style.setProperty("--step", `${pitch}px`);
+      style.translate = `0 ${bench - top - parseFloat(getComputedStyle(names.current!).marginTop)}px`;
+    };
+    const slide = () => { rail.slide = row.current!.scrollLeft; };
+    const box = row.current!;
+    rail.addEventListener("frame", follow);
+    box.addEventListener("scroll", slide, { passive: true });
+    return () => {
+      rail.removeEventListener("frame", follow);
+      box.removeEventListener("scroll", slide);
+    };
+  }, [rail]);
+  return (
+    <section id="items" data-row={14} className="h-[110svh] in-data-flat:h-auto">
+      <div className="sticky top-0 h-svh overflow-x-clip in-data-flat:static in-data-flat:h-auto">
+        <div className="page">
+          <div data-words className="past pt-20 lg:max-w-[27.5rem] lg:pt-28 side:max-w-[42%] side:pt-18">
+            <h2 className="text-title font-semibold">What is on the shelf</h2>
+            <p className="mt-4 text-lead text-soft lg:mt-5">The burette you have been reading is 69&nbsp;cm tall. One unit is one metre, so every item fits the others at its real size.</p>
+            <Button asChild kind="line" className="mt-5"><a href={to("items/")}>See all 24 items</a></Button>
+            <NoGlass className="mt-5" />
+          </div>
+        </div>
+        <div ref={row} className="absolute inset-x-0 top-[calc(var(--bench)-18rem)] bottom-0 overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] in-data-flat:hidden">
+          <ul ref={names} className="relative mt-72 h-40 text-center opacity-0 [--step:var(--pitch)] focus-within:opacity-100!">
+            <li className="absolute left-(--tube) grid w-(--pitch) -translate-x-1/2 gap-3 pt-3"><Name name="Burette" /><Name name="ConicalFlask" className="side:hidden" /></li>
+            {LINE_UP.map(({ name, wide, small }) => (
+              <li
+                key={name} style={{ "--wide": wide, "--small": small } as CSSProperties}
+                className={cn("absolute left-[calc(var(--tube)+var(--small)*var(--step))] w-(--pitch) -translate-x-1/2 px-1.5 pt-3 lg:left-[calc(var(--tube)+var(--wide)*var(--step))]", !small && "hidden lg:block")}
+              >
+                <Name name={name} />
+              </li>
+            ))}
+          </ul>
+        </div>
+        <ul className="page hidden grid-cols-2 gap-8 pt-10 text-center in-data-flat:grid md:grid-cols-3 lg:grid-cols-6">
+          {LINE_UP.map(({ name }) => <li key={name}><div className="relative h-56 overflow-clip"><Still name={itemOf(name).slug} /></div><Name name={name} className="pt-3" /></li>)}
+        </ul>
+      </div>
+    </section>
+  );
+}

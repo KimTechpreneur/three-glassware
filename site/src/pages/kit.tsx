@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { Drops, Level, Mix } from "@/components/demos.tsx";
 import { Footer } from "@/components/footer.tsx";
 import { MenuIcon } from "@/components/icons.tsx";
 import { LiquidPicker } from "@/components/liquid-picker.tsx";
@@ -10,7 +9,6 @@ import { Shelf, ShelfItem } from "@/components/shelf-item.tsx";
 import { Split } from "@/components/split.tsx";
 import { ThemeSwitch } from "@/components/theme-switch.tsx";
 import { Answer } from "@/components/ui/accordion.tsx";
-import { Bento } from "@/components/ui/bento.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { CommandLine } from "@/components/ui/command-line.tsx";
 import { Figure } from "@/components/ui/figure.tsx";
@@ -116,8 +114,6 @@ export function Kit() {
         <Part title="Shelf" note="At rest an item is half full. It fills to its top mark when you point at it or reach it with the keyboard.">
           <Shelf gap={false}>{ITEMS.map((item) => <ShelfItem key={item.slug} item={item} />)}</Shelf>
         </Part>
-
-        <Part title="Grid of demonstrations"><Bento><Drops className="md:row-span-2" /><Level /><Mix /></Bento></Part>
 
         <Part title="Light and dark" note="One scene drawn twice, once in each studio."><Split share={line} onShare={setLine} className="h-120">{(theme) => <Scene theme={theme} />}</Split></Part>
 

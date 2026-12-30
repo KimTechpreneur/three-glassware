@@ -61,7 +61,13 @@ export class Rail extends Act {
   }
 
   /** Where the row of items is on the screen, in pixels, and how much of it is there. */
-  row = { x: 0, bench: 0, pitch: 0, here: 0 };
+  row = { bench: 0, pitch: 0, here: 0 };
+  /** How far the visitor has pushed the row to the left, in pixels. */
+  private pushed = 0;
+  set slide(pixels: number) {
+    this.pushed = pixels;
+    this.wake();
+  }
 
   /** Takes new stops, for example after the window changed its size. */
   follow(stops: Stop[], row: Row) {
@@ -121,7 +127,7 @@ export class Rail extends Act {
   }
 
   override frame(width: number, height: number) {
-    const { camera, place: { reading, scale, middle, x } } = this, away = height / scale / 2 / Math.tan(LENS / 2);
+    const { camera, place: { reading, scale, middle, x: stand } } = this, x = stand - this.pushed * this.crowd.here, away = height / scale / 2 / Math.tan(LENS / 2);
     const above = MathUtils.smoothstep(reading, ENDING, 50) * 0.15;
     camera.aspect = width / height;
     // Shifts the picture as a view camera does, so the tube is seen square on wherever it stands.
@@ -129,7 +135,7 @@ export class Rail extends Act {
     camera.position.set(0, middle + away * Math.sin(above), away * Math.cos(above));
     camera.lookAt(0, middle, 0);
     this.surface = { x, y: height / 2 - (ZERO - this.reading * PER_ML - middle) * scale };
-    this.row = { x, bench: height / 2 - (BENCH - middle) * scale, pitch: this.crowd.pitch * scale, here: this.crowd.here };
+    this.row = { bench: height / 2 - (BENCH - middle) * scale, pitch: this.crowd.pitch * scale, here: this.crowd.here };
     this.cast(height);
   }
 

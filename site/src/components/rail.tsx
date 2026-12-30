@@ -15,26 +15,26 @@ function survey(tall: number): { stops: Stop[]; row: Row } {
   const wide = innerWidth, phone = wide < 700, beside = !phone && matchMedia(BESIDE).matches;
   const scale = phone ? 2600 : beside ? 4600 : 3600, x = phone ? 40 : beside ? document.documentElement.clientWidth / 2 : 76;
   const topOf = (element: Element) => element.getBoundingClientRect().top + scrollY;
-  const stops: Stop[] = [...document.querySelectorAll<HTMLElement>("[data-reading]")].map((section) => ({
+  const all: Stop[] = [...document.querySelectorAll<HTMLElement>("[data-reading]")].map((section) => ({
     top: topOf(section), reading: Number(section.dataset.reading), hold: "surface", scale, x, below: (Number(section.dataset.at) - 0.5) * tall,
   }));
+  // What stands beside the ending has no screen of its own.
+  const last = all[all.length - 1], end = document.documentElement.scrollHeight - tall, stops = all.filter((one) => one === last || one.top < end - 0.3 * tall);
   // The first screen leaves room for the beaker above the tube.
   Object.assign(stops[0], phone ? { scale: 2250, below: 365 - tall / 2 } : beside ? { scale: Math.min(5.1 * tall, 4.2 * wide), below: 0.29 * tall } : { below: 0.12 * tall });
   // The end shows the flask on the bench. On small screens the tube makes room for it, while its section is still empty.
-  const last = stops[stops.length - 1], end = document.documentElement.scrollHeight - tall;
   const bench = beside ? tall - 84 : topOf(document.querySelector("[data-bench]")!) - end - 24;
   Object.assign(last, { top: end, hold: "bench", below: bench - tall / 2, scale: phone ? Math.min(1700, 2.1 * tall) : 2.6 * tall }, !beside && { x: wide - (phone ? 88 : 190), slide: [last.top - 0.15 * tall, end - 0.55 * tall] });
 
-  // At real size the whole tube has to fit between the words, or the bar, and the names under the bench.
+  // At real size the tallest item has to fit between the words, or the bar, and the names under the bench. On a phone that is the separating funnel.
   const view = document.querySelector<HTMLElement>("[data-row]"), row = { scale, pitch: 0.11, both: beside };
   if (!view) return { stops, row };
-  const bottom = tall * (beside ? 0.84 : 0.93), words = beside ? 40 : view.querySelector("[data-words]")!.clientHeight + 90, small = (bottom - words) / (ZERO + 0.055 - BENCH);
-  row.scale = small;
-  row.pitch = beside ? Math.min(0.12, (wide / 2 - 90) / 6 / small) : 0.13;
-  view.style.setProperty("--pitch", `${row.pitch * small}px`);
-  view.style.setProperty("--bench", `${bottom}px`);
-  const top = topOf(view);
-  stops.push(...[top, top + view.clientHeight - tall].map((top, i): Stop => ({ top, reading: 17 + i, hold: "bench", scale: small, x, below: bottom - tall / 2 })));
+  const bottom = tall * 0.84, words = beside ? 40 : view.querySelector("[data-words]")!.getBoundingClientRect().height + 20;
+  row.scale = phone ? Math.min(900, (bottom - words) / 0.29) : (bottom - words) / (ZERO + 0.055 - BENCH);
+  const pitch = beside ? Math.min(190, (wide / 2 - 40) / 3.5) : 120, top = topOf(view);
+  row.pitch = pitch / row.scale;
+  for (const [name, pixels] of Object.entries({ pitch, bench: bottom, tube: x })) view.style.setProperty(`--${name}`, `${pixels}px`);
+  stops.push(...[top, top + view.clientHeight - tall].map((top, i): Stop => ({ top, reading: Number(view.dataset.row) + i, hold: "bench", scale: row.scale, x, below: bottom - tall / 2 })));
   return { stops: stops.sort((a, b) => a.top - b.top), row };
 }
 
