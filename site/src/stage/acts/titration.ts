@@ -2,6 +2,7 @@ import { Burette, ConicalFlask, Pour, Solution } from "three-glassware";
 import { flaskAfter, STRENGTH } from "@/content/titration.ts";
 import { Act } from "../act.ts";
 import { Bench } from "../bench.ts";
+import { inTurn } from "../in-turn.ts";
 import { Spring } from "../spring.ts";
 import { Wall } from "../wall.ts";
 
@@ -10,15 +11,22 @@ const OPEN = 3;
 
 /** Base runs into acid. The page says how much has gone in, forwards and backwards, and the chemistry of the kit gives the colour. */
 export class Titration extends Act {
-  private readonly burette = new Burette();
-  private readonly flask = new ConicalFlask(100);
-  private readonly pour = new Pour(this.burette, this.flask);
+  private readonly burette: Burette;
+  private readonly flask: ConicalFlask;
+  private readonly pour: Pour;
   private readonly wall = new Wall();
   private readonly added = new Spring(0, 12);
   private mixed = -1;
 
-  constructor() {
+  static async make() {
+    return new Titration(...await inTurn(() => new Burette(), () => new ConicalFlask(100)));
+  }
+
+  private constructor(burette: Burette, flask: ConicalFlask) {
     super();
+    this.burette = burette;
+    this.flask = flask;
+    this.pour = new Pour(burette, flask);
     this.burette.contents = new Solution({ NaOH: STRENGTH }, this.burette.capacity);
     this.burette.position.y = 0.122;
     this.wall.uniforms.edge.value = 0.9;

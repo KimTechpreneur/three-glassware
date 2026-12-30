@@ -6,6 +6,7 @@ import {
 import type { ExtraName } from "@/content/extras.ts";
 import { Act } from "../act.ts";
 import { Bench } from "../bench.ts";
+import { inTurn } from "../in-turn.ts";
 import { Wall } from "../wall.ts";
 
 /** Where the camera stands, in radians. */
@@ -49,14 +50,14 @@ function fire(roof = Infinity) {
   return { burner, flame, gas: (value: number) => { burner.gas = flame.gas = value; } };
 }
 
-const SETTINGS: Record<ExtraName, () => Setting> = {
+const SETTINGS: Record<ExtraName, () => Setting | Promise<Setting>> = {
   Stand() {
     const stand = new Stand(), flask = new RoundBottomFlask(), clamp = stand.hold(flask, 0), grip = clamp.position.y;
     flask.volume = 150;
     return { parts: [stand], shades: [stand, flask], tinted: [flask], turn: { Height: (value) => { clamp.position.y = grip + value; } }, height: 0.46, y: 0.19 };
   },
-  TestTubeRack() {
-    const rack = new TestTubeRack(), tubes = Array.from({ length: 6 }, () => new TestTube());
+  async TestTubeRack() {
+    const rack = new TestTubeRack(), tubes = await inTurn(...Array.from({ length: 6 }, () => () => new TestTube()));
     tubes.forEach((tube, place) => {
       tube.volume = 3 * (place + 1);
       rack.hold(tube, place);
@@ -136,9 +137,13 @@ export class Showing extends Act {
   private ahead: number;
 
   /** `values` are those of the dials. `lamp` puts a lit wall behind it, and `room` leaves more space round it. */
-  constructor(name: ExtraName, values: Record<string, number>, lamp = false, room = 1) {
+  static async make(name: ExtraName, values: Record<string, number>, lamp = false, room = 1) {
+    return new Showing(await SETTINGS[name](), values, lamp, room);
+  }
+
+  private constructor(setting: Setting, values: Record<string, number>, lamp: boolean, room: number) {
     super();
-    const setting = SETTINGS[name](), { parts, shades, y, width = 0, warm = 1 } = setting, height = setting.height * room;
+    const { parts, shades, y, width = 0, warm = 1 } = setting, height = setting.height * room;
     this.setting = setting;
     this.ahead = warm;
     // For people who ask for less motion the act holds everything still, so effects need no slow pace of their own.

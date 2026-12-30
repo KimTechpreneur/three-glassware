@@ -13,7 +13,7 @@ import type { Pairs } from "@/stage/acts/pairs.ts";
 import type { Rail } from "@/stage/acts/rail.ts";
 import { StageContext } from "@/stage/open-stage.ts";
 
-const pairs = async () => new (await import("@/stage/acts/pairs.ts")).Pairs(matchMedia(BESIDE).matches);
+const pairs = async () => (await import("@/stage/acts/pairs.ts")).Pairs.make(matchMedia(BESIDE).matches);
 
 /** The burette of the page, drawn again in the light of this half. */
 function Tube({ rail }: { rail: Rail | undefined }) {

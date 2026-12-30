@@ -1,4 +1,4 @@
-import { Color, NeutralToneMapping, WebGLRenderer, type Texture } from "three";
+import { Color, NeutralToneMapping, WebGLRenderer, type Object3D, type Texture } from "three";
 import { studio } from "three-glassware";
 import type { Room } from "@/content/rooms.ts";
 import type { Act } from "./act.ts";
@@ -17,9 +17,12 @@ interface View {
 
 /** Frames slower than this, in seconds, mean the picture is too sharp for the device. */
 const SLOW = 1 / 40;
+/** Nothing new is made until the page has not been scrolled for this long, in milliseconds. */
+const PAUSE = 150;
 
 const colourOf = (element: HTMLElement) => getComputedStyle(element).getPropertyValue("--stage");
 const isDark = (element: HTMLElement) => element.closest<HTMLElement>("[data-theme]")!.dataset.theme === "dark";
+const nextFrame = () => new Promise(requestAnimationFrame);
 
 /**
  * One canvas for the whole page. It draws each act inside its own element, and only while that element is on screen.
@@ -40,6 +43,7 @@ export class Stage {
   private last = 0;
   private request = 0;
   private moving = false;
+  private scrolled = -PAUSE;
   /** Acts are made one after another, so a long shelf never holds up the page. */
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -60,7 +64,10 @@ export class Stage {
     new MutationObserver(() => this.wakeAll()).observe(document.documentElement, { attributeFilter: ["data-theme"] });
     new MutationObserver(() => this.relight()).observe(document.documentElement, { attributeFilter: ["data-room"] });
     if (document.documentElement.dataset.room !== "studio") void this.relight();
-    addEventListener("scroll", () => this.next(), { passive: true });
+    addEventListener("scroll", () => {
+      this.scrolled = performance.now();
+      this.next();
+    }, { passive: true });
     this.calm.addEventListener("change", () => {
       for (const { act } of this.views.values()) act?.hold(this.calm.matches);
     });
@@ -98,19 +105,42 @@ export class Stage {
   }
 
   private async make(view: View) {
+    await this.settled();
     view.asked = view.near;
     if (!view.near) return;
-    const act = await view.create();
+    const act = await view.create(), { width, height } = view.element.getBoundingClientRect();
     act.light(this.studio, isDark(view.element));
-    act.compile = () => this.renderer.compileAsync(act.scene, act.camera);
-    await act.compile();
+    act.frame(width, height);
+    act.prepare = (part) => this.prepare(act, part);
+    for (const part of [...act.scene.children]) await act.prepare(part);
     // It may have left the page in the meantime.
     if (!this.views.has(view.element)) return act.dispose();
     view.act = act;
     act.addEventListener("wake", () => this.wake(view));
     if (this.calm.matches) act.hold(true);
     this.next();
-    await new Promise(requestAnimationFrame);
+    await nextFrame();
+  }
+
+  /** Waits until nobody scrolls, because making glass would hold up the page. */
+  private async settled() {
+    while (performance.now() - this.scrolled < PAUSE) await new Promise((done) => setTimeout(done, PAUSE));
+  }
+
+  /** Sends one part of an act to the graphics card, in a frame of its own. */
+  private async prepare({ scene, camera }: Act, part: Object3D) {
+    const { renderer } = this;
+    await renderer.compileAsync(part, camera, scene);
+    await this.settled();
+    await nextFrame();
+    const seen = scene.children.map((child) => child.visible);
+    for (const child of scene.children) child.visible = child === part;
+    renderer.setScissorTest(true);
+    renderer.setScissor(0, 0, 0, 0);
+    renderer.render(scene, camera);
+    scene.children.forEach((child, i) => { child.visible = seen[i]; });
+    // Drawing empties the canvas, also when nothing of it shows.
+    this.draw();
   }
 
   private wake(view: View) {
@@ -165,33 +195,40 @@ export class Stage {
 
   /** Glass needs a real background to tint, so the canvas is never see through. The style sheet gives the colour in `--stage`. */
   private draw() {
-    const { renderer, canvas } = this, tall = canvas.clientHeight, wide = canvas.clientWidth, painted = new Set<Element>(), views = [...this.views.values()], flooded = views.some(({ act, near }) => near && act?.floods);
+    const { renderer, canvas } = this, tall = canvas.clientHeight, wide = canvas.clientWidth, bar = this.window?.getBoundingClientRect(), painted = new Set<Element>(), views = [...this.views.values()];
+    const flooded = views.some(({ act, near }) => near && act?.floods), page = new Color(colourOf(document.documentElement));
+    // All reading comes before any writing, so the browser lays out the page once.
+    const seen = views.flatMap((view) => {
+      const { element, act, near, kept } = view;
+      if (!act || !near || kept) return [];
+      const pane = element.closest("[data-crop]") ?? element, box = element.getBoundingClientRect(), crop = pane.getBoundingClientRect();
+      if (Math.min(box.bottom, crop.bottom) <= 0 || Math.max(box.top, crop.top) >= tall || !crop.width) return [];
+      return { view, act, pane, box, crop, colour: new Color(colourOf(element)), dark: isDark(element) };
+    });
     // The canvas moves with the page and catches up here, so the glass never slides against its card.
     canvas.style.transform = `translateY(${scrollY}px)`;
     renderer.setScissorTest(false);
-    renderer.setClearColor(new Color(colourOf(document.documentElement)));
+    renderer.setClearColor(page);
     renderer.clear();
     renderer.setScissorTest(true);
-    for (const view of views) {
-      const { element, act, near, kept, awake, picture } = view;
-      if (!act || !near || kept) continue;
-      const pane = element.closest("[data-crop]") ?? element, box = element.getBoundingClientRect(), crop = pane.getBoundingClientRect();
-      if (Math.min(box.bottom, crop.bottom) <= 0 || Math.max(box.top, crop.top) >= tall || !crop.width) continue;
+    for (const { view, act, pane, box, crop, colour, dark } of seen) {
       renderer.setViewport(box.left, tall - box.bottom, box.width, box.height);
       renderer.setScissor(crop.left, tall - crop.bottom, crop.width, crop.height);
-      renderer.setClearColor(new Color(colourOf(element)));
+      renderer.setClearColor(colour);
       // A pane covers what lies behind it once. On the bare page the glass stands in front of it.
-      renderer.clear(pane !== element && !painted.has(pane));
+      renderer.clear(pane !== view.element && !painted.has(pane));
       painted.add(pane);
-      act.light(this.studio, isDark(element));
+      act.light(this.studio, dark);
       act.frame(box.width, box.height);
       renderer.render(act.scene, act.camera);
-      act.dispatchEvent({ type: "frame" });
-      if (act.follows) this.pass(crop);
+      if (act.follows && bar?.width) this.pass(crop, bar);
+      view.kept = !view.awake && !flooded && !!view.picture && box.top >= 0 && box.bottom <= tall && box.left >= 0 && box.right <= wide && box.width <= crop.width + 1;
+      if (view.kept) view.kept = this.copy(view.picture!, box);
+    }
+    for (const { view: { element, kept }, act } of seen) {
       element.dataset.live = "";
-      view.kept = !awake && !flooded && !!picture && box.top >= 0 && box.bottom <= tall && box.left >= 0 && box.right <= wide && box.width <= crop.width + 1;
-      if (view.kept) view.kept = this.copy(picture!, box);
-      element.toggleAttribute("data-kept", view.kept);
+      element.toggleAttribute("data-kept", kept);
+      act.dispatchEvent({ type: "frame" });
     }
   }
 
@@ -207,10 +244,8 @@ export class Stage {
   }
 
   /** Copies what the window in the bar shows of `crop`. */
-  private pass(crop: DOMRect) {
-    const { canvas, ratio, window: pane } = this;
-    if (!pane?.clientWidth) return;
-    const { left, top, width, height } = pane.getBoundingClientRect(), from = Math.max(top, crop.top), to = Math.min(top + height, crop.bottom);
+  private pass(crop: DOMRect, { left, top, width, height }: DOMRect) {
+    const { canvas, ratio } = this, pane = this.window!, from = Math.max(top, crop.top), to = Math.min(top + height, crop.bottom);
     const start = Math.max(left, crop.left), end = Math.min(left + width, crop.right);
     const [x, y, wide, tall] = [start, from, end - start, to - from].map((length) => Math.round(length * ratio));
     if (wide <= 0 || tall <= 0) return;

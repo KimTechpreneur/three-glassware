@@ -64,7 +64,7 @@ export function Rail({ onAct }: { onAct: (act: RailAct) => void }) {
       hide = open.show(box.current!, async () => {
         const { Rail } = await import("@/stage/acts/rail.ts");
         const { stops, row } = survey(box.current!.clientHeight);
-        act.current = new Rail(stops, row);
+        act.current = await Rail.make(stops, row);
         act.current.colour = wanted.current;
         act.current.addEventListener("frame", () => setLive(true));
         watcher.observe(document.body);

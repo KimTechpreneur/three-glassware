@@ -1,4 +1,4 @@
-import { MathUtils, type Scene } from "three";
+import { MathUtils, type Object3D, type Scene } from "three";
 import { Shade, type Vessel } from "three-glassware";
 import { facts, make } from "@/content/items.ts";
 import { LINE_UP } from "@/content/line-up.ts";
@@ -19,10 +19,11 @@ export class LineUp {
   here = 0;
 
   /** Makes the items one after another, in moments when the page has nothing else to do. */
-  async fill(scene: Scene, colour: () => string, compile: () => Promise<unknown>) {
+  async fill(scene: Scene, colour: () => string, prepare: (part: Object3D) => Promise<void>) {
     this.bench.visible = false;
     this.bench.position.y = BENCH;
     scene.add(this.bench);
+    await prepare(this.bench);
     for (const { name, ...places } of LINE_UP) {
       await idle();
       const vessel = await make(name), size = SIZES[name][0];
@@ -30,9 +31,11 @@ export class LineUp {
       vessel.volume = facts(name, size).full * 0.6;
       vessel.color.set(colour());
       const shade = new Shade(vessel);
-      this.bench.add(shade);
-      scene.add(vessel);
-      await compile();
+      shade.position.y = BENCH;
+      shade.visible = false;
+      scene.add(shade, vessel);
+      await prepare(vessel);
+      await prepare(shade);
       this.items.push({ vessel, shade, foot: BENCH - facts(name, size).low, ...places });
     }
     this.risen.goal = 1;

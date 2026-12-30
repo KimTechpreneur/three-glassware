@@ -2,6 +2,7 @@ import { MathUtils, Vector3, type Quaternion } from "three";
 import { Beaker, ConicalFlask, Hands, type Pour, type Vessel } from "three-glassware";
 import { Act } from "../act.ts";
 import { Bench } from "../bench.ts";
+import { inTurn } from "../in-turn.ts";
 import { pourAngle } from "../pouring.ts";
 import { Spring } from "../spring.ts";
 import { Wall } from "../wall.ts";
@@ -33,13 +34,13 @@ const LINGER = 1.5;
 
 /** A beaker that shows a pour once, and then stands there for the slider or for a hand. */
 export class Pouring extends Act {
-  readonly beaker = new Beaker();
-  readonly flask = new ConicalFlask();
+  readonly beaker: Beaker;
+  readonly flask: ConicalFlask;
   private readonly hands: Hands;
   private readonly wall = new Wall();
   private readonly angle = new Spring(READY, 6);
   /** Holds what the beaker holds, to try the tilt on. */
-  private readonly trial = new Beaker();
+  private readonly trial: Beaker;
   private by: "itself" | "slider" | "hand" = "itself";
   /** The way of both from where they stood to the pour, from 0 to 1. */
   private readonly way = new Spring(0, 7);
@@ -49,9 +50,16 @@ export class Pouring extends Act {
   private readonly pours = new Set<Pour>();
 
   /** `canvas` lies over the view and takes the mouse and the fingers. */
-  constructor(canvas: HTMLCanvasElement) {
+  static async make(canvas: HTMLCanvasElement) {
+    return new Pouring(canvas, ...await inTurn(() => new Beaker(), () => new ConicalFlask(), () => new Beaker()));
+  }
+
+  private constructor(canvas: HTMLCanvasElement, beaker: Beaker, flask: ConicalFlask, trial: Beaker) {
     super();
-    const { beaker, flask, wall } = this, view = canvas.parentElement!;
+    const { wall } = this, view = canvas.parentElement!;
+    this.beaker = beaker;
+    this.flask = flask;
+    this.trial = trial;
     beaker.name = "Beaker";
     flask.name = "Flask";
     for (const touch of ["pointerdown", "pointermove", "focusin", "focusout"]) view.addEventListener(touch, () => this.stir(), true);

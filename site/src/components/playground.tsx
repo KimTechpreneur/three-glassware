@@ -47,7 +47,7 @@ const Bench = ({ intro, stage, controls, code }: { intro: ReactNode; stage: Reac
   </div>
 );
 
-export const pour = async (canvas: HTMLCanvasElement) => new (await import("@/stage/acts/pouring.ts")).Pouring(canvas);
+export const pour = async (canvas: HTMLCanvasElement) => (await import("@/stage/acts/pouring.ts")).Pouring.make(canvas);
 
 function PourBench({ intro }: { intro: ReactNode }) {
   const [act, setAct] = useState<Pouring>(), colour = fillOf(useLiquid(), useTheme()), calm = useCalm(), [asked, setAsked] = useState(false);
@@ -121,7 +121,7 @@ function DripBench({ kind, intro }: { kind: "burette" | "pipette"; intro: ReactN
       intro={intro}
       stage={
         <View
-          act={async () => new (await import("@/stage/acts/dripping.ts")).Dripping(kind)} onAct={setAct} still={kind}
+          act={async () => (await import("@/stage/acts/dripping.ts")).Dripping.make(kind)} onAct={setAct} still={kind}
           label={`A ${kind} over a glass.`} className="absolute inset-0 rounded-[inherit]"
         />
       }

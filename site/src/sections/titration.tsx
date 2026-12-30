@@ -9,7 +9,7 @@ import { GUIDES } from "@/content/guides.ts";
 import { addedAt, DROP, MOST, PINK, SAFETY, shareAt } from "@/content/titration.ts";
 import type { Titration as TitrationAct } from "@/stage/acts/titration.ts";
 
-const titration = async () => new (await import("@/stage/acts/titration.ts")).Titration();
+const titration = async () => (await import("@/stage/acts/titration.ts")).Titration.make();
 
 function pHAt(added: number) {
   const next = Math.max(1, TITRATION.findIndex(([ml]) => ml >= added - 0.001)), [from, low] = TITRATION[next - 1], [to, high] = TITRATION[next];

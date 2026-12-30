@@ -11,7 +11,7 @@ import { WIDE } from "@/lib/use-media.ts";
 import { cn } from "@/lib/utils.ts";
 import type { Shapes } from "@/stage/acts/shapes.ts";
 
-const shapes = async () => new (await import("@/stage/acts/shapes.ts")).Shapes(matchMedia(WIDE).matches ? SHAPES.length : 3);
+const shapes = async () => (await import("@/stage/acts/shapes.ts")).Shapes.make(matchMedia(WIDE).matches ? SHAPES.length : 3);
 
 /** One volume for glasses of every shape. */
 function SameVolume() {
