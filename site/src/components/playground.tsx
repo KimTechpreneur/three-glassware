@@ -64,7 +64,7 @@ function PourBench({ intro }: { intro: ReactNode }) {
   useLiquidColour(act);
   useEffect(() => {
     if (!act) return;
-    const follow = () => { tag.current!.style.translate = `${act.above.x}px ${act.above.y}px`; };
+    const follow = () => Object.assign(tag.current!.style, { translate: `${act.above.x}px ${act.above.y}px`, opacity: "1" });
     act.addEventListener("frame", follow);
     return () => act.removeEventListener("frame", follow);
   }, [act]);
@@ -74,7 +74,7 @@ function PourBench({ intro }: { intro: ReactNode }) {
       stage={<>
         <View act={pour} hands onAct={setAct} still="pouring" label="A beaker and a conical flask." className="absolute inset-0 rounded-[inherit] lg:right-[min(-1*var(--gutter),50rem-50vw-var(--gutter))]" />
         {/* Screen readers hear it from the glass itself. */}
-        <p ref={tag} aria-hidden className="pointer-events-none absolute top-0 left-0 font-medium whitespace-nowrap"><span className="absolute bottom-0 -translate-x-1/2">{hint}</span></p>
+        <p ref={tag} aria-hidden className="pointer-events-none absolute top-0 left-0 font-medium whitespace-nowrap opacity-0"><span className="absolute bottom-0 -translate-x-1/2">{hint}</span></p>
       </>}
       controls={<>
         <ScaleSlider
