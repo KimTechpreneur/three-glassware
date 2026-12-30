@@ -52,15 +52,15 @@ export function inked(shape: BufferGeometry, color: Color, liquid = new Liquid()
         varying vec2 vGround;
         ${SIGHT.given}${SIGHT.passed}
         ${BRIGHT}
-        // How bright the liquid behind a point is, or 0 without any. The glass counts as a pipe with a floor, and the lower half of a curved surface as full.
+        // How bright the liquid behind a point is, or 0 without any. The lower half of a curved surface counts as full.
         float ground(vec3 p, vec3 way) {
-          float above = dot(vSurface.xyz, p) - vSurface.w - 0.5 * uCurve.z, down = -dot(vSurface.xyz, way), meets = above / down;
-          float far = -2.0 * dot(p.xz, way.xz) / max(dot(way.xz, way.xz), 1e-6), near = above < 0.0 ? 0.0 : down > 0.0 ? meets : far;
-          if (above > 0.0 && way.y < 0.0) far = min(far, -p.y / way.y);
-          if (above < 0.0 && down < 0.0) far = min(far, meets);
-          if (far <= near) return 0.0;
+          float above = dot(vSurface.xyz, p) - vSurface.w - 0.5 * uCurve.z, down = -dot(vSurface.xyz, way);
+          // The way through the glass, as if that were a pipe with a floor. A ring takes the whole width, so that it keeps one tone.
+          float far = -2.0 * dot(p.xz, way.xz) / max(dot(way.xz, way.xz), 1e-6), run = 2.0 * length(p.xz);
+          if (above > 0.0) run = down > 0.0 ? min(far, p.y / max(-way.y, 1e-6)) - above / down : 0.0;
+          if (min(far, run) <= 0.0) return 0.0;
           // The walls throw light back through the liquid, and a surface that one looks along mirrors the lamps.
-          float through = bright(pow(max(uLiquid, vec3(0.002)), vec3(min(2.5 * (far - near) / uWidth, 1.0))));
+          float through = bright(pow(max(uLiquid, vec3(0.002)), vec3(min(2.5 * run / uWidth, 1.0))));
           return mix(0.2, 1.0, bright(uRoom)) * mix(through, 1.0, above < 0.0 ? 0.0 : pow(1.0 - abs(down), 5.0));
         }
         void main() {
