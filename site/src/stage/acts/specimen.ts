@@ -1,5 +1,5 @@
 import { Vector3 } from "three";
-import { Beaker, OpenVessel, Pour, type Burette, type Dropper, type ReagentBottle, type Vessel } from "three-glassware";
+import { Beaker, OpenVessel, Pour, type Burette, type Dropper, type Vessel } from "three-glassware";
 import { Act } from "../act.ts";
 import { Bench } from "../bench.ts";
 import { pourAngle } from "../pouring.ts";
@@ -91,7 +91,7 @@ export class Specimen extends Act {
 
   /** Puts its stopper or its lid on. */
   set closed(on: boolean) {
-    if ("closed" in this.vessel) (this.vessel as ReagentBottle).closed = on;
+    this.vessel.closed = on;
     this.wake();
   }
 

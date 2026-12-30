@@ -17,7 +17,7 @@ export class Shapes extends Act {
     super();
     this.glass = SHAPES.slice(0, count).map((name, i) => {
       const vessel = MAKE[name]();
-      if ("closed" in vessel) vessel.closed = false;
+      vessel.closed = false;
       vessel.position.x = (i - (count - 1) / 2) * PITCH;
       return vessel;
     });
