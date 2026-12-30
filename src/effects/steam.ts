@@ -38,7 +38,7 @@ const FRAGMENT = /* glsl */ `
   uniform mediump sampler3D uNoise;
   varying vec3 vNear, vAlong;
 
-  const int STEPS = 20;
+  const int STEPS = 14;
   float lumps(vec3 at) { return textureLod(uNoise, at, 0.0).r; }
 
   ${SHELL}
