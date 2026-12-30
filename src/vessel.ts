@@ -1,10 +1,9 @@
 import { Group, Mesh, Vector3, type Color, type ColorRepresentation, type Object3D, type Object3DEventMap } from "three";
 import type { Lip } from "./lip.ts";
-import { Liquid } from "./materials.ts";
+import { Liquid, meniscus } from "./liquid.ts";
 import { seeThroughMesh, turned } from "./shapes.ts";
 import { Slosh, STEEPEST } from "./slosh.ts";
 import { levelOf, radiusAt, sine, surfaceArea, tiltLeft, volumeBelow, type Profile } from "./volume.ts";
-import { meniscus } from "./water.ts";
 
 /** Thickness of the glass, in metres, for liquid that runs down the outside. */
 const GLASS_WALL = 0.0025;

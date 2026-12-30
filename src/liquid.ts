@@ -303,6 +303,12 @@ const FLOWING = /* glsl */ `
   part = mix(part, 1.0, mirror);
   gl_FragColor = vec4(mix(light, environment(reflect(d, n), max(0.03, soft)), mirror / max(part, 1e-4)), part);`;
 
+/**
+ * How high water stands at the glass of a tube of this radius, over the lowest point of its surface, both in metres. Within 2% of the balance
+ * between weight and surface tension, up to a radius of 15 mm. In wider glass the middle is flat, and it fades out.
+ */
+export const meniscus = (radius: number) => ((0.0044 * radius) / Math.hypot(0.0044, radius)) * Math.min(1, Math.max(0, (0.02 - radius) / 0.005));
+
 /** Fills its shape up to a level surface. In a vessel it tints what is behind it, then adds the light it bends and mirrors. */
 export class Liquid {
   readonly faces: Faces;

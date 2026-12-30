@@ -6,8 +6,8 @@ import {
   WatchGlass, type Profile,
 } from "../src/index.ts";
 import { tints } from "../src/light.ts";
+import { meniscus } from "../src/liquid.ts";
 import { GLASS } from "../src/materials.ts";
-import { meniscus } from "../src/water.ts";
 
 const near = (got: number, want: number, within: number) => assert.ok(Math.abs(got - want) <= within, `${got} is not ${want}`);
 
