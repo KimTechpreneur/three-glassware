@@ -47,7 +47,7 @@ export function Items() {
     <section id="items" data-row={14} className="h-[110svh] in-data-flat:h-auto">
       <div className="sticky top-0 h-svh overflow-x-clip in-data-flat:static in-data-flat:h-auto">
         <div className="page">
-          <div data-words className="past pt-20 lg:max-w-[27.5rem] lg:pt-28 side:max-w-[42%] side:pt-18">
+          <div data-words className="past pt-20 lg:max-w-[min(27.5rem,50%-2rem)] lg:pt-28 side:pt-18">
             <h2 className="text-title font-semibold">What is on the shelf</h2>
             <p className="mt-4 text-lead text-soft lg:mt-5">The burette you have been reading is 69&nbsp;cm tall. One unit is one metre, so every item fits the others at its real size.</p>
             <Button asChild kind="line" className="mt-5"><a href={to("items/")}>See all 24 items</a></Button>
@@ -56,11 +56,11 @@ export function Items() {
         </div>
         <div ref={row} className="absolute inset-x-0 top-[calc(var(--bench)-18rem)] bottom-0 overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] in-data-flat:hidden">
           <ul ref={names} className="absolute inset-x-0 top-0 h-40 translate-y-72 text-center opacity-0 [--step:var(--pitch)] contain-layout focus-within:opacity-100!">
-            <li className="absolute left-(--tube) grid w-(--pitch) -translate-x-1/2 gap-3 pt-3"><Name name="Burette" /><Name name="ConicalFlask" className="side:hidden" /></li>
+            <li className="absolute left-(--gutter) grid gap-3 pt-3 text-left whitespace-nowrap md:left-(--tube) md:w-(--pitch) md:-translate-x-1/2 md:text-center md:whitespace-normal"><Name name="Burette" /><Name name="ConicalFlask" className="[@media(max-height:35rem)]:hidden" /></li>
             {LINE_UP.map(({ name, wide, small }) => (
               <li
                 key={name} style={{ "--wide": wide, "--small": small } as CSSProperties}
-                className={cn("absolute left-[calc(var(--tube)+var(--small)*var(--step))] w-(--pitch) -translate-x-1/2 px-1.5 pt-3 lg:left-[calc(var(--tube)+var(--wide)*var(--step))]", !small && "hidden lg:block")}
+                className={cn("absolute left-[calc(var(--tube)+var(--small)*var(--step))] w-(--pitch) -translate-x-1/2 px-1.5 pt-3 in-data-both:left-[calc(var(--tube)+var(--wide)*var(--step))]", !small && "hidden in-data-both:block")}
               >
                 <Name name={name} />
               </li>

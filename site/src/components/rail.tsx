@@ -36,13 +36,14 @@ function survey(tall: number): { stops: Stop[]; row: Row } {
   const bench = beside ? tall - 84 : topOf(document.querySelector("[data-bench]")!) - end - 24;
   Object.assign(last, { top: end, hold: "bench", below: bench - tall / 2, scale: phone ? Math.min(1700, 2.1 * tall) : 2.6 * tall }, !beside && { x: wide - (phone ? 88 : 190), slide: [last.top - 0.15 * tall, end - 0.55 * tall] });
 
-  // At real size the tallest item has to fit between the words, or the bar, and the names under the bench. On a phone that is the separating funnel.
-  const view = document.querySelector<HTMLElement>("[data-row]"), row = { scale, pitch: 0.11, both: beside };
+  // On low screens the words need the left side. At real size the tallest item has to fit between the words, or the bar, and the names under the bench. On a phone that is the separating funnel.
+  const view = document.querySelector<HTMLElement>("[data-row]"), low = tall <= 560, row = { scale, pitch: 0.11, both: beside && !low };
   if (!view) return { stops, row };
-  const bottom = tall * 0.84, words = beside ? 40 : view.querySelector("[data-words]")!.getBoundingClientRect().height + 20;
+  const bottom = Math.min(tall * 0.84, tall - (low ? 76 : 116)), words = beside ? 40 : view.querySelector("[data-words]")!.getBoundingClientRect().height + 20;
   row.scale = phone ? Math.min(900, (bottom - words) / 0.29) : (bottom - words) / (ZERO + 0.055 - BENCH);
   const pitch = beside ? Math.min(190, (wide / 2 - 40) / 3.5) : 120, top = topOf(view);
   row.pitch = pitch / row.scale;
+  view.toggleAttribute("data-both", row.both);
   for (const [name, pixels] of Object.entries({ pitch, bench: bottom, tube: x })) view.style.setProperty(`--${name}`, `${pixels}px`);
   stops.push(...[top, top + view.clientHeight - tall].map((top, i): Stop => ({ top, reading: Number(view.dataset.row) + i, hold: "bench", scale: row.scale, x, below: bottom - tall / 2 })));
   return { stops: stops.sort((a, b) => a.top - b.top), row };
