@@ -88,7 +88,7 @@ There are four: `pouring-beaker`, `titration`, `boiling-flask` and `glassware-sh
 ## Good to know
 
 - It needs Three.js 0.160 or newer and its `WebGLRenderer`. `WebGPURenderer` is not supported.
-- The first example adds about 19 kB to your page, compressed, on top of Three.js.
+- The first example adds about 20 kB to your page, compressed, on top of Three.js.
 - Volumes, levels and flow work without a page, so you can also use them on a server or in a worker.
 - It is a model for teaching and for games. Do not plan or measure real laboratory work with it.
 
