@@ -1,4 +1,4 @@
-import { Group, Mesh, Vector3, type Color, type Object3D, type Object3DEventMap } from "three";
+import { Group, Mesh, Vector3, type Color, type ColorRepresentation, type Object3D, type Object3DEventMap } from "three";
 import { Liquid } from "./materials.ts";
 import { seeThroughMesh, turned } from "./shapes.ts";
 import { Slosh, STEEPEST } from "./slosh.ts";
@@ -18,6 +18,8 @@ export interface VesselEvents extends Object3DEventMap {
 export interface Contents {
   /** In cm³. Changing it keeps the strength. */
   volume: number;
+  /** Goes up when the mixture changes, so that a vessel notices even if the volume stays the same. */
+  readonly changes?: number;
   /** Mixes in another, or that many cm³ of water, and returns itself. */
   add(more: Contents | number): Contents;
   /** Takes `cm3` out and hands it over. */
@@ -67,6 +69,8 @@ export abstract class Vessel extends Group<VesselEvents> {
   private readonly middle: Vector3;
   private held = 0;
   private made?: Contents;
+  /** The `changes` of the contents that the colour was taken from. */
+  private seen?: number;
   private cover?: Object3D;
 
   constructor(inside: Profile) {
@@ -107,17 +111,19 @@ export abstract class Vessel extends Group<VesselEvents> {
   get contents() { return this.made; }
   set contents(contents: Contents | undefined) {
     this.made = contents;
+    this.seen = contents?.changes;
     this.liquid.cloud = 0;
     if (!contents) return;
     this.fit(contents.volume);
     this.tint(contents);
   }
 
-  /** Colour of the liquid. Change it in place, for example with `color.set("teal")`. */
+  /** Colour of the liquid. Anything that Three.js takes for a colour sets it. */
   get color(): Color {
     this.refresh();
     return this.liquid.color;
   }
+  set color(color: ColorRepresentation) { this.color.set(color); }
 
   /** Whether its stopper or lid is on. Nothing gets in or out then. A vessel without one is always open. */
   get closed() { return !!this.cover?.visible; }
@@ -150,13 +156,15 @@ export abstract class Vessel extends Group<VesselEvents> {
   abstract get outflow(): number;
 
   /** Adds liquid and returns what did not fit, in cm³. Contents mix, with plain liquid as water. Without any, colours mix as light through both. */
-  receive(cm3: number, color: Color, contents?: Contents) {
+  receive(cm3: number, color = this.color, contents?: Contents) {
     if (!(cm3 > 0)) return 0;
-    const { volume, color: mine, capacity } = this, share = cm3 / (volume + cm3);
-    this.made = this.made ? this.made.add(contents ?? cm3) : contents?.clone().add(volume);
-    if (this.made) this.tint(this.made);
-    else mine.setRGB(through(mine.r, color.r, share), through(mine.g, color.g, share), through(mine.b, color.b, share));
-    this.volume = volume + cm3;
+    const { volume, color: mine, capacity, made } = this, share = cm3 / (volume + cm3);
+    const mixture = made ? made.add(contents ?? cm3) : contents?.clone().add(volume);
+    if (mixture) this.contents = mixture;
+    else {
+      mine.setRGB(through(mine.r, color.r, share), through(mine.g, color.g, share), through(mine.b, color.b, share));
+      this.volume = volume + cm3;
+    }
     return Math.max(0, volume + cm3 - capacity);
   }
 
@@ -306,7 +314,8 @@ export abstract class Vessel extends Group<VesselEvents> {
 
   /** Follows contents that somebody added to directly. */
   private refresh() {
-    if (this.made && this.made.volume !== this.held) this.contents = this.made;
+    const { made } = this;
+    if (made && (made.volume !== this.held || made.changes !== this.seen)) this.contents = made;
   }
 
   private fit(cm3: number) {

@@ -22,6 +22,22 @@ test("receiving an amount that is not a number changes nothing", () => {
   assert.equal(beaker.color.getHexString(), "008080");
 });
 
+test("a colour can be set like any other value", () => {
+  const beaker = new Beaker(), { color } = beaker;
+  beaker.color = "red";
+  assert.equal(beaker.color, color);
+  assert.equal(color.getHexString(), "ff0000");
+});
+
+test("liquid received without a colour is more of the same", () => {
+  const beaker = new Beaker();
+  beaker.volume = 50;
+  beaker.color.set("teal");
+  assert.equal(beaker.receive(5), 0);
+  assert.equal(beaker.volume, 55);
+  assert.equal(beaker.color.getHexString(), "008080");
+});
+
 test("a vessel scaled to nothing still has a level", () => {
   const beaker = new Beaker();
   beaker.volume = 100;

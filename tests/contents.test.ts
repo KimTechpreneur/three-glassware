@@ -69,6 +69,16 @@ test("a solution that is changed in the glass shows it", () => {
   near(base.volume, flask.capacity);
 });
 
+test("a swap of equal volumes shows too", () => {
+  const beaker = new Beaker(), mix = new Solution({ HCl: 0.01 }, 50).drip("phenolphthalein");
+  beaker.contents = mix;
+  const { volume } = beaker, clear = beaker.color.g;
+  mix.take(20);
+  mix.add(new Solution({ NaOH: 1 }, 20));
+  near(beaker.volume, volume);
+  assert.ok(clear > 0.9 && beaker.color.g < 0.5);
+});
+
 test("a changed solution shows when the scene is drawn, though nobody asks for the volume", () => {
   const flask = new ConicalFlask(100), base = new Solution({ NaOH: 0.1 }), scene = new Scene().add(flask);
   flask.contents = base;

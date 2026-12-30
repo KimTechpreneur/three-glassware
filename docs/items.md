@@ -97,7 +97,7 @@ A hotplate turns its knobs, lights its lamp and turns a stirring bar. It does no
 | `cloud` | How cloudy the contents are, from 0 to 1. Read only |
 | `level` | World height of the surface. Read only |
 | `outlet`, `outflow` | Where liquid leaves, and how fast in mL per second. Read only |
-| `receive(volume, color)` | Adds liquid, and returns what did not fit |
+| `receive(volume, color)` | Adds liquid, and returns what did not fit. Without a colour it is more of the same |
 | `catches(point)` | Whether something that falls from this world point goes in |
 | `update(seconds)` | Lets the surface swing when you move the item |
 | `dispose()` | Frees its graphics memory |
@@ -120,7 +120,7 @@ const dish = new PetriDish();
 dish.closed = true;
 ```
 
-While `closed` is true, nothing pours in or out. So if your bottle refuses to work, look at the stopper.
+While `closed` is true, nothing pours in or out. An item without a stopper or lid is always open. So if your bottle refuses to work, look at the stopper.
 
 ## Hear that it is empty
 

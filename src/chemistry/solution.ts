@@ -40,11 +40,14 @@ export class Solution {
   gas = 0;
   /** Heat given out so far, in joules. Negative when it took heat in. */
   heat = 0;
+  /** How many times something was mixed in. A vessel looks here to see that its colour is out of date. */
+  changes = 0;
   private strengths: Record<string, number> = {};
   private now!: Balance;
 
   constructor(recipe: Recipe = {}, cm3 = 0, celsius = 25) {
-    this.volume = cm3;
+    // An input box gives text, which would be joined to the next volume and not added.
+    this.volume = +cm3;
     this.temperature = celsius;
     for (const [name, strength] of Object.entries(recipe)) {
       const parts = reagents[name] ?? (indicators[name] && { [name]: 1 });
@@ -73,7 +76,7 @@ export class Solution {
 
   /** Mixes in another solution, or that many cm³ of water. */
   add(more: Solution | number): this {
-    if (typeof more === "number") return this.add(new Solution({}, more, this.temperature));
+    if (typeof more !== "object") return this.add(new Solution({}, more, this.temperature));
     if (!(more.volume > 0)) return this;
     const part = more.volume / (this.volume + more.volume), mix = (mine: number, theirs: number) => mine + (theirs - mine) * part;
     const content = mix(this.now.heat, more.now.heat);
@@ -142,6 +145,7 @@ export class Solution {
   /** Lets reactions run and gas escape, and returns the heat they gave out, in kJ/L. */
   private settle() {
     let heat = 0;
+    this.changes++;
     for (const { uses, gives, below, heat: each = 0 } of REACTIONS) {
       const runs = Math.min(...Object.keys(uses).map((name) => this.strength(name) / uses[name]));
       if (!runs || (below && balance(this.dissolved()).pH >= below)) continue;

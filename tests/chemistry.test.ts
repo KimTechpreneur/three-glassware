@@ -28,6 +28,12 @@ test("a strength has to be a number that is not below zero", () => {
   for (const strength of [NaN, -0.1]) assert.throws(() => new Solution({ HCl: strength }, 25), /strength of HCl/);
 });
 
+test("a volume straight from an input box counts as a number", () => {
+  const typed = "25" as unknown as number, solution = new Solution({ HCl: 0.1 }, typed);
+  assert.equal(solution.add(5).volume, 30);
+  assert.equal(solution.add(typed).volume, 55);
+});
+
 test("pH of common solutions", () => {
   // Textbook values, from the constants alone.
   const known: [Recipe, number, number][] = [
