@@ -24,6 +24,7 @@ type Kind = keyof typeof BENCHES;
 
 const DEGREES = 180 / Math.PI;
 const degrees = (value: number) => `${value}°`;
+const percent = (value: number) => `${value}%`;
 
 /** Pour, drip or let go: a bench to try each way the liquid moves. `children` are the words above the controls. */
 export function Playground({ children }: { children?: ReactNode }) {
@@ -127,7 +128,7 @@ function DripBench({ kind, intro }: { kind: "burette" | "pipette"; intro: ReactN
       }
       controls={<>
         <ScaleSlider
-          label={label} value={open} max={100} step={1} line={5} linesPerNumber={5} format={(share) => `${share}%`}
+          label={label} value={open} max={100} step={1} line={5} linesPerNumber={5} format={percent}
           onChange={(next) => { if (act) act.open = next / 100; }}
         />
         <div className="grid grid-cols-3 gap-4">
