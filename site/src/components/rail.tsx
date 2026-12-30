@@ -41,7 +41,7 @@ function survey(tall: number): { stops: Stop[]; row: Row } {
 /** The burette that runs behind the whole page. `onAct` must stay the same function. */
 export function Rail({ onAct }: { onAct: (act: RailAct) => void }) {
   const box = useRef<HTMLDivElement>(null), pane = useRef<HTMLCanvasElement>(null), act = useRef<RailAct>(null), stage = useContext(StageContext);
-  const colour = fillOf(useLiquid(), useTheme()), wanted = useRef(colour), [flat, setFlat] = useState(false);
+  const colour = fillOf(useLiquid(), useTheme()), wanted = useRef(colour), [live, setLive] = useState(false);
 
   useEffect(() => {
     wanted.current = colour;
@@ -59,14 +59,14 @@ export function Rail({ onAct }: { onAct: (act: RailAct) => void }) {
     };
     addEventListener("pointermove", aim, { passive: true });
     stage?.then((open) => {
-      if (gone) return;
-      if (!open) return setFlat(true);
+      if (gone || !open) return;
       open.window = pane.current!;
       hide = open.show(box.current!, async () => {
         const { Rail } = await import("@/stage/acts/rail.ts");
         const { stops, row } = survey(box.current!.clientHeight);
         act.current = new Rail(stops, row);
         act.current.colour = wanted.current;
+        act.current.addEventListener("frame", () => setLive(true));
         watcher.observe(document.body);
         onAct(act.current);
         return act.current;
@@ -82,7 +82,8 @@ export function Rail({ onAct }: { onAct: (act: RailAct) => void }) {
 
   return (
     <>
-      <div ref={box} aria-hidden className="peer pointer-events-none fixed inset-x-0 top-0 -z-10 h-lvh">{flat && <FlatRail find={survey} />}</div>
+      <div ref={box} aria-hidden className="peer pointer-events-none fixed inset-x-0 top-0 -z-10 h-lvh" />
+      {!live && <FlatRail find={survey} />}
       <FirstStill />
       {/* Here the burette runs up through the bar, which covers all else. */}
       <canvas ref={pane} aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-41 mx-auto hidden h-16 w-24 mask-x-from-80% lg:block" />
