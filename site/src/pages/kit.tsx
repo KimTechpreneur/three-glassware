@@ -112,7 +112,7 @@ export function Kit() {
         <Part title="Playground" note="Drag the scale or use the arrow keys. The code follows."><Playground /></Part>
 
         <Part title="Shelf" note="At rest an item is half full. It fills to its top mark when you point at it or reach it with the keyboard.">
-          <Shelf gap={false}>{ITEMS.map((item) => <ShelfItem key={item.slug} item={item} />)}</Shelf>
+          <Shelf>{ITEMS.map((item) => <ShelfItem key={item.slug} item={item} />)}</Shelf>
         </Part>
 
         <Part title="Light and dark" note="One scene drawn twice, once in each studio."><Split share={line} onShare={setLine} className="h-120">{(theme) => <Scene theme={theme} />}</Split></Part>

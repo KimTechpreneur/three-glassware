@@ -13,7 +13,7 @@ export function PieceEnd({ slug, pairs }: { slug: string; pairs: (ItemName | Ext
     <>
       <section className="border-t border-line py-section">
         <h2 className="mb-10 text-title font-semibold">Goes well with</h2>
-        <Shelf gap={false}>{pairs.map((pair) => <ShelfPiece key={pair} name={pair} />)}</Shelf>
+        <Shelf>{pairs.map((pair) => <ShelfPiece key={pair} name={pair} />)}</Shelf>
       </section>
       <nav aria-label="Items beside this one" className="flex justify-between gap-6 border-t border-line py-6 font-medium">
         {[ALL[at - 1], ALL[at + 1]].map((other, i) => (other ? <a key={other.slug} href={to(`items/${other.slug}/`)} className="py-2 text-soft last:text-right hover:text-ink">{["Previous", "Next"][i]}: {other.title}</a> : <span key={i} />))}

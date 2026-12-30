@@ -20,15 +20,18 @@ interface Props<A extends Act> {
   turns?: boolean;
   /** The act has hands of its own, so people can pick up what is in it. */
   hands?: boolean;
+  /** Keeps the still for now. The act is made once this ends. */
+  waits?: boolean;
   className?: string;
   onAct?: (act: A) => void;
 }
 
 /** A window onto the stage. Its size and place on the page decide where the act is drawn. */
-export function View<A extends Act>({ act: load, still, label, turns, hands, className, onAct }: Props<A>) {
+export function View<A extends Act>({ act: load, still, label, turns, hands, waits, className, onAct }: Props<A>) {
   const box = useRef<HTMLDivElement>(null), act = useRef<A>(null), stage = useContext(StageContext);
 
   useEffect(() => {
+    if (waits) return;
     let stop: (() => void) | undefined, gone = false;
     stage?.then((open) => {
       if (!open || gone) return;
@@ -43,7 +46,7 @@ export function View<A extends Act>({ act: load, still, label, turns, hands, cla
       stop?.();
     };
     // `act` and `onAct` are written inline by every page and never change what they do.
-  }, [stage]);
+  }, [stage, waits]);
 
   return (
     <div
