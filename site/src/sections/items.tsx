@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from "react";
 import { NoGlass } from "@/components/no-glass.tsx";
+import { useRail } from "@/components/rail.tsx";
 import { Still } from "@/components/still.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { facts, itemOf } from "@/content/items.ts";
@@ -7,7 +8,6 @@ import { LINE_UP } from "@/content/line-up.ts";
 import { SIZES, type ItemName } from "@/content/sizes.ts";
 import { to } from "@/lib/base.ts";
 import { cn } from "@/lib/utils.ts";
-import type { Rail } from "@/stage/acts/rail.ts";
 
 const Name = ({ name, className }: { name: ItemName; className?: string }) => {
   const { slug, title } = itemOf(name), { low, high } = facts(name, SIZES[name][0]);
@@ -21,17 +21,18 @@ const Name = ({ name, className }: { name: ItemName; className?: string }) => {
 };
 
 /** The camera moves back, and the tube turns out to be one item on a bench. The glass belongs to the burette of the page. */
-export function Items({ rail }: { rail: Rail | undefined }) {
-  const row = useRef<HTMLDivElement>(null), names = useRef<HTMLUListElement>(null);
+export function Items() {
+  const rail = useRail(), row = useRef<HTMLDivElement>(null), names = useRef<HTMLUListElement>(null);
   useEffect(() => {
     if (!rail) return;
     // The names go where the glass goes, and leave before it sinks.
     const follow = () => {
-      const { style } = names.current!, { bench, pitch, here } = rail.row, { top } = row.current!.getBoundingClientRect();
-      style.opacity = here ? String(Math.max(0, 1 - 40 * (1 - here))) : "";
-      if (!here) return;
-      style.setProperty("--step", `${pitch}px`);
-      style.translate = `0 ${bench - top - parseFloat(getComputedStyle(names.current!).marginTop)}px`;
+      const { style } = names.current!, { bench, pitch, here } = rail.row, seen = 1 - 40 * (1 - here);
+      if (seen > 0) {
+        style.translate = `0 ${bench - row.current!.getBoundingClientRect().top}px`;
+        style.setProperty("--step", `${pitch}px`);
+      }
+      style.opacity = seen > 0 ? String(seen) : "";
     };
     const slide = () => { rail.slide = row.current!.scrollLeft; };
     const box = row.current!;
@@ -54,7 +55,7 @@ export function Items({ rail }: { rail: Rail | undefined }) {
           </div>
         </div>
         <div ref={row} className="absolute inset-x-0 top-[calc(var(--bench)-18rem)] bottom-0 overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] in-data-flat:hidden">
-          <ul ref={names} className="relative mt-72 h-40 text-center opacity-0 [--step:var(--pitch)] focus-within:opacity-100!">
+          <ul ref={names} className="absolute inset-x-0 top-0 h-40 translate-y-72 text-center opacity-0 [--step:var(--pitch)] contain-layout focus-within:opacity-100!">
             <li className="absolute left-(--tube) grid w-(--pitch) -translate-x-1/2 gap-3 pt-3"><Name name="Burette" /><Name name="ConicalFlask" className="side:hidden" /></li>
             {LINE_UP.map(({ name, wide, small }) => (
               <li

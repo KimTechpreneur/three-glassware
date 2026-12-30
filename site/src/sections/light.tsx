@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { LiquidPicker } from "@/components/liquid-picker.tsx";
 import { NavPicture } from "@/components/nav.tsx";
-import { stop } from "@/components/rail.tsx";
+import { stop, useRail } from "@/components/rail.tsx";
 import { Split } from "@/components/split.tsx";
 import { Segmented } from "@/components/ui/segmented.tsx";
 import { View } from "@/components/view.tsx";
@@ -10,14 +10,13 @@ import { setLook, sweep, useRoom, useTheme, type Theme } from "@/lib/look.ts";
 import { useLiquidColour } from "@/lib/use-liquid-colour.ts";
 import { BESIDE } from "@/lib/use-media.ts";
 import type { Pairs } from "@/stage/acts/pairs.ts";
-import type { Rail } from "@/stage/acts/rail.ts";
 import { StageContext } from "@/stage/open-stage.ts";
 
 const pairs = async () => (await import("@/stage/acts/pairs.ts")).Pairs.make(matchMedia(BESIDE).matches);
 
 /** The burette of the page, drawn again in the light of this half. */
-function Tube({ rail }: { rail: Rail | undefined }) {
-  const box = useRef<HTMLDivElement>(null), stage = useContext(StageContext);
+function Tube() {
+  const box = useRef<HTMLDivElement>(null), stage = useContext(StageContext), rail = useRail();
   useEffect(() => {
     if (!rail || !stage) return;
     let hide: (() => void) | undefined;
@@ -27,12 +26,12 @@ function Tube({ rail }: { rail: Rail | undefined }) {
   return <div ref={box} className="pointer-events-none fixed inset-x-0 top-0 h-lvh" />;
 }
 
-function Half({ theme, rail }: { theme: Theme; rail: Rail | undefined }) {
+function Half({ theme }: { theme: Theme }) {
   const [act, setAct] = useState<Pairs>();
   useLiquidColour(act, theme);
   return (
     <>
-      <Tube rail={rail} />
+      <Tube />
       {/* Both halves say the same, so one is enough to hear. */}
       <div aria-hidden={theme === "dark"} className="page relative pt-24 lg:pt-32 side:pt-20">
         <div className="beside">
@@ -48,7 +47,7 @@ function Half({ theme, rail }: { theme: Theme; rail: Rail | undefined }) {
 }
 
 /** The same glass in two kinds of light. The bar at the top follows the line too. */
-export function Light({ rail }: { rail: Rail | undefined }) {
+export function Light() {
   const [share, setShare] = useState(0.5), theme = useTheme(), room = useRoom();
   const pane = useRef<HTMLDivElement>(null), bars = { light: useRef<HTMLDivElement>(null), dark: useRef<HTMLDivElement>(null) };
 
@@ -57,9 +56,10 @@ export function Light({ rail }: { rail: Rail | undefined }) {
     const { style: real } = document.querySelector<HTMLElement>("header.nav")!;
     const follow = () => {
       const { top, bottom, width } = pane.current!.getBoundingClientRect(), line = share * width;
-      const tall = bars.light.current!.clientHeight, from = Math.max(0, top), to = Math.max(0, tall - bottom);
+      // Away from the bar nothing changes from one scroll to the next.
+      const tall = bars.light.current!.clientHeight, from = Math.min(tall, Math.max(0, top)), to = Math.min(tall, Math.max(0, tall - bottom));
       // The ground of the real bar stops where the pane passes under it, as the pictures of the bar bring their own.
-      real.setProperty("--bar", `inset(${to ? tall - to : 0}px 0 ${to ? 0 : tall - Math.min(tall, from)}px)`);
+      real.setProperty("--bar", `inset(${to ? tall - to : 0}px 0 ${to ? 0 : tall - from}px)`);
       for (const [side, bar] of Object.entries(bars)) {
         bar.current!.style.clipPath = `inset(${from}px ${side === "light" ? width - line : 0}px ${to}px ${side === "light" ? 0 : line}px)`;
         bar.current!.style.visibility = from + to >= tall ? "hidden" : "visible";
@@ -80,7 +80,7 @@ export function Light({ rail }: { rail: Rail | undefined }) {
       <NavPicture theme="light" ref={bars.light} />
       <NavPicture theme="dark" ref={bars.dark} />
       <div ref={pane}>
-        <Split share={share} onShare={setShare} className="h-160 lg:h-[80svh] lg:min-h-140 side:h-160">{(side) => <Half theme={side} rail={rail} />}</Split>
+        <Split share={share} onShare={setShare} className="h-160 lg:h-[80svh] lg:min-h-140 side:h-160">{(side) => <Half theme={side} />}</Split>
       </div>
       <div className="page relative flex flex-wrap items-center gap-x-12 gap-y-4 bg-page py-5">
         <div className="flex items-center gap-4"><span className="text-soft">Liquid</span><LiquidPicker /></div>

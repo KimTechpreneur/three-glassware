@@ -1,8 +1,10 @@
-import { Suspense, useState } from "react";
+import { useState } from "react";
 import { Footer } from "@/components/footer.tsx";
 import { Gauge } from "@/components/gauge.tsx";
 import { Nav } from "@/components/nav.tsx";
-import { Rail } from "@/components/rail.tsx";
+import { Rail, RailContext } from "@/components/rail.tsx";
+import { asleep } from "@/lib/asleep.tsx";
+import { later } from "@/lib/later.ts";
 import { Ending } from "@/sections/ending.tsx";
 import { Hero } from "@/sections/hero.tsx";
 import { Items } from "@/sections/items.tsx";
@@ -14,32 +16,33 @@ import { Scenes } from "@/sections/scenes.tsx";
 import { Titration } from "@/sections/titration.tsx";
 import type { Rail as RailAct } from "@/stage/acts/rail.ts";
 
+const [PourPart, ScenesPart, ItemsPart, TitrationPart, LightPart, NumberPart, QuestionsPart, EndingPart] = [Pour, Scenes, Items, Titration, Light, OneNumber, Questions, Ending].map(asleep);
+
 export function Home() {
-  const [rail, setRail] = useState<RailAct>();
+  const [rail] = useState(() => later<RailAct>());
   return (
-    <>
-      <Rail onAct={setRail} />
-      <Gauge rail={rail} />
+    <RailContext value={rail.ended}>
+      <Rail onAct={rail.end} />
+      <Gauge />
       <Nav />
       <main id="page">
         <div className="page">
           <Hero />
-          {/* React wakes the page one boundary at a time, so nobody waits for all of it. */}
-          <Suspense><Pour /></Suspense>
-          <Suspense><Scenes /></Suspense>
+          <PourPart />
+          <ScenesPart />
         </div>
-        <Suspense><Items rail={rail} /></Suspense>
-        <div className="page"><Suspense><Titration /></Suspense></div>
-        <Suspense><Light rail={rail} /></Suspense>
+        <ItemsPart />
+        <div className="page"><TitrationPart /></div>
+        <LightPart />
         <div className="page">
-          <Suspense><OneNumber /></Suspense>
+          <NumberPart />
           <div className="lg:grid lg:grid-cols-2">
-            <Suspense><Questions /></Suspense>
-            <Suspense><Ending /></Suspense>
+            <QuestionsPart />
+            <EndingPart />
           </div>
         </div>
       </main>
       <Footer />
-    </>
+    </RailContext>
   );
 }

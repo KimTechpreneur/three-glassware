@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
-import type { Rail } from "@/stage/acts/rail.ts";
 import { LiveNumber } from "./live-number.tsx";
+import { useRail } from "./rail.tsx";
 
 /** What the burette reads, written beside its surface. It is large on the first screen and small further down. On small screens it is a tag on the tube, as the words stand too close. */
-export function Gauge({ rail }: { rail: Rail | undefined }) {
-  const box = useRef<HTMLDivElement>(null);
+export function Gauge() {
+  const box = useRef<HTMLDivElement>(null), rail = useRail();
   useEffect(() => {
     if (!rail) return;
     const follow = () => {

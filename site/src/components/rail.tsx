@@ -1,4 +1,5 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { wake } from "@/lib/asleep.tsx";
 import { fillOf, useLiquid, useTheme } from "@/lib/look.ts";
 import type { Rail as RailAct } from "@/stage/acts/rail.ts";
 import { StageContext } from "@/stage/open-stage.ts";
@@ -6,6 +7,15 @@ import { BENCH, ZERO, type Row, type Stop } from "@/stage/path.ts";
 import { BESIDE } from "@/lib/use-media.ts";
 import { FirstStill } from "./first-still.tsx";
 import { FlatRail } from "./flat-rail.tsx";
+
+export const RailContext = createContext<Promise<RailAct>>(new Promise(() => {}));
+
+/** The burette of the page, once it is there. */
+export function useRail() {
+  const coming = useContext(RailContext), [rail, setRail] = useState<RailAct>();
+  useEffect(() => void coming.then(setRail), [coming]);
+  return rail;
+}
 
 /** Attributes for a section: what the burette reads when the section fills the screen, and how far down the surface sits then, from 0 to 1. */
 export const stop = (reading: number, at = 0.5) => ({ "data-reading": reading, "data-at": at });
@@ -59,6 +69,7 @@ export function Rail({ onAct }: { onAct: (act: RailAct) => void }) {
     };
     addEventListener("pointermove", aim, { passive: true });
     stage?.then((open) => {
+      if (!open) wake();
       if (gone || !open) return;
       open.window = pane.current!;
       hide = open.show(box.current!, async () => {
@@ -66,7 +77,10 @@ export function Rail({ onAct }: { onAct: (act: RailAct) => void }) {
         const { stops, row } = survey(box.current!.clientHeight);
         act.current = await Rail.make(stops, row);
         act.current.colour = wanted.current;
-        act.current.addEventListener("frame", () => setLive(true));
+        act.current.addEventListener("frame", () => {
+          setLive(true);
+          wake();
+        });
         watcher.observe(document.body);
         onAct(act.current);
         return act.current;
