@@ -141,7 +141,7 @@ export class Plume extends VesselEffect {
   private order = 0;
 
   constructor(vessel: Vessel, color: Color, seed = 1) {
-    const sheet = new PlaneGeometry(1, 1, 56, 68), haze = new PlaneGeometry(1, 1, 24, 16), { uv } = haze.attributes;
+    const sheet = new PlaneGeometry(1, 1, 40, 48), haze = new PlaneGeometry(1, 1, 24, 16), { uv } = haze.attributes;
     for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) + 2);
     const shape = new InstancedBufferGeometry().copy(mergeGeometries([sheet, haze]) as InstancedBufferGeometry);
     const drops = new InstancedBufferAttribute(new Float32Array(PLUMES * 4).fill(-LASTS * 2), 4), dyes = new InstancedBufferAttribute(new Float32Array(PLUMES * 4), 4);
