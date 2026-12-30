@@ -1,11 +1,11 @@
-// Fails when the ring on the pH curve does not stand above the knob of the scale. Needs a build.
+// Fails when the ring on the pH curve does not stand above the knob of the scale, or the keys do not move them. Needs a build.
 import { setTimeout as wait } from "node:timers/promises";
 import { preview } from "vite";
 import { openChrome } from "./chrome.mjs";
 
 const WIDTHS = [360, 390, 768, 1280, 1920];
-/** Keys, and how often to press them, that bring the scale to its end, near its middle and to its start. */
-const KEYS = [["End", 1], ["PageDown", 35], ["Home", 1]];
+/** Keys, how often to press them, and the mL where the scale has to stand then: its end, its middle and its start. */
+const KEYS = [["End", 1, 35], ["PageDown", 35, 17.5], ["Home", 1, 0]];
 /** How far apart they may be, in pixels. */
 const NEAR = 1;
 
@@ -14,10 +14,10 @@ let wrong = 0;
 for (const width of WIDTHS) {
   await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Page.navigate", { url: `${server.resolvedUrls.local[0]}#titration` });
-  const ready = '!!document.querySelector("[data-ring]")?.getBoundingClientRect().width && Object.keys(document.querySelector("#titration [role=slider]")).length > 0';
+  const ready = 'document.readyState === "complete" && !!document.querySelector("[data-ring]")?.getBoundingClientRect().width && Object.keys(document.querySelector("#titration [role=slider]")).length > 0';
   for (let i = 0; i < 150 && !(await run(ready)); i++) await wait(100);
   await run('document.querySelector("#titration [role=slider]").focus({ preventScroll: true })');
-  for (const [key, times] of KEYS) {
+  for (const [key, times, goal] of KEYS) {
     for (let i = 0; i < times; i++) {
       for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key });
       await wait(40);
@@ -28,9 +28,9 @@ for (const width of WIDTHS) {
       const middles = [document.querySelector("[data-ring]"), slider].map((one) => one.getBoundingClientRect()).map(({ left, width }) => left + width / 2);
       return [...middles, slider.getAttribute("aria-valuenow")];
     })()`);
-    const fine = Math.abs(ring - knob) <= NEAR;
+    const fine = Math.abs(ring - knob) <= NEAR && Math.abs(value - goal) < 0.01;
     if (!fine) wrong++;
-    console.log(`${fine ? "ok   " : "WRONG"} ${width} px wide at ${Number(value).toFixed(2)} mL: ring ${ring.toFixed(1)}, knob ${knob.toFixed(1)}`);
+    console.log(`${fine ? "ok   " : "WRONG"} ${width} px wide at ${Number(value).toFixed(2)} mL of ${goal}: ring ${ring.toFixed(1)}, knob ${knob.toFixed(1)}`);
   }
 }
 close();
