@@ -126,6 +126,10 @@
     overflow: hidden;
     border: 1px solid var(--line);
     border-radius: var(--corner-l);
+    /* The tap of the burette is wider than the tube and would look out beside a card. */
+    box-shadow: calc(-1 * var(--gutter)) 0 0 var(--page);
+
+    @variant lg { box-shadow: none; }
   }
 
   .window {
