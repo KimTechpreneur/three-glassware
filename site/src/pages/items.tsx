@@ -17,7 +17,7 @@ const COUNT = GROUPS.flatMap(({ pieces }) => pieces).length;
 /** Everything in the kit on one page, with a field to find a piece. */
 export function Items() {
   const [asked, setAsked] = useState(""), words = asked.toLowerCase().trim().split(/\s+/);
-  const groups = GROUPS.map((group) => ({ ...group, pieces: group.pieces.filter(({ name, title, line }) => words.every((word) => `${name} ${title} ${line} ${group.title}`.toLowerCase().includes(word))) }));
+  const groups = GROUPS.map((group) => ({ ...group, pieces: group.pieces.filter(({ name, title, line, words: others }) => words.every((word) => `${name} ${title} ${line} ${others} ${group.title}`.toLowerCase().includes(word))) }));
   const found = groups.flatMap(({ pieces }) => pieces).length;
   return (
     <>
