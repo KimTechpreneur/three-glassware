@@ -5,7 +5,7 @@ import { PER_ML, trace, ZERO, type Stop } from "@/stage/path.ts";
 const ML = PER_ML * 1000;
 const END = 50 * ML;
 const LINES = Array.from({ length: 51 }, (_, ml) => ml);
-const TUBE = `M-9 -42Q-6.7 -40 -6.7 -34V${END + 12}L-3 ${END + 34}V${END + 60}L-1.2 ${END + 106}H1.2L3 ${END + 60}V${END + 34}L6.7 ${END + 12}V-34Q6.7 -40 9 -42`;
+const TUBE = `M-9 -55Q-6.7 -53 -6.7 -47V${END + 12}L-3 ${END + 34}V${END + 60}L-1.2 ${END + 106}H1.2L3 ${END + 60}V${END + 34}L6.7 ${END + 12}V-47Q6.7 -53 9 -55`;
 
 /** The burette as a drawing, until the real one is there and in browsers without WebGL. It follows the page in the same way. */
 export function FlatRail({ find }: { find: (tall: number) => { stops: Stop[] } }) {
