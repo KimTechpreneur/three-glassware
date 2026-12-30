@@ -28,7 +28,7 @@ export function Items({ rail }: { rail: Rail | undefined }) {
     // The names go where the glass goes, and leave before it sinks.
     const follow = () => {
       const { style } = names.current!, { bench, pitch, here } = rail.row, { top } = row.current!.getBoundingClientRect();
-      style.opacity = here ? String(Math.max(0, 1 - 8 * (1 - here))) : "";
+      style.opacity = here ? String(Math.max(0, 1 - 40 * (1 - here))) : "";
       if (!here) return;
       style.setProperty("--step", `${pitch}px`);
       style.translate = `0 ${bench - top - parseFloat(getComputedStyle(names.current!).marginTop)}px`;

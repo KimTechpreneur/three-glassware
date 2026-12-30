@@ -10,7 +10,7 @@ import { Spring } from "./spring.ts";
 
 /** The other items of the kit, on one bench with the burette of the page. */
 export class LineUp {
-  private readonly items: { vessel: Vessel; foot: number; wide: number; small?: number }[] = [];
+  private readonly items: { vessel: Vessel; shade: Shade; foot: number; wide: number; small?: number }[] = [];
   private readonly bench = new Bench(1.9);
   private row: Row = { scale: 1, pitch: 0.11, both: true };
   /** Goes to 1 when all of them are made, so they come up together. */
@@ -29,10 +29,11 @@ export class LineUp {
       vessel.visible = false;
       vessel.volume = facts(name, size).full * 0.6;
       vessel.color.set(colour());
-      this.bench.add(new Shade(vessel));
+      const shade = new Shade(vessel);
+      this.bench.add(shade);
       scene.add(vessel);
       await compile();
-      this.items.push({ vessel, foot: BENCH - facts(name, size).low, ...places });
+      this.items.push({ vessel, shade, foot: BENCH - facts(name, size).low, ...places });
     }
     this.risen.goal = 1;
   }
@@ -55,9 +56,10 @@ export class LineUp {
     const { pitch, both } = this.row, sunk = Math.max(MathUtils.smoothstep(scale / this.row.scale, 1.03, 1.35), 1 - this.risen.value);
     this.here = 1 - sunk;
     this.bench.visible = this.here > 0;
-    for (const { vessel, foot, wide, small } of this.items) {
+    for (const { vessel, shade, foot, wide, small } of this.items) {
       const place = both ? wide : small;
       vessel.visible = !!place && this.here > 0;
+      shade.visible = vessel.visible && this.here > 0.9;
       if (place) vessel.position.set(place * pitch, foot - sunk * 0.9, 0);
     }
     return moving;
