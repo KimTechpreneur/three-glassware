@@ -67,6 +67,12 @@ test("liquid keeps a rounded floor as it is, and has a sharp one cut", () => {
   assert.equal(corners([[0, 0], [0.03, 0], [0.03, 0.08]]), 5);
 });
 
+test("liquid fills the lip of its glass, and stays round in glass without one", () => {
+  const lipOf = (vessel: OpenVessel) => vessel["liquid"]["uniforms"].uLip.value.toArray(), beaker = new Beaker(), { length, depth, halfWidth } = beaker["lip"]!;
+  assert.deepEqual(lipOf(beaker), [length, beaker["rim"][1] - depth, depth, halfWidth]);
+  assert.equal(lipOf(new ConicalFlask())[0], 0);
+});
+
 test("marks know the liquid behind them, and that an empty vessel has none", () => {
   const beaker = new Beaker(), { uPoint, uLiquid } = beaker["liquid"].surface;
   beaker.position.y = -1;

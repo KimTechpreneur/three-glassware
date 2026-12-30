@@ -1,7 +1,7 @@
 import { Group, Vector3, type Object3DEventMap } from "three";
 import { Splash } from "./splash.ts";
 import { Stream } from "./stream.ts";
-import type { Contents, Jet, Vessel } from "./vessel.ts";
+import { newJet, type Contents, type Vessel } from "./vessel.ts";
 import { dropVolume } from "./water.ts";
 
 /** Drops that follow each other faster than this, per second, run together into a stream. */
@@ -18,7 +18,6 @@ export interface PourEvents extends Object3DEventMap {
   drop: { volume: number };
 }
 
-const newJet = (): Jet => ({ crest: new Vector3(), lip: new Vector3(), velocity: new Vector3(), flat: 1, tip: 0, clings: false });
 const moved = new Vector3();
 
 /**

@@ -1,4 +1,5 @@
 import { Group, Mesh, Vector3, type Color, type ColorRepresentation, type Object3D, type Object3DEventMap } from "three";
+import type { Lip } from "./lip.ts";
 import { Liquid } from "./materials.ts";
 import { seeThroughMesh, turned } from "./shapes.ts";
 import { Slosh, STEEPEST } from "./slosh.ts";
@@ -8,6 +9,8 @@ import { levelOf, radiusAt, sine, surfaceArea, tiltLeft, volumeBelow, type Profi
 const GLASS_WALL = 0.0025;
 /** The least light that a colour lets through, the same as when it is drawn. Without it, no water could thin out a pure red. */
 const DARKEST = 0.002;
+/** How many points go round a stream. */
+export const SIDES = 20;
 
 export interface VesselEvents extends Object3DEventMap {
   /** The last of the liquid has left. */
@@ -33,8 +36,7 @@ export interface Contents {
 
 /** How liquid leaves a vessel right now, in world space. */
 export interface Jet {
-  /** Where it leaves the liquid inside, and where it leaves the glass. */
-  crest: Vector3;
+  /** Where it leaves the glass. */
   lip: Vector3;
   velocity: Vector3;
   /** How many times wider than thick it is at the lip. */
@@ -43,7 +45,14 @@ export interface Jet {
   tip: number;
   /** Whether a hanging drop stays when the flow stops. */
   clings: boolean;
+  /** How high liquid stands in a mouth that it only partly fills, in metres, and the outline of the wet part from one end of the surface round to the other and back. */
+  head: number;
+  wet: Vector3[];
 }
+
+export const newJet = (): Jet => ({
+  lip: new Vector3(), velocity: new Vector3(), flat: 1, tip: 0, clings: false, head: 0, wet: Array.from({ length: SIDES }, () => new Vector3()),
+});
 
 /** Light through two liquids that share a vessel, when `share` of it is the second. */
 const through = (one: number, other: number, share: number) =>
@@ -73,10 +82,11 @@ export abstract class Vessel extends Group<VesselEvents> {
   private seen?: number;
   private cover?: Object3D;
 
-  constructor(inside: Profile) {
+  /** Give it the lip of the glass, whose rim is at height `rim`, if liquid can stand in it. */
+  constructor(inside: Profile, lip?: Lip, rim = 0) {
     super();
     this.inside = inside;
-    this.liquid = new Liquid();
+    this.liquid = new Liquid(lip, rim);
     const top = inside[inside.length - 1][1];
     this.capacity = volumeBelow(inside, top);
     this.middle = new Vector3(0, top / 2, 0);
@@ -224,9 +234,8 @@ export abstract class Vessel extends Group<VesselEvents> {
 
   /** Fills in how liquid runs over the rim of a full vessel. */
   overflow(jet: Jet) {
-    this.lowest(jet.crest, this.mouth);
-    jet.lip.copy(jet.crest);
-    jet.velocity.subVectors(jet.crest, this.getMouth(spot)).setLength(0.1 * this.pose.unit);
+    this.lowest(jet.lip, this.mouth);
+    jet.velocity.subVectors(jet.lip, this.getMouth(spot)).setLength(0.1 * this.pose.unit);
     jet.flat = 3;
   }
 

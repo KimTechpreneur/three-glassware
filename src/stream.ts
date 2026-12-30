@@ -1,13 +1,12 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, InstancedMesh, Mesh, SphereGeometry, Vector3 } from "three";
 import { Liquid } from "./materials.ts";
-import type { Jet, Vessel } from "./vessel.ts";
+import { SIDES, type Jet, type Vessel } from "./vessel.ts";
 import { GRAVITY, TENSION, ballRadius } from "./water.ts";
 
 /** Seconds between the slices of a stream, and the most slices in the air at once. */
 const STEP = 1 / 60;
 const SLICES = 64;
 const RINGS = 2 * SLICES + 32;
-const SIDES = 12;
 const BEADS = 96;
 /** Rings that draw a hanging drop, and that close the head of a stream. */
 const HANGING = 16;
@@ -58,7 +57,7 @@ type Bend = ReturnType<typeof newBend>;
 /** Hears of everything that arrives below. `speed` is in m/s. */
 type Landed = (volume: number, whole: boolean, caught: boolean, at: Vector3, speed: number) => void;
 
-const at = new Vector3(), way = new Vector3(), across = new Vector3(), mouth = new Vector3(), foot = new Vector3(), lean = new Vector3();
+const at = new Vector3(), way = new Vector3(), across = new Vector3(), mouth = new Vector3(), foot = new Vector3(), lean = new Vector3(), edge = new Vector3();
 
 const smooth = (from: number, to: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
@@ -96,8 +95,8 @@ export class Stream extends Group {
   private unit = 1;
   /** Level and square to the flow, so that all rings line up. */
   private readonly side = new Vector3(0, 0, 1);
-  /** The plane of the mouth that a stream leaves, by a point on it and the way out. The slant of the cut there fades over a length. */
-  private readonly cut = { at: new Vector3(), out: new Vector3(), slant: 0, length: 1 };
+  /** The outline of the mouth that a stream leaves, and where in there it starts. Over a length it draws together. */
+  private readonly gate = { at: new Vector3(), wet: [] as Vector3[], length: 0 };
   private readonly landed: Landed;
 
   constructor(landed: Landed) {
@@ -252,14 +251,12 @@ export class Stream extends Group {
 
   private slice(i: number) { return this.slices[(this.first + i) % SLICES]; }
 
-  /** A stream lies on the lip, so its middle is half its thickness above it. */
-  private lift({ crest, lip, velocity, flat }: Jet) {
-    const { side, cut: { at: edge, out } } = this, speed = velocity.length(), level = way.copy(velocity).setY(0).length();
+  /** A stream lies on a rim, so its middle is half its thickness above it. */
+  private lift({ lip, velocity, flat, head }: Jet) {
+    const { side } = this, speed = velocity.length(), level = way.copy(velocity).setY(0).length();
     if (level > 0.01 * speed) side.set(velocity.z, 0, -velocity.x).normalize();
-    out.subVectors(lip, edge.copy(crest)).cross(side).normalize();
-    if (!out.lengthSq()) return;
     way.crossVectors(velocity, side);
-    lip.addScaledVector(way, (Math.min(this.thread(this.flow, speed) / Math.sqrt(flat), this.room(velocity)) * this.unit) / speed);
+    if (speed && (head || flat > 1)) lip.addScaledVector(way, (Math.min(this.thread(this.flow, speed) / Math.sqrt(flat), this.room(velocity)) * this.unit) / speed);
   }
 
   /** Cuts the next slice off a running stream. It took `took` seconds to leave, `age` seconds ago. */
@@ -381,20 +378,19 @@ export class Stream extends Group {
     this.bead(at, radius, 1 + 0.25 * Math.exp(-age / ROUNDING) * Math.cos(wobble * age));
   }
 
-  /** Begins the path of a running stream. It is falling already, so its fall is followed back to the plane of the mouth. */
-  private leave({ lip, velocity, flat }: Jet) {
-    const { cut, unit } = this, { out } = cut, pull = GRAVITY * unit, off = way.subVectors(lip, cut.at).dot(out), pace = velocity.dot(out);
-    const age = off > 0 ? Math.max(velocity.y / pull, (-2 * off) / (pace + Math.sqrt(Math.max(0, pace * pace + 2 * pull * out.y * off)))) : 0;
-    this.fly({ from: lip, velocity, start: 0 }, age);
-    // It spreads across the mouth.
-    const thread = this.thread(this.flow, way.length()), wide = Math.sqrt(flat) * (age ? 1.3 : 1);
-    this.bend(age, thread * wide, thread / wide);
-    cut.at.copy(at);
-    // What runs up over a lip never passes that plane, so it starts square.
-    const through = way.dot(out);
-    cut.slant = through > 0 ? across.crossVectors(this.side, way).dot(out) / Math.max(0.3 * way.length(), through) : 0;
-    // Any shorter, and the lower side would fold back.
-    cut.length = 3 * Math.abs(cut.slant) * (thread / wide) * unit;
+  /** Begins the path of a running stream, in the wet part of the mouth or else at the lip. */
+  private leave({ lip, velocity, flat, head, wet }: Jet) {
+    const { gate, unit } = this, speed = velocity.length(), thread = this.thread(this.flow, speed), spread = Math.sqrt(flat);
+    at.copy(lip);
+    way.copy(velocity);
+    if (head) {
+      const low = wet[SIDES / 4], high = wet[(3 * SIDES) / 4];
+      gate.at.copy(at.lerpVectors(low, high, Math.min(0.5, ((thread / spread) * unit) / high.distanceTo(low))));
+      gate.wet = wet;
+      gate.length = 3 * thread * unit;
+      way.subVectors(lip, at).setLength(speed);
+    }
+    this.bend(-at.distanceTo(lip) / speed, thread * spread, thread / spread);
   }
 
   /** Leads the path on to a slice, which is in `at`. */
@@ -437,13 +433,12 @@ export class Stream extends Group {
       at.copy(end.at).addScaledVector(way, Math.sin(turn) * end.wide * this.unit);
       this.ring(end.wide * Math.cos(turn), end.thick * Math.cos(turn), Math.sin(turn));
     }
-    this.bends = 0;
-    this.cut.slant = 0;
+    this.bends = this.gate.length = 0;
   }
 
   /** Draws the thread between two bends, and the drops that it turns into where it breaks. */
   private drawTo(from: Bend, to: Bend) {
-    const { slice, age } = from, took = to.age - age, turn = Math.max(1e-6, from.way.angleTo(to.way)), parts = Math.max(2, Math.ceil(turn / TURN));
+    const { gate } = this, { slice, age } = from, took = to.age - age, turn = Math.max(1e-6, from.way.angleTo(to.way)), join = from.at.distanceTo(gate.at) < gate.length ? 12 * from.at.distanceTo(to.at) / gate.length : 0, parts = Math.max(2, Math.ceil(turn / TURN), Math.ceil(join));
     if (slice && to.age > BREAKING * slice.breaks) {
       const size = ballRadius(slice.flow / slice.beat);
       for (let n = Math.floor(slice.count), share; (share = (slice.count - n) / (slice.beat * took)) < 1; n--) {
@@ -474,15 +469,18 @@ export class Stream extends Group {
   /** Adds a ring round `at`, square to `way`, `wide` and `thick` metres from its middle. `lean` tips its normals along `way`. */
   private ring(wide: number, thick: number, lean: number) {
     if (this.rings === RINGS) return;
-    const { side, unit, cut } = this, points = this.points.array, normals = this.normals.array, flat = Math.sqrt(1 - lean * lean);
+    const { side, unit, gate } = this, points = this.points.array, normals = this.normals.array, flat = Math.sqrt(1 - lean * lean);
     way.normalize();
     across.crossVectors(side, way).normalize();
-    const slip = cut.slant && cut.slant * Math.max(0, 1 - at.distanceTo(cut.at) / cut.length);
+    const near = gate.length && smooth(0, 1, 1 - at.distanceTo(gate.at) / gate.length), far = (1 - near) * unit;
+    edge.set(0, 0, 0);
     for (let i = 0, to = this.rings++ * SIDES * 3; i < SIDES; i++, to += 3) {
-      const a = COS[i] * wide * unit, b = SIN[i] * thick * unit;
-      points[to] = at.x + side.x * a + (across.x - way.x * slip) * b;
-      points[to + 1] = at.y + side.y * a + (across.y - way.y * slip) * b;
-      points[to + 2] = at.z + side.z * a + (across.z - way.z * slip) * b;
+      // It narrows sooner than it sinks.
+      if (near) edge.subVectors(gate.wet[i], gate.at).multiplyScalar(near);
+      const a = COS[i] * wide * far + edge.dot(side) * (near - 1), b = SIN[i] * thick * far;
+      points[to] = at.x + side.x * a + across.x * b + edge.x;
+      points[to + 1] = at.y + side.y * a + across.y * b + edge.y;
+      points[to + 2] = at.z + side.z * a + across.z * b + edge.z;
       const u = COS[i] * (thick || 1), v = SIN[i] * (wide || 1), k = flat / Math.sqrt(u * u + v * v);
       normals[to] = (side.x * u + across.x * v) * k + way.x * lean;
       normals[to + 1] = (side.y * u + across.y * v) * k + way.y * lean;

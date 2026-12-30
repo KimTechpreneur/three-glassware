@@ -1,4 +1,5 @@
 import { Vector3 } from "three";
+import { gather, pull, type Lip } from "./lip.ts";
 import { GLASS } from "./materials.ts";
 import { glass, reshaped, seeThroughMesh } from "./shapes.ts";
 import { Vessel, type Jet } from "./vessel.ts";
@@ -14,8 +15,10 @@ const WEIR = 0.6 * (Math.PI / 8) * Math.sqrt(2 * GRAVITY);
 /** Air that comes in through a full mouth rises at this share of √(gd), and liquid can leave no faster. */
 const GLUG = 0.35;
 
-/** A pouring lip along -x: how far it sticks out, how far below the rim it starts, and half its width in radians. */
-export interface Lip { length: number; depth: number; halfWidth: number }
+export type { Lip };
+
+/** The highest point of the glass. */
+const rimOf = (wall: Profile) => wall.reduce((highest, point) => (point[1] > highest[1] ? point : highest));
 
 /**
  * A round vessel that pours over its rim when it is tipped far enough for what it holds.
@@ -27,9 +30,9 @@ export class OpenVessel extends Vessel {
   private readonly rim: Profile[number];
 
   constructor(inside: Profile, wall: Profile, lip?: Lip) {
-    super(inside);
+    super(inside, lip, rimOf(wall)[1]);
     this.wall = wall;
-    this.rim = wall.reduce((highest, point) => (point[1] > highest[1] ? point : highest));
+    this.rim = rimOf(wall);
     this.lip = lip;
     this.build(this.blow());
   }
@@ -42,7 +45,7 @@ export class OpenVessel extends Vessel {
   }
 
   /** The lowest point of the rim. */
-  get outlet() { return this.lipAt(new Vector3()); }
+  get outlet() { return this.lowest(new Vector3(), this.rim); }
 
   // The flow goes with the square of what stands above the rim, and this is the exact sum of that over the time.
   override drain(seconds: number) {
@@ -52,20 +55,21 @@ export class OpenVessel extends Vessel {
   }
 
   override aim(jet: Jet) {
-    const { up, unit } = this.stance(), e = this.matrixWorld.elements, speed = Math.sqrt((GRAVITY * Math.max(0, this.head)) / 2);
-    this.lipAt(jet.lip);
-    this.lowest(jet.crest, this.mouth);
+    const { up, unit } = this.stance(), e = this.matrixWorld.elements, head = Math.max(0, this.head), speed = Math.sqrt((GRAVITY * head) / 2);
+    this.lowest(jet.lip, this.rim);
     // Level over the rim at the speed of a full weir, or straight out of a mouth that points down, and faster for each step down the lip.
     jet.velocity.set(e[4], Math.min(0, e[5]), e[6]).multiplyScalar(speed);
-    if (unit) jet.velocity.y -= Math.sqrt(2 * GRAVITY * Math.max(0, (jet.crest.y - jet.lip.y) / unit)) * unit;
+    if (unit) jet.velocity.y -= Math.sqrt(2 * GRAVITY * Math.max(0, (this.brim - jet.lip.y) / unit)) * unit;
     jet.flat = up > 0 ? 2.5 : 1;
     jet.tip = LIP_TIP;
-    jet.clings = this.head > 0;
+    jet.clings = head > 0;
+    jet.head = head;
+    this.wet(jet.wet, head / sine(up));
   }
 
   override overflow(jet: Jet) {
     super.overflow(jet);
-    this.lipAt(jet.lip);
+    this.lowest(jet.lip, this.rim);
   }
 
   /** Tips it over its lip to `angle` radians, with the outlet held at the world point `at`. */
@@ -93,28 +97,33 @@ export class OpenVessel extends Vessel {
     return cm3 > 1e-9 ? cm3 : 0;
   }
 
-  /** World position of the lowest point of the rim, lip and all. */
-  private lipAt(target: Vector3) {
-    const angle = this.downhill(), [radius, height] = this.rim, out = radius + this.reach(angle);
-    return target.set(out * Math.cos(angle), height, out * Math.sin(angle)).applyMatrix4(this.matrixWorld);
+  /** World position of a point on a hoop round the axis, lip and all. */
+  private around(target: Vector3, [radius, height]: Profile[number], angle: number) {
+    const { lip, rim } = this;
+    target.set(radius * Math.cos(angle), height, radius * Math.sin(angle));
+    if (lip) target.x -= pull(lip, rim[1], target);
+    return target.applyMatrix4(this.matrixWorld);
   }
 
-  /** How far the lip pulls the rim out in a direction. */
-  private reach(angle: number) {
-    if (!this.lip) return 0;
-    const off = Math.PI - Math.abs(angle);
-    return off < this.lip.halfWidth ? this.lip.length * Math.cos((off / this.lip.halfWidth) * (Math.PI / 2)) ** 2 : 0;
+  protected override lowest(target: Vector3, hoop: Profile[number]) { return this.around(target, hoop, this.downhill()); }
+
+  /** Fills in the outline of the part of the mouth that is up to `dip` metres from its lowest point. */
+  private wet(outline: Vector3[], dip: number) {
+    const { mouth } = this, foot = this.downhill(), most = Math.acos(Math.max(-1, 1 - dip / mouth[0])), half = outline.length / 2;
+    outline.forEach((point, i) => {
+      const share = 1 - (2 * i) / half;
+      // Points are close together at the foot, where a lip bends most. Those of the other half go back along the surface.
+      if (i <= half) this.around(point, mouth, foot - most * share * Math.abs(share));
+      else point.lerpVectors(outline[0], outline[half], (1 - Math.cos((Math.PI * i) / half)) / 2);
+    });
   }
 
   private blow() {
     const { lip, rim, wall } = this;
     if (!lip) return glass(wall);
-    const start = rim[1] - lip.depth;
     return seeThroughMesh(reshaped(wall, (point) => {
-      // More of the sides go to the lip, which bends most.
-      const off = Math.atan2(point.z, -point.x), near = off - 0.6 * Math.sin(off), radius = Math.hypot(point.x, point.z);
-      const pull = this.reach(Math.PI - Math.abs(near)) * Math.max(0, (point.y - start) / lip.depth) ** 2;
-      point.set(-radius * Math.cos(near) - pull, point.y, radius * Math.sin(near));
+      gather(point);
+      point.x -= pull(lip, rim[1], point);
     }, lip), GLASS);
   }
 }
