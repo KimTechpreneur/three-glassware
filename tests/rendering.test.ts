@@ -70,7 +70,7 @@ test("liquid keeps a rounded floor as it is, and has a sharp one cut", () => {
 
 test("liquid fills the lip of its glass, and stays round in glass without one", () => {
   const lipOf = (vessel: OpenVessel) => vessel["liquid"]["uniforms"].uLip.value.toArray(), beaker = new Beaker(), { length, depth, halfWidth } = beaker["lip"]!;
-  assert.deepEqual(lipOf(beaker), [length, beaker["rim"][1] - depth, depth, halfWidth]);
+  assert.deepEqual(lipOf(beaker), [length, beaker["rim"][1] - depth, depth, 1 - Math.cos(halfWidth)]);
   assert.equal(lipOf(new ConicalFlask())[0], 0);
 });
 
@@ -87,7 +87,7 @@ test("the lowest point of a curved surface is at the level, and the edge stays i
     vessel["settle"]();
     const { uPoint, uCurve } = vessel["liquid"]["uniforms"];
     near(uPoint.value.y, vessel.level, 1e-9);
-    return uCurve.value.x;
+    return uCurve.value.z;
   };
   assert.ok(surface(new Burette(), 30) > 0.003);
   assert.ok(surface(new TestTube(), 10) > 0.003);

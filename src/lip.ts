@@ -11,6 +11,7 @@ export function gather(point: Vector3) {
 
 /** How far the lip of glass with its rim at height `top` pulls a point out. */
 export function pull({ length, depth, halfWidth }: Lip, top: number, { x, y, z }: Vector3) {
-  const off = Math.min(1, Math.abs(Math.atan2(z, -x)) / halfWidth), up = Math.max(0, (y - top) / depth + 1);
-  return length * up * up * Math.cos((off * Math.PI) / 2) ** 2;
+  const aside = Math.min(1, (1 + x / (Math.hypot(x, z) || 1)) / (1 - Math.cos(halfWidth))), up = Math.max(0, (y - top) / depth + 1);
+  // Close to a cosine from the middle to the sides, but quicker to work out in a shader.
+  return length * up * up * (1 - aside) ** 2 * (1 - 0.42 * aside);
 }
