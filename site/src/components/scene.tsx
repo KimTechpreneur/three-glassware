@@ -1,5 +1,6 @@
 import { lazy, Suspense, useContext, useEffect, useRef, useState, type ComponentType } from "react";
 import type { SceneName } from "@/content/scenes.ts";
+import { useStayed } from "@/lib/use-stayed.ts";
 import { cn } from "@/lib/utils.ts";
 import { StageContext } from "@/stage/open-stage.ts";
 import { Still } from "./still.tsx";
@@ -12,23 +13,11 @@ const PARTS: Record<SceneName, ComponentType<{ className?: string }>> = {
   "glassware-shelf": lazy(async () => ({ default: (await import("../../../registry/glassware-shelf.tsx")).GlasswareShelf })),
 };
 
-/** A ready scene. It brings a canvas of its own, so it is there while it is near the screen and gone after that. */
+/** A ready scene. It brings a canvas of its own, so it stays a picture until somebody looks at it. */
 export function Scene({ name, className }: { name: SceneName; className?: string }) {
-  const box = useRef<HTMLDivElement>(null), stage = useContext(StageContext), [near, setNear] = useState(false), Part = PARTS[name];
-
-  useEffect(() => {
-    let watch: IntersectionObserver | undefined, gone = false;
-    stage?.then((open) => {
-      if (!open || gone) return;
-      watch = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { rootMargin: "20%" });
-      watch.observe(box.current!);
-    });
-    return () => {
-      gone = true;
-      watch?.disconnect();
-    };
-  }, [stage]);
+  const box = useRef<HTMLDivElement>(null), stage = useContext(StageContext), [able, setAble] = useState(false), live = useStayed(box, able), Part = PARTS[name];
+  useEffect(() => void stage?.then((open) => setAble(!!open)), [stage]);
 
   const still = <Still name={name} />;
-  return <div ref={box} data-still={name} data-live={near ? "" : undefined} className={cn("relative overflow-clip bg-page", className)}>{near ? <Suspense fallback={still}><Part className="h-full" /></Suspense> : still}</div>;
+  return <div ref={box} data-still={name} data-live={live ? "" : undefined} className={cn("relative overflow-clip bg-page", className)}>{live ? <Suspense fallback={still}><Part className="h-full" /></Suspense> : still}</div>;
 }

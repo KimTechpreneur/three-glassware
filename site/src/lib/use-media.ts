@@ -6,7 +6,8 @@ export const BESIDE = "(min-width: 62.5rem) or ((min-width: 43.75rem) and (max-h
 export const WIDE = "(min-width: 43.75rem)";
 const CALM = "(prefers-reduced-motion: reduce)";
 
-function useMedia(query: string) {
+/** Whether a media query is true. It says no while the page is made. */
+export function useMedia(query: string) {
   const watch = (changed: () => void) => {
     const media = matchMedia(query);
     media.addEventListener("change", changed);
