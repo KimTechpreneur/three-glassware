@@ -46,7 +46,12 @@ jobs:
       # Build first, so this job checks the published files against the oldest Three.js we support.
       - run: npm run build
       - run: npm install --no-save --ignore-scripts three@0.160.0 @types/three@0.160.0
+      # The guides use newer parts of Three.js, and say so.
+      - run: rm tests/docs.test.ts
       - run: npm test
+        env:
+          # Without this, React Three Fiber and the kit each load a Three.js of their own.
+          NODE_OPTIONS: --conditions=import
       - run: npm run test:property
       - run: npx tsc -p checks
 
