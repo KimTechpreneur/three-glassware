@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { GUIDES } from "@/content/guides.ts";
 import { fillOf, useLiquid, useTheme } from "@/lib/look.ts";
 import { useBeside, useCalm } from "@/lib/use-media.ts";
@@ -9,10 +9,10 @@ import react from "@/snippets/pouring-react.tsx?snippet";
 import type { Dripping } from "@/stage/acts/dripping.ts";
 import type { Pouring } from "@/stage/acts/pouring.ts";
 import { CodePanel } from "./code-panel.tsx";
-import { GuideLinks } from "./guide-links.tsx";
 import { LiquidPicker } from "./liquid-picker.tsx";
 import { LiveNumber } from "./live-number.tsx";
 import { NoGlass } from "./no-glass.tsx";
+import { Answer } from "./ui/accordion.tsx";
 import { Button } from "./ui/button.tsx";
 import { Figure } from "./ui/figure.tsx";
 import { ScaleSlider } from "./ui/scale-slider.tsx";
@@ -28,7 +28,7 @@ const degrees = (value: number) => `${value}°`;
 /** Pour, drip or let go: a bench to try each way the liquid moves. `children` are the words above the controls. */
 export function Playground({ children }: { children?: ReactNode }) {
   const [kind, setKind] = useState<Kind>("beaker");
-  const intro = <>{children}<Segmented label="Glass" choices={BENCHES} value={kind} onChange={setKind} /></>;
+  const intro = <>{children}<Segmented label="Glass" choices={BENCHES} value={kind} onChange={setKind} className="in-data-flat:hidden" /></>;
   return kind === "beaker" ? <PourBench intro={intro} /> : <DripBench key={kind} kind={kind} intro={intro} />;
 }
 
@@ -39,7 +39,10 @@ const Bench = ({ intro, stage, controls, code }: { intro: ReactNode; stage: Reac
     <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
       <div data-crop={useBeside() ? undefined : ""} className="relative h-95 rounded-l border border-line md:h-120 lg:sticky lg:top-16 lg:h-[calc(100svh-4rem)] lg:border-0">{stage}</div>
     </div>
-    <div className="past grid min-w-0 content-start gap-7">{controls}</div>
+    <div className="past min-w-0">
+      <div className="grid gap-7 in-data-flat:hidden">{controls}</div>
+      <NoGlass />
+    </div>
     {code}
   </div>
 );
@@ -57,14 +60,21 @@ function PourBench({ intro }: { intro: ReactNode }) {
     act?.hold(false);
     act?.fill();
   };
+  const tag = useRef<HTMLParagraphElement>(null);
   useLiquidColour(act);
+  useEffect(() => {
+    if (!act) return;
+    const follow = () => { tag.current!.style.translate = `${act.above.x}px ${act.above.y}px`; };
+    act.addEventListener("frame", follow);
+    return () => act.removeEventListener("frame", follow);
+  }, [act]);
   return (
     <Bench
       intro={intro}
       stage={<>
         <View act={pour} hands onAct={setAct} still="pouring" label="A beaker and a conical flask." className="absolute inset-0 rounded-[inherit] lg:right-[min(-1*var(--gutter),50rem-50vw-var(--gutter))]" />
         {/* Screen readers hear it from the glass itself. */}
-        <p aria-hidden className="pointer-events-none absolute top-4 left-4 font-medium lg:top-8">{hint}</p>
+        <p ref={tag} aria-hidden className="pointer-events-none absolute top-0 left-0 font-medium whitespace-nowrap"><span className="absolute bottom-0 -translate-x-1/2">{hint}</span></p>
       </>}
       controls={<>
         <ScaleSlider
@@ -83,18 +93,15 @@ function PourBench({ intro }: { intro: ReactNode }) {
         {calm && !asked && <p className="text-soft">Motion is off. Press play to see it pour.</p>}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <Button kind="line" size="s" onClick={play}>{calm && !asked ? "Play" : "Fill it again"}</Button>
-          <GuideLinks guides={[GUIDES.dragging]} />
+          <a href={GUIDES.dragging.href} className="py-1 text-small font-medium underline decoration-line underline-offset-4 hover:decoration-ink">Read how picking up works</a>
         </div>
-        <NoGlass />
       </>}
       code={
-        <div className="min-w-0 lg:pt-32 lg:pb-32">
-          <div className="past">
-            <h3 className="text-number font-semibold">The scene you made</h3>
-            <p className="mt-3 max-w-[27.5rem] text-soft">These are your numbers. Copy the code into a scene that has an environment, because glass needs something to reflect.</p>
-          </div>
-          <CodePanel className="mt-6" tabs={{ "Three.js": pouring, React: react }} values={{ VOLUME: String(volume), TILT: (tilt / DEGREES).toFixed(2), COLOUR: colour, LEFT: left, HIGH: high }} />
-          <p className="past mt-5"><a href={GUIDES.start.href} className="font-medium underline decoration-line underline-offset-4 hover:decoration-ink">New to Three.js? Start with a whole page to copy</a></p>
+        <div className="past min-w-0">
+          <Answer question="The code of this scene, with your numbers">
+            <p>Copy it into a scene that has an environment, because glass needs something to reflect. New to Three.js? <a href={GUIDES.start.href} className="font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink">Start with a whole page</a>.</p>
+            <CodePanel className="mt-5" tabs={{ "Three.js": pouring, React: react }} values={{ VOLUME: String(volume), TILT: (tilt / DEGREES).toFixed(2), COLOUR: colour, LEFT: left, HIGH: high }} />
+          </Answer>
         </div>
       }
     />

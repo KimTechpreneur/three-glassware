@@ -14,6 +14,8 @@ const STEADY = 13;
 const BESIDE = new Vector3(0.096, 0, 0);
 const LIP = new Vector3(0.012, 0.16, 0);
 const UP = new Vector3(0, 1, 0);
+/** The outline of the beaker from the front, in metres. */
+const CORNERS = [-0.035, 0.035].flatMap((x) => [0, 0.095].map((y) => new Vector3(x, y, 0)));
 /** Middle of the picture, and how far from it a beaker can still be seen, in metres. */
 const MIDDLE = 0.04;
 const SEEN = 0.1;
@@ -61,11 +63,16 @@ export class Pouring extends Act {
     }, true);
     this.hands = new Hands(this.camera, canvas, [beaker, flask]);
     this.hands.update(0);
-    // A pour that nobody asked for is not worth hearing.
-    const speech = view.querySelector("[aria-live]")!;
-    speech.setAttribute("aria-live", "off");
+    // Nobody hears of it before they touch it.
+    const speech = view.querySelector<HTMLElement>("[aria-live]")!;
+    speech.hidden = true;
+    for (const touch of ["pointerdown", "focusin"]) {
+      view.addEventListener(touch, () => {
+        speech.textContent = "";
+        speech.hidden = false;
+      }, { once: true });
+    }
     this.hands.addEventListener("grab", () => {
-      speech.setAttribute("aria-live", "polite");
       this.by = "hand";
       this.hand = "held";
     });
@@ -109,6 +116,15 @@ export class Pouring extends Act {
   get missed() { return [...this.pours].reduce((sum, { spilled }) => sum + spilled, 0); }
 
   get hint() { return HINTS[this.hand][this.hands.focused ? 1 : 0]; }
+
+  /** The place for words over the beaker, in pixels from the corner of the view. */
+  above = { x: 0, y: 0 };
+  override frame(width: number, height: number) {
+    super.frame(width, height);
+    const corners = CORNERS.map((corner) => this.beaker.localToWorld(corner.clone()).project(this.camera));
+    const middle = (Math.min(...corners.map(({ x }) => x)) + Math.max(...corners.map(({ x }) => x))) / 2, top = Math.max(...corners.map(({ y }) => y));
+    this.above = { x: (0.5 + middle / 2) * width, y: Math.max(28, (0.5 - top / 2) * height - 14) };
+  }
 
   /** Starts again with a full beaker and an empty flask. They stay where a hand has put them. */
   fill() {
