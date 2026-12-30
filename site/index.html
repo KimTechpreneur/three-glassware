@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e9edec">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c1413">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="preload" href="/node_modules/@fontsource-variable/national-park/files/national-park-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/node_modules/@fontsource-variable/sometype-mono/files/sometype-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <script>
+      {
+        const { dataset } = document.documentElement, { theme, liquid, room } = localStorage;
+        dataset.theme = theme ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        dataset.liquid = liquid ?? "pink";
+        dataset.room = room ?? "studio";
+      }
+    </script>
+    <!--head-->
+  </head>
+  <body>
+    <div id="root"><!--page--></div>
+    <script type="module" src="/src/entry-client.tsx"></script>
+  </body>
+</html>

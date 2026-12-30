@@ -1,0 +1,94 @@
+/* The one place for colour, type, space, corners and motion. The two themes are the two ways to photograph glass. */
+
+@property --liquid {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #e2156f;
+}
+
+/* The colour behind the glass in a view. Registered, so scripts read a plain colour. */
+@property --stage {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #0c1413;
+}
+
+/* Colours that the ready scenes read by script, so they are registered too. */
+@property --primary { syntax: "<color>"; inherits: true; initial-value: #d3126b; }
+@property --chart-1 { syntax: "<color>"; inherits: true; initial-value: #d3126b; }
+@property --chart-2 { syntax: "<color>"; inherits: true; initial-value: #0a6fb8; }
+@property --chart-3 { syntax: "<color>"; inherits: true; initial-value: #e2560a; }
+@property --chart-4 { syntax: "<color>"; inherits: true; initial-value: #1f7a4d; }
+@property --muted { syntax: "<color>"; inherits: true; initial-value: #25322f; }
+
+:root {
+  --page: light-dark(#e9edec, #0c1413);
+  --raised: light-dark(#f3f6f5, #131d1b);
+  --ink: light-dark(#0f1f1c, #eaf0ee);
+  --soft: light-dark(#4b5c58, #9db0ab);
+  --line: light-dark(#c9d1cf, #25322f);
+
+  --fill: light-dark(#d3126b, #e2156f);
+  --liquid-text: light-dark(#b80f5c, #ff6ba6);
+
+  /* Code stays quiet, so that the numbers a visitor changes stand out. */
+  --code-foreground: var(--ink);
+  --code-background: transparent;
+  --code-token-comment: var(--soft);
+  --code-token-keyword: var(--soft);
+  --code-token-string: var(--ink);
+  --code-token-string-expression: var(--ink);
+  --code-token-constant: var(--ink);
+  --code-token-function: var(--ink);
+  --code-token-parameter: var(--ink);
+  --code-token-punctuation: var(--soft);
+  --code-token-link: var(--ink);
+
+  --size-ending: min(clamp(4.25rem, 2rem + 9.5vw, 10.25rem), 20svh);
+  --size-display: clamp(2.375rem, 1.78rem + 3.6vw, 4.75rem);
+  --size-item: clamp(2.625rem, 2.2rem + 1.7vw, 3.75rem);
+  --size-title: clamp(2.0625rem, 1.64rem + 1.79vw, 3.25rem);
+  --size-heading: 1.25rem;
+  --size-number: clamp(1.5rem, 1.28rem + 0.94vw, 2.125rem);
+  --size-lead: clamp(1.0625rem, 1rem + 0.28vw, 1.25rem);
+  --size-body: clamp(1.0625rem, 1.04rem + 0.1vw, 1.125rem);
+  --size-small: 1rem;
+  --size-code: clamp(0.8125rem, 0.75rem + 0.27vw, 0.9375rem);
+
+  --gutter: 1.25rem;
+  --section: 7.5rem;
+
+  --corner-s: 4px;
+  --corner-m: 6px;
+  --corner-l: 12px;
+
+  --glide: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --quick: 160ms;
+  --calm: 240ms;
+}
+
+[data-liquid="blue"] { --fill: #0a6fb8; --liquid-text: light-dark(#075a96, #6db8f0); }
+[data-liquid="orange"] { --fill: #e2560a; --liquid-text: light-dark(#a83c00, #ff9a5c); }
+[data-liquid="green"] { --fill: #1f7a4d; --liquid-text: light-dark(#17633d, #6cc79a); }
+[data-liquid="water"] { --fill: light-dark(#a9b8c4, #f4f7fc); --liquid-text: var(--ink); }
+
+[data-theme="light"] { color-scheme: light; --in-light: block; --in-dark: none; }
+[data-theme="dark"] { color-scheme: dark; --in-light: none; --in-dark: block; }
+
+/* Registered colours are worked out where they are set, so each theme on the page needs its own. */
+[data-theme] {
+  --stage: var(--page);
+  --liquid: var(--fill);
+  --primary: var(--fill);
+  --muted: var(--line);
+  transition: --liquid 600ms var(--glide);
+}
+
+@media (min-width: 43.75rem) { :root { --gutter: 2rem; } }
+@media (min-width: 62.5rem) { :root { --gutter: 4rem; } }
+/* The longest line of the first heading fits beside the burette. */
+:root { @variant lg { --size-display: clamp(2rem, 8vw - 1.75rem, 6rem); } }
+@media (prefers-reduced-motion: reduce) {
+  :root { --quick: 0ms; --calm: 0ms; }
+  [data-theme] { transition: none; }
+}

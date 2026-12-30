@@ -1,0 +1,91 @@
+import { useContext, useEffect, useRef, useState } from "react";
+import { fillOf, useLiquid, useTheme } from "@/lib/look.ts";
+import type { Rail as RailAct } from "@/stage/acts/rail.ts";
+import { StageContext } from "@/stage/open-stage.ts";
+import { BENCH, ZERO, type Row, type Stop } from "@/stage/path.ts";
+import { BESIDE } from "@/lib/use-media.ts";
+import { FirstStill } from "./first-still.tsx";
+import { FlatRail } from "./flat-rail.tsx";
+
+/** Attributes for a section: what the burette reads when the section fills the screen, and how far down the surface sits then, from 0 to 1. */
+export const stop = (reading: number, at = 0.5) => ({ "data-reading": reading, "data-at": at });
+
+/** Reads the stops from the sections on the page. `tall` is the height of the picture, and `row` is for the view of all items at real size, which also gets its measures as style variables. */
+function survey(tall: number): { stops: Stop[]; row: Row } {
+  const wide = innerWidth, phone = wide < 700, beside = !phone && matchMedia(BESIDE).matches;
+  const scale = phone ? 2600 : beside ? 4600 : 3600, x = phone ? 40 : beside ? document.documentElement.clientWidth / 2 : 76;
+  const topOf = (element: Element) => element.getBoundingClientRect().top + scrollY;
+  const stops: Stop[] = [...document.querySelectorAll<HTMLElement>("[data-reading]")].map((section) => ({
+    top: topOf(section), reading: Number(section.dataset.reading), hold: "surface", scale, x, below: (Number(section.dataset.at) - 0.5) * tall,
+  }));
+  // The first screen leaves room for the beaker above the tube.
+  Object.assign(stops[0], phone ? { scale: 2250, below: 365 - tall / 2 } : beside ? { scale: Math.min(5.1 * tall, 4.2 * wide), below: 0.29 * tall } : { below: 0.12 * tall });
+  // The end shows the flask on the bench. On small screens the tube makes room for it, while its section is still empty.
+  const last = stops[stops.length - 1], end = document.documentElement.scrollHeight - tall;
+  const bench = beside ? tall - 84 : topOf(document.querySelector("[data-bench]")!) - end - 24;
+  Object.assign(last, { top: end, hold: "bench", below: bench - tall / 2, scale: phone ? Math.min(1700, 2.1 * tall) : 2.6 * tall }, !beside && { x: wide - (phone ? 88 : 190), slide: [last.top - 0.15 * tall, end - 0.55 * tall] });
+
+  // At real size the whole tube has to fit between the words, or the bar, and the names under the bench.
+  const view = document.querySelector<HTMLElement>("[data-row]"), row = { scale, pitch: 0.11, both: beside };
+  if (!view) return { stops, row };
+  const bottom = tall * (beside ? 0.84 : 0.93), words = beside ? 40 : view.querySelector("[data-words]")!.clientHeight + 90, small = (bottom - words) / (ZERO + 0.055 - BENCH);
+  row.scale = small;
+  row.pitch = beside ? Math.min(0.12, (wide / 2 - 90) / 6 / small) : 0.13;
+  view.style.setProperty("--pitch", `${row.pitch * small}px`);
+  view.style.setProperty("--bench", `${bottom}px`);
+  const top = topOf(view);
+  stops.push(...[top, top + view.clientHeight - tall].map((top, i): Stop => ({ top, reading: 17 + i, hold: "bench", scale: small, x, below: bottom - tall / 2 })));
+  return { stops: stops.sort((a, b) => a.top - b.top), row };
+}
+
+/** The burette that runs behind the whole page. `onAct` must stay the same function. */
+export function Rail({ onAct }: { onAct: (act: RailAct) => void }) {
+  const box = useRef<HTMLDivElement>(null), pane = useRef<HTMLCanvasElement>(null), act = useRef<RailAct>(null), stage = useContext(StageContext);
+  const colour = fillOf(useLiquid(), useTheme()), wanted = useRef(colour), [flat, setFlat] = useState(false);
+
+  useEffect(() => {
+    wanted.current = colour;
+    if (act.current) act.current.colour = colour;
+  }, [colour]);
+
+  useEffect(() => {
+    let hide: (() => void) | undefined, gone = false;
+    const watcher = new ResizeObserver(() => {
+      const { stops, row } = survey(box.current!.clientHeight);
+      act.current?.follow(stops, row);
+    });
+    const aim = ({ pointerType, clientX, clientY }: PointerEvent) => {
+      if (pointerType === "mouse") act.current?.aim((clientX / innerWidth) * 2 - 1, (clientY / innerHeight) * 2 - 1);
+    };
+    addEventListener("pointermove", aim, { passive: true });
+    stage?.then((open) => {
+      if (gone) return;
+      if (!open) return setFlat(true);
+      open.window = pane.current!;
+      hide = open.show(box.current!, async () => {
+        const { Rail } = await import("@/stage/acts/rail.ts");
+        const { stops, row } = survey(box.current!.clientHeight);
+        act.current = new Rail(stops, row);
+        act.current.colour = wanted.current;
+        watcher.observe(document.body);
+        onAct(act.current);
+        return act.current;
+      });
+    });
+    return () => {
+      gone = true;
+      removeEventListener("pointermove", aim);
+      watcher.disconnect();
+      hide?.();
+    };
+  }, [stage, onAct]);
+
+  return (
+    <>
+      <div ref={box} aria-hidden className="peer pointer-events-none fixed inset-x-0 top-0 -z-10 h-lvh">{flat && <FlatRail find={survey} />}</div>
+      <FirstStill />
+      {/* Here the burette runs up through the bar, which covers all else. */}
+      <canvas ref={pane} aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-41 mx-auto hidden h-16 w-24 mask-x-from-80% lg:block" />
+    </>
+  );
+}
