@@ -4,6 +4,7 @@ import { Liquid } from "./materials.ts";
 import { seeThroughMesh, turned } from "./shapes.ts";
 import { Slosh, STEEPEST } from "./slosh.ts";
 import { levelOf, radiusAt, sine, surfaceArea, tiltLeft, volumeBelow, type Profile } from "./volume.ts";
+import { meniscus } from "./water.ts";
 
 /** Thickness of the glass, in metres, for liquid that runs down the outside. */
 const GLASS_WALL = 0.0025;
@@ -345,7 +346,10 @@ export abstract class Vessel extends Group<VesselEvents> {
   }
 
   private settle() {
-    const at = this.localToWorld(spot.copy(this.middle));
-    this.liquid.settle(this.surfaceAt(at), at, this.pose.unit, this.normal);
+    const { up, unit } = this.stance(), { inside } = this, height = this.find(this.calm, up) / Math.max(up, 0.1), radius = radiusAt(inside, height);
+    // Liquid climbs less where the glass widens and not at all in a tilted tube, and it ends at the brim.
+    const widens = Math.abs(radiusAt(inside, height + 0.004) - radius) / 0.004, steep = Math.max(0, 1 - 5 * widens) * Math.max(0, 4 * up - 3);
+    const climb = Math.max(0, Math.min(steep * meniscus(radius), (this.brim - this.level) / (unit || 1))), at = this.localToWorld(spot.copy(this.middle));
+    this.liquid.settle(this.surfaceAt(at), at, unit, this.normal, climb, radius);
   }
 }

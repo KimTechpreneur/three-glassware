@@ -7,6 +7,7 @@ import {
 } from "../src/index.ts";
 import { tints } from "../src/light.ts";
 import { GLASS } from "../src/materials.ts";
+import { meniscus } from "../src/water.ts";
 
 const near = (got: number, want: number, within: number) => assert.ok(Math.abs(got - want) <= within, `${got} is not ${want}`);
 
@@ -71,6 +72,29 @@ test("liquid fills the lip of its glass, and stays round in glass without one", 
   const lipOf = (vessel: OpenVessel) => vessel["liquid"]["uniforms"].uLip.value.toArray(), beaker = new Beaker(), { length, depth, halfWidth } = beaker["lip"]!;
   assert.deepEqual(lipOf(beaker), [length, beaker["rim"][1] - depth, depth, halfWidth]);
   assert.equal(lipOf(new ConicalFlask())[0], 0);
+});
+
+test("water climbs glass as high as weight and surface tension let it", () => {
+  // Heights in mm from solving the balance of the two over the whole surface (Young, Laplace), for glass that is fully wet.
+  for (const [radius, height] of [[2, 1.8], [4, 2.93], [5.5, 3.43], [8, 3.88], [13, 4.11]]) near(meniscus(radius / 1000) * 1000, height, 0.02 * height);
+  assert.equal(meniscus(0.034), 0);
+});
+
+test("the lowest point of a curved surface is at the level, and the edge stays in the glass", () => {
+  const surface = (vessel: Beaker | Burette | TestTube, volume: number, tilt = 0) => {
+    vessel.rotation.z = tilt;
+    vessel.volume = volume;
+    vessel["settle"]();
+    const { uPoint, uCurve } = vessel["liquid"]["uniforms"];
+    near(uPoint.value.y, vessel.level, 1e-9);
+    return uCurve.value.x;
+  };
+  assert.ok(surface(new Burette(), 30) > 0.003);
+  assert.ok(surface(new TestTube(), 10) > 0.003);
+  assert.equal(surface(new Beaker(), 100), 0);
+  assert.equal(surface(new TestTube(), 10, 1.2), 0);
+  const tube = new TestTube(), full = surface(tube, 0.99 * tube.capacity);
+  assert.ok(full > 0 && tube.level + full <= tube.brim + 1e-9);
 });
 
 test("marks know the liquid behind them, and that an empty vessel has none", () => {
