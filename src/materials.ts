@@ -49,6 +49,7 @@ function glassFace(side: typeof FrontSide | typeof DoubleSide) {
 
 export const GLASS: Faces = { front: glassFace(FrontSide), back: glassFace(DoubleSide) };
 
-export const RUBBER = new MeshStandardMaterial({ color: "#232c4a", roughness: 0.6 });
-export const RED = new MeshStandardMaterial({ color: "#b3382f", roughness: 0.45 });
-export const WHITE = new MeshStandardMaterial({ color: "#f4f6fb", roughness: 0.25 });
+// Marked so that a page which uses none of these leaves them out.
+export const RUBBER = /* @__PURE__ */ new MeshStandardMaterial({ color: "#232c4a", roughness: 0.6 });
+export const RED = /* @__PURE__ */ new MeshStandardMaterial({ color: "#b3382f", roughness: 0.45 });
+export const WHITE = /* @__PURE__ */ new MeshStandardMaterial({ color: "#f4f6fb", roughness: 0.25 });
