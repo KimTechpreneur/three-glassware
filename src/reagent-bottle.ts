@@ -1,5 +1,5 @@
 import { socket, stopper } from "./ground-joint.ts";
-import { CoveredItem, measuresOf, remembered } from "./item.ts";
+import { measuresOf, OpenItem, remembered } from "./item.ts";
 import { blown } from "./outline.ts";
 import { Print } from "./print.ts";
 
@@ -17,6 +17,6 @@ const design = remembered((size: keyof typeof SIZES) => {
 });
 
 /** A narrow neck reagent bottle of 100 to 500 mL. It comes with its stopper in, so set `closed` to false before you pour. */
-export class ReagentBottle extends CoveredItem {
-  constructor(size: keyof typeof SIZES = 250) { super(size, design(size), true); }
+export class ReagentBottle extends OpenItem {
+  constructor(size: keyof typeof SIZES = 250) { super(size, design(size)); }
 }

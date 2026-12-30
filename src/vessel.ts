@@ -67,6 +67,7 @@ export abstract class Vessel extends Group<VesselEvents> {
   private readonly middle: Vector3;
   private held = 0;
   private made?: Contents;
+  private cover?: Object3D;
 
   constructor(inside: Profile) {
     super();
@@ -84,6 +85,7 @@ export abstract class Vessel extends Group<VesselEvents> {
   override copy(source: this, recursive = true) {
     super.copy(source, false);
     if (recursive) for (const child of source.children) if (!source.parts.includes(child)) this.add(child.clone());
+    this.closed = source.closed;
     this.color.copy(source.color);
     this.liquid.cloud = source.cloud;
     this.made = source.made?.clone();
@@ -116,6 +118,10 @@ export abstract class Vessel extends Group<VesselEvents> {
     this.refresh();
     return this.liquid.color;
   }
+
+  /** Whether its stopper or lid is on. Nothing gets in or out then. A vessel without one is always open. */
+  get closed() { return !!this.cover?.visible; }
+  set closed(on: boolean) { if (this.cover) this.cover.visible = on; }
 
   /** How cloudy solids in its contents make it, from 0 for clear to 1 for milky. */
   get cloud() {
@@ -187,7 +193,7 @@ export abstract class Vessel extends Group<VesselEvents> {
   /** Whether a world point is over the mouth, or already inside. */
   catches(point: Vector3) {
     const { up, unit } = this.stance(), [radius, top] = this.mouth, height = this.split(point);
-    if (height < this.inside[0][1]) return false;
+    if (this.closed || height < this.inside[0][1]) return false;
     if (height <= top) return spot.length() <= radiusAt(this.inside, height) * unit;
     // Straight down to the plane of the mouth, which moves the point away from the axis when the vessel leans.
     spot.addScaledVector(axis, height - top);
@@ -243,6 +249,12 @@ export abstract class Vessel extends Group<VesselEvents> {
   protected build(...parts: Object3D[]) {
     this.parts.push(...parts);
     this.add(...parts);
+  }
+
+  /** Adds a stopper or lid, which is on until `closed` takes it off. */
+  protected cap(cover: Object3D) {
+    this.cover = cover;
+    this.build(cover);
   }
 
   /** How upright it stands, from 1 to -1, its world scale, and the world height of its origin. The object is reused. */

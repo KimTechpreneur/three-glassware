@@ -1,5 +1,5 @@
 import { socket, stopper } from "./ground-joint.ts";
-import { CoveredItem, measuresOf, remembered } from "./item.ts";
+import { measuresOf, OpenItem, remembered } from "./item.ts";
 import { blown, shoulder } from "./outline.ts";
 import { Print } from "./print.ts";
 import { volumeBelow } from "./volume.ts";
@@ -26,6 +26,9 @@ const design = remembered((size: keyof typeof SIZES) => {
 });
 
 /** A volumetric flask of 50 to 1000 mL that holds its size exactly at the ring. It comes open, and `closed` puts the stopper in. */
-export class VolumetricFlask extends CoveredItem {
-  constructor(size: keyof typeof SIZES = 100) { super(size, design(size), false); }
+export class VolumetricFlask extends OpenItem {
+  constructor(size: keyof typeof SIZES = 100) {
+    super(size, design(size));
+    this.closed = false;
+  }
 }

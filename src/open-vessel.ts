@@ -36,7 +36,7 @@ export class OpenVessel extends Vessel {
 
   get outflow() {
     const head = this.head, [radius] = this.mouth;
-    if (!this.volume || head <= 0 || (head < FILM && this.kept > 0)) return 0;
+    if (this.closed || !this.volume || head <= 0 || (head < FILM && this.kept > 0)) return 0;
     const deep = Math.max(head, FILM), dip = Math.min(radius, deep / sine(this.stance().up)), width = 2 * Math.sqrt(dip * (2 * radius - dip));
     return Math.min(WEIR * width * deep ** 1.5, GLUG * Math.PI * radius ** 2 * Math.sqrt(2 * GRAVITY * radius)) * 1e6;
   }

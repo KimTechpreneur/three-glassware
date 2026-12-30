@@ -1,4 +1,4 @@
-import { Color, type BufferGeometry, type Object3D, type Vector3 } from "three";
+import { Color, type BufferGeometry, type Object3D } from "three";
 import { OpenVessel } from "./open-vessel.ts";
 import type { Blown } from "./outline.ts";
 import type { Liquid } from "./liquid.ts";
@@ -6,8 +6,8 @@ import { inked } from "./print.ts";
 import { TipVessel } from "./tip-vessel.ts";
 import { GRAVITY } from "./water.ts";
 
-/** What equal items share: outlines, shapes of the parts, and the print. */
-export interface Design extends Blown { parts?: Object3D[]; print?: BufferGeometry }
+/** What equal items share: outlines, shapes of the parts, the print, and a stopper or lid. */
+export interface Design extends Blown { parts?: Object3D[]; print?: BufferGeometry; cover?: Object3D }
 
 /** A blue between light and dark, so that marks read on both. */
 const INK = "#2e70c8";
@@ -44,7 +44,8 @@ export abstract class OpenItem extends OpenVessel {
   constructor(size: number, design: Design) {
     super(design.inside, design.wall, design.lip);
     this.size = size;
-    for (const part of copies(design, this.marks, this.liquid)) this.build(part);
+    this.build(...copies(design, this.marks, this.liquid));
+    if (design.cover) this.cap(design.cover.clone());
   }
 
   override copy(source: this, recursive = true) {
@@ -55,31 +56,6 @@ export abstract class OpenItem extends OpenVessel {
   override clone(recursive = true) {
     return new (this.constructor as new (size: number) => this)(this.size).copy(this, recursive);
   }
-}
-
-/** An open item with a stopper or a lid. Nothing leaves or gets in while it is closed. */
-export abstract class CoveredItem extends OpenItem {
-  private readonly cover: Object3D;
-
-  constructor(size: number, design: Design & { cover: Object3D }, closed: boolean) {
-    super(size, design);
-    this.cover = design.cover.clone();
-    this.build(this.cover);
-    this.closed = closed;
-  }
-
-  override copy(source: this, recursive = true) {
-    this.closed = source.closed;
-    return super.copy(source, recursive);
-  }
-
-  /** Whether the stopper or lid is on. */
-  get closed() { return this.cover.visible; }
-  set closed(on: boolean) { this.cover.visible = on; }
-
-  override get outflow() { return this.closed ? 0 : super.outflow; }
-
-  override catches(point: Vector3) { return !this.closed && super.catches(point); }
 }
 
 /** A vessel from the catalogue that empties through its tip. */
@@ -93,7 +69,8 @@ export abstract class TipItem extends TipVessel {
   constructor(size: number, design: Design, fastest: number) {
     super(design.inside, fastest);
     this.size = size;
-    for (const part of copies(design, this.marks, this.liquid)) this.build(part);
+    this.build(...copies(design, this.marks, this.liquid));
+    if (design.cover) this.cap(design.cover.clone());
   }
 
   override copy(source: this, recursive = true) {

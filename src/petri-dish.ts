@@ -1,4 +1,4 @@
-import { CoveredItem, remembered } from "./item.ts";
+import { OpenItem, remembered } from "./item.ts";
 import { blown, outline } from "./outline.ts";
 import { glass } from "./shapes.ts";
 
@@ -21,6 +21,9 @@ const design = remembered(() => {
 });
 
 /** A Petri dish 100 mm wide. It comes open, and `closed` puts the lid on. */
-export class PetriDish extends CoveredItem {
-  constructor() { super(LID * 1000, design(), false); }
+export class PetriDish extends OpenItem {
+  constructor() {
+    super(LID * 1000, design());
+    this.closed = false;
+  }
 }

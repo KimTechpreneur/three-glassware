@@ -33,7 +33,7 @@ export abstract class TipVessel extends Vessel {
   // Torricelli's law: the flow goes with the root of the height above the tip.
   get outflow() {
     const { up, unit, y } = this.stance(), top = this.inside[this.inside.length - 1][1];
-    if (!this.volume || up <= 0 || !unit) return 0;
+    if (this.closed || !this.volume || up <= 0 || !unit) return 0;
     return this.opened * this.fastest * Math.sqrt(Math.max(0, (this.level - y) / unit / top));
   }
 

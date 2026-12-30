@@ -1,4 +1,3 @@
-import type { Object3D, Vector3 } from "three";
 import { socket, stopper } from "./ground-joint.ts";
 import { flowThrough, measuresOf, remembered } from "./item.ts";
 import { GLASS } from "./materials.ts";
@@ -36,27 +35,10 @@ const design = remembered((size: keyof typeof SIZES) => {
   };
 });
 
-/** A separating funnel of 100, 250 or 500 mL. Its origin is the tap, and the stem hangs below. */
+/** A separating funnel of 100, 250 or 500 mL. It comes open, and `closed` puts the stopper in, which stops the flow too. Its origin is the tap, and the stem hangs below. */
 export class SeparatingFunnel extends TapItem {
-  private readonly cover: Object3D;
-
   constructor(size: keyof typeof SIZES = 250) {
     super(size, design(size), design(size).fastest, 0);
-    this.cover = design(size).cover.clone();
-    this.build(this.cover);
     this.closed = false;
   }
-
-  override copy(source: this, recursive = true) {
-    this.closed = source.closed;
-    return super.copy(source, recursive);
-  }
-
-  /** Whether the stopper is in. No air or liquid gets in then, so nothing leaves. */
-  get closed() { return this.cover.visible; }
-  set closed(on: boolean) { this.cover.visible = on; }
-
-  override get outflow() { return this.closed ? 0 : super.outflow; }
-
-  override catches(point: Vector3) { return !this.closed && super.catches(point); }
 }

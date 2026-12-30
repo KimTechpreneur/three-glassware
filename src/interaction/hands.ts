@@ -90,7 +90,7 @@ export class Hands extends Group<HandsEvents> {
   private readonly glows = new Map<Vessel, Glow>();
   private readonly pours = new Pours(this);
   /** Vessels whose stopper is out for as long as they pour or are poured into. */
-  private readonly uncorked = new Set<Vessel & Record<"closed", unknown>>();
+  private readonly uncorked = new Set<Vessel>();
   /** Where a mouse went since the last frame. Looking for glass under it takes too long to do without need. */
   private pointer?: Vector2;
   private hovered?: Vessel;
@@ -258,7 +258,7 @@ export class Hands extends Group<HandsEvents> {
   }
 
   private uncork(vessel: Vessel) {
-    if (!("closed" in vessel) || !vessel.closed) return;
+    if (!vessel.closed) return;
     vessel.closed = false;
     this.uncorked.add(vessel);
   }
