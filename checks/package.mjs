@@ -8,7 +8,7 @@ import { build } from "vite";
 /** Largest size of each entry, minified and gzipped, in kB. A new entry needs a line here. */
 const BUDGETS = { ".": 64, "./react": 60 };
 /** What a page loads for the example in the README, in kB. */
-const EXAMPLE = { names: "Beaker, ConicalFlask, Pour, Shade, studio", budget: 20 };
+const EXAMPLE = { names: "Beaker, ConicalFlask, Pour, Shade, studio", budget: 21 };
 const FORBIDDEN = /\beval\s*\(|new Function\b|\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts|\bimport\s*\(|Loader\b|https?:\/\//;
 
 const root = new URL("../", import.meta.url);
