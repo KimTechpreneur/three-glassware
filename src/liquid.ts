@@ -217,7 +217,7 @@ const BODY = /* glsl */ `
     #ifndef DEEP
       far = leave(at, d, exit);
     #endif
-    float fall = hollow(drawn, d).y, spare = far - fall, soft = fwidth(spare), low = under(drawn + d * fall);
+    float fall = hollow(drawn, d).y, spare = far - fall, soft = pixel / max(-dot(vSurface.xyz, d), 0.001), low = under(drawn + d * fall);
     if (uCurve.z > 0.0) {
       spare = low * uCurve.x;
       soft = pixel;
