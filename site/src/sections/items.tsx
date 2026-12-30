@@ -67,9 +67,11 @@ export function Items() {
             ))}
           </ul>
         </div>
-        <ul className="page hidden grid-cols-2 gap-8 pt-10 text-center in-data-flat:grid md:grid-cols-3 lg:grid-cols-6">
-          {LINE_UP.map(({ name }) => <li key={name}><div className="relative h-56 overflow-clip"><Still name={itemOf(name).slug} /></div><Name name={name} className="pt-3" /></li>)}
-        </ul>
+        <div className="page hidden pt-10 in-data-flat:block">
+          <ul className="past grid grid-cols-2 gap-8 text-center md:grid-cols-3 lg:grid-cols-6">
+            {LINE_UP.map(({ name }) => <li key={name}><div className="relative h-56 overflow-clip"><Still name={itemOf(name).slug} /></div><Name name={name} className="pt-3" /></li>)}
+          </ul>
+        </div>
       </div>
     </section>
   );
