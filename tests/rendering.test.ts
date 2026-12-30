@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Camera, type Group, Mesh, MeshBasicMaterial, Raycaster, Scene, Vector3, type WebGLRenderer } from "three";
 import {
-  Beaker, Burette, ConicalFlask, Dropper, Funnel, MeasuringCylinder, OpenVessel, PetriDish, Pipette, ReagentBottle, RoundBottomFlask, SeparatingFunnel, Shade, TestTube, VolumetricFlask,
-  WatchGlass, type Profile,
+  Beaker, Burette, ConicalFlask, Dropper, Funnel, MeasuringCylinder, OpenVessel, PetriDish, Pipette, Precipitate, ReagentBottle, RoundBottomFlask, SeparatingFunnel, Shade, Solution, TestTube,
+  VolumetricFlask, WatchGlass, type Plume, type Profile,
 } from "../src/index.ts";
 import { tints } from "../src/light.ts";
 import { meniscus } from "../src/liquid.ts";
@@ -161,4 +161,19 @@ test("tints multiply what is behind, except on a see-through page", () => {
   };
   tints(material);
   assert.notEqual(source(1), source(0));
+});
+
+test("a plume is not drawn where milk hides it", () => {
+  const shows = (strong: number) => {
+    const vessel = new Beaker(), solid = new Precipitate(vessel);
+    vessel.contents = new Solution({ AgNO3: strong }, 50);
+    solid.update(1 / 60);
+    vessel.receive(50, undefined, new Solution({ NaCl: strong }, 50));
+    for (let i = 0; i < 180; i++) solid.update(1 / 60);
+    const plume = solid.children[0] as Plume;
+    assert.ok(plume.visible, "the plume is over");
+    return plume.material.visible;
+  };
+  assert.equal(shows(0.01), true);
+  assert.equal(shows(0.1), false);
 });

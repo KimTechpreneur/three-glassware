@@ -21,6 +21,8 @@ const CLUMPS = 2600;
 const FINE = 62500;
 /** Centimetres of liquid that tell how strong its contents are. A thicker layer could hide everything. */
 const THIN = 0.01;
+/** Murk that no plume shows through, on the scale of `uMurky`. */
+const MILK = 150;
 
 const part = new Color();
 
@@ -211,6 +213,7 @@ export class Precipitate extends VesselEffect {
     }
     for (let i = 0; i < LAYERS; i++) uniforms.uLoose.value[i] = (loose[i] * LAYERS) / clear;
     uniforms.uMurky.value = (adrift / clear) * uniforms.uHides.value * uniforms.uWidth.value;
+    this.plume.material.visible = uniforms.uMurky.value < MILK;
     this.visible = adrift + this.settled + this.coming > 1e-6;
     // The solid is drawn here layer by layer, so the liquid must not cloud over as well.
     vessel["liquid"].cloud = 0;
