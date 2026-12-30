@@ -45,6 +45,12 @@ function Scene({ theme }: { theme?: "light" | "dark" }) {
   return <View act={pour} hands onAct={setAct} still="pouring" label="A beaker and a conical flask." className="absolute inset-0" />;
 }
 
+async function pink() {
+  const act = await (await import("@/stage/acts/titration.ts")).Titration.make();
+  act.base = 26;
+  return act;
+}
+
 /** Every component of the site in its states. */
 export function Kit() {
   const [tilt, setTilt] = useState(50), [line, setLine] = useState(0.5), [share, setShare] = useState(30), [choice, setChoice] = useState("softbox");
@@ -116,6 +122,10 @@ export function Kit() {
         </Part>
 
         <Part title="Light and dark" note="One scene drawn twice, once in each studio."><Split share={line} onShare={setLine} className="h-120">{(theme) => <Scene theme={theme} />}</Split></Part>
+
+        <Part title="End point" note="The titration after 26 mL. This picture also stands in for it in browsers without WebGL.">
+          <View act={pink} still="past-end-point" label="A burette over a flask with pink liquid." className="h-120" />
+        </Part>
 
         <Part title="Scenes"><SceneChooser /></Part>
 

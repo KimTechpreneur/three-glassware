@@ -49,7 +49,7 @@ export function Titration() {
       </Intro>
       <div ref={section} className="h-[calc(var(--card)+50svh)] [--card:calc(100svh-5rem)] lg:[--card:min(100svh-6rem,41rem)]">
         <div ref={card} className="card sticky top-16 grid h-(--card) grid-rows-[minmax(0,1fr)_auto] p-2 lg:top-18 lg:grid-cols-[1.1fr_1fr] lg:grid-rows-1 side:grid-cols-[1fr_1.4fr]">
-          <div data-crop className="window"><View act={titration} onAct={setAct} still="end-point" label="A burette over a flask. The flask turns pink." className="absolute inset-0" /></div>
+          <div data-crop className="window"><View act={titration} onAct={setAct} still={pH < PINK ? "end-point" : "past-end-point"} label="A burette over a flask. The flask turns pink." className="absolute inset-0" /></div>
           {/* Silent at both ends, so nobody hears of it who jumps past. */}
           <p role="status" className="sr-only">{added > 0 && added < MOST && `The flask is ${pH < PINK ? "clear" : "pink"}.`}</p>
           <div className="flex min-w-0 flex-col justify-center gap-5 px-4 pt-5 pb-3 md:px-8 md:py-8 side:gap-3 side:px-6 side:py-0">
