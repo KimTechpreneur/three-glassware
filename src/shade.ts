@@ -101,15 +101,16 @@ function castOfVessel(vessel: Vessel): Cast {
     uniforms,
     code: `
       vec2 along = vec2(dot(vAt, uTurn), dot(vAt, vec2(-uTurn.y, uTurn.x)));
-      // Behind a low dish the shade is short, and light goes straight through its liquid.
-      float rim = sqrt(max(1.0 - along.y * along.y, 0.0));
-      along.x = min(along.x, rim) + max(along.x - rim, 0.0) / mix(0.2, 1.0, uTall);
-      vec2 light = texture2D(uLight, along / ${flat} + 0.5).rg * vec2(1.275, 5.1);
-      light.g = mix(light.r, light.g, uTall);
+      // A low dish stands on its own shade, and light goes straight through its liquid.
+      float under = smoothstep(1.12, 0.92, length(along - vec2(0.1, 0.0)));
+      vec2 light = mix(vec2(under), texture2D(uLight, along / ${flat} + 0.5).rg * vec2(1.275, 5.1), uTall);
       float away = length(vAt), contact = 0.55 * exp(-3.0 * max(away - 0.96, 0.0)) * smoothstep(3.0, 1.0, away);
       vec3 tint = pow(max(uColor, vec3(0.002)), vec3(0.5));
       vec3 lamp = mix(vec3(-0.12 * light.r), light.g * tint * uClear - light.r, uFull), room = mix(vec3(0.5), 1.0 - 0.6 * tint, uFull);
-      vec3 shade = (1.0 + 0.62 * uNear * lamp) * (1.0 - contact * uNear * room);`,
+      vec3 shade = (1.0 + 0.62 * uNear * lamp) * (1.0 - contact * uNear * room);
+      // Coloured light is dimmed as a whole to what a white bench can show. Cut off channel by channel, orange would turn yellow.
+      float most = max(shade.r, max(shade.g, shade.b)), can = mix(1.1, 2.0, min(tint.r, min(tint.g, tint.b)));
+      shade *= min(can / most, 1.0);`,
     place(world, bench) {
       const { elements: from } = vessel.matrixWorld, unit = Math.hypot(from[4], from[5], from[6]), gear = surfaceUnder(vessel);
       // Nothing is cut off on the bench, which has no edges here.
