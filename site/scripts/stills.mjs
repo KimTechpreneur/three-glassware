@@ -13,7 +13,7 @@ const PAGES = [
   ...(await named("scenes", "name")).map((name) => `scenes/${name}/`),
 ];
 /** Sizes in pixels. A scene with controls keeps the height that it has on the page. */
-const SIZES = { pairs: [1920, 640], titration: [1268, 528], "boiling-flask": [1268, 528] };
+const SIZES = { pairs: [2560, 640], titration: [1268, 528], "boiling-flask": [1268, 528] };
 /** The first screen: a phone with sharp pixels, and a window with words beside the glass. Both are wider than most screens, which cut the rest off. */
 const FIRST = { first: [480, 950, 1.5], "first-wide": [2100, 900, 1] };
 const wanted = process.argv[2] ?? "";
@@ -40,7 +40,7 @@ const alone = (name, theme, width, height) => `(async () => {
 })()`;
 
 await mkdir("public/stills", { recursive: true });
-await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1000, deviceScaleFactor: 1, mobile: false });
+await send("Emulation.setDeviceMetricsOverride", { width: 2560, height: 1000, deviceScaleFactor: 1, mobile: false });
 // On a touch screen the items on a shelf play without a mouse over them.
 await send("Emulation.setTouchEmulationEnabled", { enabled: true });
 const done = new Set();

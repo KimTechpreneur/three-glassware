@@ -33,7 +33,7 @@ function Half({ theme }: { theme: Theme }) {
     <>
       <Tube />
       {/* Both halves say the same, so one is enough to hear. */}
-      <div aria-hidden={theme === "dark"} className="page relative pt-24 lg:pt-32 side:pt-20">
+      <div aria-hidden={theme === "dark"} className="page relative z-1 pt-24 lg:pt-32 side:pt-20">
         <div className="beside">
           <h2 className="text-title font-semibold">Change the light. The glass answers.</h2>
           <p className="mt-5 max-w-[27.5rem] text-lead text-soft">
