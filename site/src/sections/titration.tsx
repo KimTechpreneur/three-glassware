@@ -20,6 +20,8 @@ function pHAt(added: number) {
 export function Titration() {
   const section = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null);
   const [act, setAct] = useState<TitrationAct>(), [added, setAdded] = useState(0), pH = pHAt(added);
+  /** Where the scale has moved the page to. It is finer than the pixels of the page, so there its own value counts. */
+  const moved = useRef(NaN);
 
   /** Where the card starts to stand still on the page, and for how long, in pixels. */
   const run = () => {
@@ -29,6 +31,8 @@ export function Titration() {
 
   useEffect(() => {
     const follow = () => {
+      if (Math.abs(scrollY - moved.current) < 2) return;
+      moved.current = NaN;
       const { start, length } = run();
       setAdded(addedAt(Math.min(1, Math.max(0, (scrollY - start) / length))));
     };
@@ -59,8 +63,9 @@ export function Titration() {
               note={{ at: added, text: `${added.toFixed(2)}\u00a0mL` }}
               onChange={(ml) => {
                 const { start, length } = run();
-                // A whole pixel further down, so rounding never loses the last drop.
-                scrollTo({ top: Math.ceil(start + shareAt(ml) * length), behavior: "instant" });
+                moved.current = start + shareAt(ml) * length;
+                setAdded(ml);
+                scrollTo({ top: moved.current, behavior: "instant" });
               }}
             />
             <div className="text-small text-soft">
