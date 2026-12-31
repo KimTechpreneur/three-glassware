@@ -1,6 +1,6 @@
 import { Euler, MathUtils, Quaternion, Vector3 } from "three";
 import { TipVessel } from "../tip-vessel.ts";
-import type { Jet, Vessel } from "../vessel.ts";
+import { newJet, type Vessel } from "../vessel.ts";
 import { GRAVITY } from "../water.ts";
 import { Ground, holderOf } from "./ground.ts";
 import { Outline } from "./outline.ts";
@@ -90,7 +90,7 @@ export class Carry {
   /** Where it was meant to be over the mouth one step ago, and how far aside of that it had to stay. */
   private pose?: Vector3;
   private back = 0;
-  private readonly jet: Jet = { crest: new Vector3(), lip: new Vector3(), velocity: new Vector3(), flat: 1, tip: 0, clings: false };
+  private readonly jet = newJet();
 
   constructor(vessel: Vessel, room: Room) {
     this.vessel = vessel;

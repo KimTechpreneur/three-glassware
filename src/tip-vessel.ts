@@ -44,7 +44,6 @@ export abstract class TipVessel extends Vessel {
     // No faster than a fall from the surface, so a tip too narrow for its flow gives a wider stream.
     const speed = Math.min((this.outflow * 1e-6) / (Math.PI * bore * bore), Math.sqrt((2 * GRAVITY * Math.max(0, this.level - y)) / (unit || 1)));
     jet.lip.setFromMatrixPosition(this.matrixWorld);
-    jet.crest.copy(jet.lip);
     jet.velocity.set(-e[4], -e[5], -e[6]).multiplyScalar(speed);
     jet.flat = 1;
     jet.tip = bore + GLASS;

@@ -31,6 +31,8 @@ scene.add(tube);
 
 Put the base at height 0 and the vessel stands on your bench.
 
+Where the inside is narrower than 40 mm, the surface curves up at the glass, as water does. `level` is its lowest point.
+
 ## A curved one
 
 Points are plain numbers, so you can calculate them. This potion bottle has a round belly.
