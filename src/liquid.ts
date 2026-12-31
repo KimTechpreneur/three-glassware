@@ -44,7 +44,7 @@ const SPOUT = /* glsl */ `
   }`;
 
 const DEPTH = /* glsl */ `
-  uniform float uCloud, uUnit;
+  uniform float uCloud;
 
   // Depth of colour of a thread, as a share of its vessel's. By its own thickness it would look like water.
   const float THREAD = 0.6;
@@ -53,14 +53,11 @@ const DEPTH = /* glsl */ `
   float hidden(float run) { return 1.0 - pow(max(1.0 - uCloud, 0.001), run); }`;
 
 const TRACE = /* glsl */ `
-  uniform vec2 uOutline[POINTS], uLean[POINTS];
+  uniform vec2 uOutline[POINTS], uLean[POINTS], uRipple;
   uniform int uPoints;
-  uniform float uWidth;
-  uniform vec2 uRipple;
-  uniform vec3 uCurve, uRoom;
-  uniform float uLens;
+  uniform float uWidth, uLens;
+  uniform vec3 uCurve, uRoom, uMiddle;
   uniform mat4 modelViewMatrix, projectionMatrix;
-  varying vec3 vMiddle;
 
   // The way out of the inside at a point, where the glass leans by an angle from upright.
   vec3 facing(vec3 p, float lean) { return vec3(p.x, 0.0, p.z) / max(length(p.xz), 1e-6) * cos(lean) - vec3(0.0, sin(lean), 0.0); }
@@ -222,13 +219,13 @@ const BODY = /* glsl */ `
     if (cover + creep <= 0.0) discard;
     at = drawn + d * max(fall, 0.0);
     at.x += pulled(at);
-    vec3 spread = at - vMiddle;
+    vec3 spread = at - uMiddle;
     side = wall(at.y);
     float away = length(at.xz), gap = side.x - away, apart = length(spread), wave = apart - uRipple.x;
     // At the very edge of the glass a ray can start just outside, and miss.
     cover *= step(0.0, gap);
-    float climb = uCurve.z > 0.0 ? 0.0 : 0.9 * exp(-max(gap, 0.0) / 0.0012), ring = uRipple.y * 0.35 * sin(wave * 900.0) * exp(-wave * wave * 40000.0);
-    n = normalize(upward(at) - vec3(at.x, 0.0, at.z) / max(away, 1e-5) * climb + spread / max(apart, 1e-5) * ring);
+    float climb = 0.9 * (1.0 - curved) * exp(-gap / 0.0012), ring = uRipple.y * 0.35 * sin(wave * 900.0) * exp(-wave * wave * 40000.0);
+    n = normalize(upward(at) - climb * facing(at, 0.0) + spread / max(apart, 1e-5) * ring);
     mirror = 0.02 + 0.98 * pow(1.0 - clamp(-dot(d, n), 0.0, 1.0), 5.0);
   } else {
     side = wall(at.y);
@@ -264,13 +261,10 @@ const BODY = /* glsl */ `
   #ifdef TINTS
     gl_FragColor = vec4(mix(vec3(1.0), mix(through, 0.55 * pow(dye, vec3(0.6)), creep), max(cover, creep)), 1.0);
   #else
+    if (uCloud > 0.0) light = mix(light, vec4(diffuse * lit(n, 1.0), 1.0), hidden(depth(run, wide)));
     mirror *= 1.0 - creep;
     light *= (1.0 - mirror) * (1.0 - creep);
     if (mirror > 0.0) light += mirror * vec4(lit(reflect(d, n), 0.12), 1.0);
-    if (uCloud > 0.0) {
-      float share = hidden(depth(run, wide)) * (1.0 - mirror) * (1.0 - creep);
-      light = mix(light, vec4(diffuse * lit(n, 1.0), 1.0), share);
-    }
     gl_FragColor = vec4(light.rgb / max(light.a, 1e-4), light.a * max(cover, creep));
   #endif`;
 
@@ -285,7 +279,7 @@ const FLOWING = /* glsl */ `
   // Near the edge the whole room is squeezed into a pixel, so it is averaged.
   float soft = min(length(fwidth(off)), 1.0), run = THREAD * deep;
   vec3 through = pow(max(diffuse, vec3(0.002)), vec3(run));
-  float bend = smoothstep(0.0, 0.5, 1.0 - dot(off, d)), dim = 1.0 - min(through.r, min(through.g, through.b)), part = bend + (1.0 - bend) * dim;
+  float bend = smoothstep(0.0, 0.5, 1.0 - dot(off, d)), part = 1.0 - (1.0 - bend) * min(through.r, min(through.g, through.b));
   vec3 light = through * mix(vec3(1.0), environment(off, max(0.1, soft)), bend);
   if (uCloud > 0.0) {
     float share = hidden(run);
@@ -314,7 +308,7 @@ export class Liquid {
   private readonly rim: number;
   private readonly uniforms = {
     ...this.surface,
-    uOutline: { value: [] as Vector2[] }, uLean: { value: [] as Vector2[] }, uPoints: { value: 0 }, uRipple: { value: new Vector2() },
+    uOutline: { value: [] as Vector2[] }, uLean: { value: [] as Vector2[] }, uPoints: { value: 0 }, uRipple: { value: new Vector2() }, uMiddle: { value: new Vector3() },
     uLens: { value: 0 }, uCloud: { value: 0 }, uMouth: { value: new Vector2() }, uLip: { value: new Vector4(0, 0, 1, 1) },
   };
 
@@ -349,9 +343,10 @@ export class Liquid {
     this.surface.uGrains.value = this.color;
   }
 
-  /** Draws a ring on the surface, `radius` metres round the point that `settle` was given. */
-  ripple(radius: number, strength: number) {
+  /** Draws a ring on the surface, `radius` metres round a point in the vessel's own space. */
+  ripple(radius: number, strength: number, middle: Vector3) {
     this.uniforms.uRipple.value.set(radius, strength);
+    this.uniforms.uMiddle.value = middle;
   }
 
   /** Takes the inside of a vessel, and gives back the closed outline to draw. */
@@ -400,7 +395,6 @@ export class Liquid {
       shader.vertexShader = shader.vertexShader
         .replace("void main() {", `
           ${SIGHT.given}${SIGHT.passed}${SPOUT}
-          varying vec3 vMiddle;
           void main() {`)
         .replace("#include <begin_vertex>", `
           #include <begin_vertex>
@@ -409,7 +403,6 @@ export class Liquid {
             transformed.x -= vOver.y;
             ${SIGHT.found}
             vOver.x = dot(vSurface.xyz, transformed) - vSurface.w;
-            vMiddle = (uPoint - modelMatrix[3].xyz) * turn / (uUnit * uUnit);
           #endif`);
       shader.fragmentShader = `${shader.fragmentShader.split("void main() {")[0]}${ENVIRONMENT}${DEPTH}
         #ifdef TRACED
