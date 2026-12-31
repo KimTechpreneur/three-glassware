@@ -26,7 +26,7 @@ const PATTERN = { 1: [10, 5], 2: [5, 5], 5: [10, 2] };
 
 /**
  * A patch of ink on the glass. `angle` runs round it from the front to the right. The four numbers of `ink` are for the shader.
- * All parts of one mark have the same tone, by what is behind its `heart`: a height, how far it reaches up and down from there, and an angle if it is short.
+ * A line has one tone and so has a number, by what is behind its `heart`: a height, how far it reaches up and down from there, and an angle if it is short.
  */
 interface Stamp { angle: number; y: number; spread: number; height: number; heart: [y: number, half: number, angle?: number]; ink(x: number, y: number): [number, number, number, number] }
 
@@ -139,7 +139,7 @@ export class Print {
     const { letters, width } = typeset(words), round = size / outerRadius(this.glass.wall, y + size / 2), from = angle - (start ? 0 : (width * round) / 2);
     for (const { x, y: low, width: across, height, uv: [u0, v0, u1, v1] } of letters) {
       this.stamps.push({
-        angle: from + x * round, y: y + low * size, spread: across * round, height: height * size, heart: [y + size / 2, size / 2, 0],
+        angle: from + x * round, y: y + low * size, spread: across * round, height: height * size, heart: [y + size / 2, size / 2, from + (width * round) / 2],
         ink: (right, up) => [u0 + (u1 - u0) * right, v0 + (v1 - v0) * up, size, PEN * size],
       });
     }

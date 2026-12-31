@@ -2,6 +2,10 @@
 
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor version may change names. This page will say so when it does.
 
+## Not released yet
+
+- Numbers stay readable on tilted glass when the liquid ends between a line and its number
+
 ## 0.1.0, 31 December 2026
 
 - 14 items in real sizes, from a 1.5 mL dropper to a 2 litre round bottom flask, with marks in mL

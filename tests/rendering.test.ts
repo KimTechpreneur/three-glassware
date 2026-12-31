@@ -111,18 +111,26 @@ test("marks know the liquid behind them, and that an empty vessel has none", () 
   assert.ok(uPoint.value.y < -1000, "after the last drop");
 });
 
-test("a line and its number have one tone, decided over the whole mark", () => {
-  const beaker = new Beaker(), decided = new Map<string, Set<string>>();
+test("a line has one tone and so has its number, each by what is behind its own middle", () => {
+  const beaker = new Beaker(), marks = new Map<string, { hearts: Set<string>; middle: number; angles: number[] }>();
   beaker.traverse((part) => {
-    const heart = part instanceof Mesh && part.geometry.getAttribute("heart"), ink = heart && part.geometry.getAttribute("ink");
-    if (heart) for (let i = 0; i < heart.count; i++) {
-      const height = heart.getY(i).toFixed(5), kinds = decided.get(height) ?? new Set();
-      decided.set(height, kinds.add([heart.getX(i), heart.getZ(i), heart.getW(i)].map((value) => value.toFixed(5)).join()));
+    if (!(part instanceof Mesh) || !part.geometry.getAttribute("heart")) return;
+    const { heart, ink, position } = part.geometry.attributes;
+    for (let i = 0; i < heart.count; i++) {
+      const key = `${heart.getY(i).toFixed(5)} ${ink.getZ(i) > 0 ? "number" : "line"}`;
+      const mark = marks.get(key) ?? { hearts: new Set(), middle: Math.atan2(heart.getX(i), heart.getZ(i)), angles: [] };
+      mark.hearts.add([heart.getX(i), heart.getZ(i), heart.getW(i)].map((value) => value.toFixed(5)).join());
+      mark.angles.push(Math.atan2(position.getX(i), position.getZ(i)));
+      marks.set(key, mark);
       assert.ok(heart.getW(i) >= ink.getZ(i) / 2 - 1e-9);
     }
   });
-  // Four marks and the size.
-  assert.deepEqual([...decided.values()].map(({ size }) => size), [1, 1, 1, 1, 1]);
+  // Four lines with a number each, and the size.
+  assert.equal(marks.size, 9);
+  for (const { hearts, middle, angles } of marks.values()) {
+    assert.equal(hearts.size, 1);
+    near(middle, (Math.min(...angles) + Math.max(...angles)) / 2, 0.03);
+  }
 });
 
 test("a shade stays on the bench under its vessel and fades as the vessel is lifted", () => {
