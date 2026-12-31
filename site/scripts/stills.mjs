@@ -12,8 +12,8 @@ const PAGES = [
   ...[...await named("items", "slug"), ...await named("extras", "slug")].map((slug) => `items/${slug}/`),
   ...(await named("scenes", "name")).map((name) => `scenes/${name}/`),
 ];
-/** Sizes in pixels. A scene with controls keeps the height that it has on the page. */
-const SIZES = { pairs: [2560, 640], titration: [1268, 528], "boiling-flask": [1268, 528] };
+/** Sizes in pixels, and how sharp. A scene with controls keeps the height of its glass, and one without has the shape of what its camera must show. */
+const SIZES = { pairs: [2560, 640], titration: [960, 384, 1.5], "boiling-flask": [960, 384, 1.5], "pouring-beaker": [470, 640], "glassware-shelf": [1396, 640] };
 /** The first screen: a phone with sharp pixels, and a window with words beside the glass. Both are wider than most screens, which cut the rest off. */
 const FIRST = { first: [480, 950, 1.5], "first-wide": [2100, 900, 1] };
 const wanted = process.argv[2] ?? "";
@@ -44,8 +44,9 @@ const alone = (name, theme, width, height) => `(async () => {
 })()`;
 
 await mkdir("public/stills", { recursive: true });
-await send("Emulation.setDeviceMetricsOverride", { width: 2560, height: 1000, deviceScaleFactor: 1, mobile: false });
 await send("Emulation.setFocusEmulationEnabled", { enabled: true });
+// Without it no script runs before those of the page.
+await send("Page.enable");
 const done = new Set();
 for (const theme of ["dark", "light"]) {
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }, { name: "prefers-reduced-motion", value: "reduce" }] });
@@ -56,7 +57,8 @@ for (const theme of ["dark", "light"]) {
       const file = `${name}-${theme}.webp`;
       if (done.has(file) || !file.includes(wanted)) continue;
       done.add(file);
-      const [width, height] = name.endsWith("-tall") ? [1200, 1000] : SIZES[name] ?? [1536, 640];
+      const [width, height, deviceScaleFactor = 1] = name.endsWith("-tall") ? [1200, 1000] : SIZES[name] ?? [1536, 640];
+      await send("Emulation.setDeviceMetricsOverride", { width: 2560, height: 1000, deviceScaleFactor, mobile: false });
       if (!(await run(alone(name, theme, width, height)))) throw new Error(`${file} did not play`);
       const { data } = await send("Page.captureScreenshot", { format: "webp", quality: 82, clip: { x: 0, y: 0, width, height, scale: 1 } });
       await writeFile(join("public/stills", file), Buffer.from(data, "base64"));
@@ -87,6 +89,32 @@ for (const theme of ["dark", "light"]) {
   }
 }
 await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+
+// The items beside the burette are taken where they stand on the page, so each picture has the size of its place.
+// The light on the wall runs through all of them, and would end at the edges of each picture. So it stays dark.
+const dark = await send("Page.addScriptToEvaluateOnNewDocument", { source: `{
+  const gl = WebGL2RenderingContext.prototype, find = gl.getUniformLocation;
+  gl.getUniformLocation = function (program, name) { return name === "poolGlow" || name === "lamp" ? null : find.call(this, program, name); };
+}` });
+await send("Emulation.setDeviceMetricsOverride", { width: 2560, height: 1300, deviceScaleFactor: 1, mobile: false });
+for (const theme of "row".includes(wanted) ? ["dark", "light"] : []) {
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }, { name: "prefers-reduced-motion", value: "reduce" }] });
+  await send("Page.navigate", { url: SITE });
+  await wait(3000);
+  await run('document.querySelector("#items").scrollIntoView()');
+  for (let i = 0; i < 300 && !(await run('!!document.querySelector("[data-place]:empty")')); i++) await wait(100);
+  const places = await run(`(async () => {
+    document.head.insertAdjacentHTML("beforeend", "<style>canvas ~ div { visibility: hidden }</style>");
+    await new Promise((done) => setTimeout(done, 700));
+    return [...document.querySelectorAll("[data-place]")].map((place) => [place.dataset.place, place.getBoundingClientRect().toJSON()]);
+  })()`);
+  for (const [name, { x, y, width, height }] of places) {
+    const { data } = await send("Page.captureScreenshot", { format: "webp", quality: 82, clip: { x, y: y + await run("scrollY"), width, height, scale: 1 } });
+    await writeFile(join("public/stills", `row-${name}-${theme}.webp`), Buffer.from(data, "base64"));
+    console.log(`row-${name}-${theme}.webp`);
+  }
+}
+await send("Page.removeScriptToEvaluateOnNewDocument", dark);
 
 // The section with both kinds of light, with other words, is the card.
 if ("card.png".includes(wanted)) {
