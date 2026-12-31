@@ -13,8 +13,10 @@ const write = (url, data) => writeFileSync(url, Buffer.from(data.split(",")[1], 
 
 rmSync(failed, { recursive: true, force: true });
 mkdirSync(stored, { recursive: true });
-// Software rendering gives the same pixels on every machine with the same system fonts.
-const page = await open("tests/visual/index.html", ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--force-device-scale-factor=1"]);
+// Software rendering gives the same pixels on every machine. Effects run slower where a system asks for less motion, so that is set too.
+const page = await open("tests/visual/index.html", [
+  "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--force-device-scale-factor=1", "--force-prefers-no-reduced-motion",
+]);
 const problems = [];
 try {
   const names = await page.run("names");
