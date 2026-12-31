@@ -1,6 +1,6 @@
 import { BackSide, BoxGeometry, Mesh, MeshBasicMaterial, PMREMGenerator, Scene, SphereGeometry, type Texture, type WebGLRenderer } from "three";
-import { studio } from "three-glassware";
 import type { Room } from "@/content/rooms.ts";
+import { studio } from "./studio.ts";
 
 /** A dark room with one tall window of six panes, on the left. */
 function windowed() {
@@ -28,7 +28,7 @@ function windowed() {
 
 /** Light for the glass, ready to use as an environment. */
 export async function light(room: Room, renderer: WebGLRenderer): Promise<Texture> {
-  if (room === "studio") return studio(renderer);
+  if (room === "studio") return studio();
   const scene = room === "window" ? windowed() : new (await import("three/addons/environments/RoomEnvironment.js")).RoomEnvironment();
   const generator = new PMREMGenerator(renderer), { texture } = generator.fromScene(scene, 0.01, 0.1, 100);
   generator.dispose();

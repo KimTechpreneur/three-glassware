@@ -10,9 +10,9 @@ export const StageContext = createContext<Opening | undefined>(undefined);
 /** Loads Three.js once the page itself is ready, then starts the stage on `canvas`. */
 export async function openStage(canvas: HTMLCanvasElement): Opening {
   await idle();
-  const { Stage } = await import("./stage.ts");
   try {
-    return new Stage(canvas);
+    const [{ Stage }, light] = await Promise.all([import("./stage.ts"), import("./studio.ts").then(({ studio }) => studio())]);
+    return new Stage(canvas, light);
   } catch {
     document.documentElement.dataset.flat = "";
   }
