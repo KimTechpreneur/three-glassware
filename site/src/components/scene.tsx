@@ -35,7 +35,7 @@ export function Scene({ name, tall, className }: { name: SceneName; tall?: boole
     box.current!.focus({ preventScroll: true });
   };
   return (
-    <div ref={box} tabIndex={-1} data-still={name} data-live={live ? "" : undefined} className={cn("relative overflow-clip bg-page", className)}>
+    <div ref={box} tabIndex={-1} data-still={name} data-live={drawn ? "" : undefined} className={cn("relative overflow-clip bg-page", className)}>
       {live && <Suspense><Part className="h-full" /></Suspense>}
       {/* The canvas is empty until its light and shaders are ready, so the picture covers it until then. */}
       {!drawn && <div className="absolute inset-0 bg-page"><Still name={name} className={tall ? "h-96" : "w-full object-contain"} /></div>}

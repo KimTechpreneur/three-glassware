@@ -39,7 +39,8 @@ const alone = (name, theme, width, height) => `(async () => {
   dispatchEvent(new Event("scroll"));
   await new Promise((done) => setTimeout(done, 700));
   for (let i = 0; i < 100 && !("live" in view.dataset); i++) await new Promise((done) => setTimeout(done, 100));
-  await new Promise((done) => setTimeout(done, 700));
+  // The liquid has to come to rest.
+  await new Promise((done) => setTimeout(done, 2000));
   return "live" in view.dataset;
 })()`;
 
