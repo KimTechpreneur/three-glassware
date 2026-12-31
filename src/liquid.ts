@@ -207,8 +207,8 @@ const BODY = /* glsl */ `
     vec4 end = projectionMatrix * modelViewMatrix * vec4(drawn + d * (touch - 0.0005), 1.0);
     gl_FragDepth = 0.5 + 0.5 * end.z / end.w;
   #endif
-  // The liquid creeps up the glass, which draws a dark line round the front of its surface.
-  float curved = min(900.0 * uCurve.z, 1.0), pixel = max(fwidth(above), 1e-5), creep = 1.0 - smoothstep(0.3, 1.0, abs(above - uCurve.z) / max(0.0007 - 0.0004 * curved, 1.5 * pixel));
+  // The liquid creeps up the glass, which draws a dark line round the front of its surface, but not across an open mouth.
+  float curved = min(900.0 * uCurve.z, 1.0), pixel = max(fwidth(above), 1e-5), creep = (1.0 - smoothstep(0.3, 1.0, abs(above - uCurve.z) / max(0.0007 - 0.0004 * curved, 1.5 * pixel))) * step(vAt.y, uMouth.y - 1e-4);
   if (above > uCurve.z) {
     // Seen through the empty part, so carry on down to the surface.
     #ifndef DEEP
@@ -231,7 +231,9 @@ const BODY = /* glsl */ `
     mirror = 0.02 + 0.98 * pow(1.0 - clamp(-dot(d, n), 0.0, 1.0), 5.0);
   } else {
     side = wall(at.y);
-    n = d.y > 0.0 && at.y < uOutline[0].y + 1e-6 ? vec3(0.0, -1.0, 0.0) : d.y < 0.0 && at.y > uMouth.y - 1e-6 ? vec3(0.0, 1.0, 0.0) : facing(at, side.y);
+    // A lip is drawn in flat pieces, some a hair outside of the round wall. From there a ray would miss the liquid.
+    at.xz *= min(1.0, side.x / max(length(at.xz), 1e-6));
+    n = d.y > 0.0 && at.y < uOutline[0].y + 1e-6 ? vec3(0.0, -1.0, 0.0) : d.y < 0.0 && at.y > uMouth.y - 1e-4 ? vec3(0.0, 1.0, 0.0) : facing(at, side.y);
     // Smoothed normals can turn away from the eye at an outline.
     n = normalize(n - d * max(dot(n, d) + 0.02, 0.0));
   }
