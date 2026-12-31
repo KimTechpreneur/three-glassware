@@ -1,4 +1,5 @@
-// Fails when the ring on the pH curve does not stand above the knob of the scale, or the keys do not move them. Needs a build.
+// Fails when the page has no drawing of the burette while the live one is held back, when the ring on the pH curve does not stand
+// above the knob of the scale, or when the keys do not move them. Needs a build.
 import { setTimeout as wait } from "node:timers/promises";
 import { preview } from "vite";
 import { openChrome } from "./chrome.mjs";
@@ -11,6 +12,25 @@ const NEAR = 1;
 
 const server = await preview({ preview: { port: 0, strictPort: false } }), { send, run, close } = await openChrome();
 let wrong = 0;
+const tell = (fine, words) => {
+  if (!fine) wrong++;
+  console.log(`${fine ? "ok   " : "WRONG"} ${words}`);
+};
+
+// The file of the live burette never arrives, as on a slow line.
+await send("Fetch.enable", { patterns: [{ urlPattern: "*/rail-*.js" }] });
+for (const width of WIDTHS) {
+  await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
+  await send("Page.navigate", { url: server.resolvedUrls.local[0] });
+  let tall = 0;
+  for (let i = 0; i < 150 && !tall; i++) {
+    await wait(100);
+    tall = await run('document.querySelector("#tube ~ g")?.getBoundingClientRect().height');
+  }
+  tell(tall > 900, `${width} px wide without live glass: the drawing of the burette is ${Math.round(tall)} px tall`);
+}
+await send("Fetch.disable");
+
 for (const width of WIDTHS) {
   await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Page.navigate", { url: `${server.resolvedUrls.local[0]}#titration` });
@@ -29,8 +49,7 @@ for (const width of WIDTHS) {
       return [...middles, slider.getAttribute("aria-valuenow")];
     })()`);
     const fine = Math.abs(ring - knob) <= NEAR && Math.abs(value - goal) < 0.01;
-    if (!fine) wrong++;
-    console.log(`${fine ? "ok   " : "WRONG"} ${width} px wide at ${Number(value).toFixed(2)} mL of ${goal}: ring ${ring.toFixed(1)}, knob ${knob.toFixed(1)}`);
+    tell(fine, `${width} px wide at ${Number(value).toFixed(2)} mL of ${goal}: ring ${ring.toFixed(1)}, knob ${knob.toFixed(1)}`);
   }
 }
 close();

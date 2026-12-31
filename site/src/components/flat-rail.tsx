@@ -25,16 +25,18 @@ export function FlatRail({ find }: { find: (tall: number) => { stops: Stop[] } }
       paper.current!.toggleAttribute("data-moved", scrollY > 4);
     };
     const watcher = new ResizeObserver(() => {
-      // Until the first screen is painted the rest of the page has no sizes yet.
-      if ("brief" in document.documentElement.dataset) return;
       tall = paper.current!.clientHeight;
       path = trace(find(tall).stops);
       draw();
     });
-    watcher.observe(document.body);
+    const start = () => watcher.observe(document.body);
+    // Until the first screen is painted the rest of the page has no sizes. `entry-server.tsx` tells when it has them.
+    if ("brief" in document.documentElement.dataset) addEventListener("whole", start);
+    else start();
     addEventListener("scroll", draw, { passive: true });
     return () => {
       watcher.disconnect();
+      removeEventListener("whole", start);
       removeEventListener("scroll", draw);
     };
   }, [find]);

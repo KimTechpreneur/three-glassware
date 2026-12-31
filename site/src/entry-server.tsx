@@ -23,11 +23,11 @@ const FIRST = `<style>[data-brief] ${LATER} { content-visibility: hidden; contai
             document.addEventListener("load", ({ target }) => target.localName === "img" && done(), true);
           }).then(() => {
             // One part in each frame, because all at once hold up a phone.
-            const parts = document.querySelectorAll("${LATER}").values(), next = () => requestAnimationFrame(() => setTimeout(() => {
-              const { value } = parts.next();
-              if (!value) return delete dataset.brief;
-              value.style.contentVisibility = "visible";
-              next();
+            const parts = [...document.querySelectorAll("${LATER}")], next = () => requestAnimationFrame(() => setTimeout(() => {
+              parts.shift().style.contentVisibility = "visible";
+              if (parts.length) return next();
+              delete dataset.brief;
+              dispatchEvent(new Event("whole"));
             }));
             next();
           });
