@@ -1,5 +1,5 @@
-// Fails when the page has no drawing of the burette while the live one is held back, when the ring on the pH curve does not stand
-// above the knob of the scale, or when the keys do not move them. Needs a build.
+// Fails when the page has no drawing of the burette while the live one is held back, when sections stay hidden, when the ring on the
+// pH curve does not stand above the knob of the scale, or when the keys do not move them. Needs a build.
 import { setTimeout as wait } from "node:timers/promises";
 import { preview } from "vite";
 import { openChrome } from "./chrome.mjs";
@@ -30,6 +30,26 @@ for (const width of WIDTHS) {
   tell(tall > 900, `${width} px wide without live glass: the drawing of the burette is ${Math.round(tall)} px tall`);
 }
 await send("Fetch.disable");
+
+// The first picture is at hand before the browser has read the sections, as on a second visit.
+await send("Page.enable");
+const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", {
+  source: `new MutationObserver((_, watcher) => {
+    if (!("brief" in document.documentElement.dataset)) return;
+    watcher.disconnect();
+    const picture = document.head.appendChild(new Image());
+    picture.dispatchEvent(new Event("load"));
+    picture.remove();
+  }).observe(document, { attributes: true, childList: true, subtree: true });`,
+});
+await send("Page.navigate", { url: server.resolvedUrls.local[0] });
+let hidden = true;
+for (let i = 0; i < 100 && hidden; i++) {
+  await wait(100);
+  hidden = await run('document.readyState !== "complete" || "brief" in document.documentElement.dataset');
+}
+tell(!hidden, "with the first picture at hand: all sections show");
+await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
 
 for (const width of WIDTHS) {
   await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
