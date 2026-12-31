@@ -79,7 +79,7 @@ Memory is seldom the problem. Equal items share their shapes, and all print come
 
 ## One heavy effect at a time
 
-Many plumes at once, or a solid while it forms, can take a whole frame by themselves. [Effects](effects.md) says which ones are heavy.
+On the same laptop, many plumes at once or a solid while it forms took up to 7 ms, almost half a frame. [Effects](effects.md) says which ones are heavy.
 
 ## Free what you no longer need
 

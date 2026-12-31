@@ -108,6 +108,6 @@ Without chemistry, set `color` and `share` yourself. `share` is how many mL of s
 
 ## Good to know
 
-- **Show one heavy effect at a time on small computers.** Many plumes at once, or a solid while it forms, took 13 to 15 ms of a frame on a laptop with Intel UHD 630 graphics. A frame has about 16.
+- **Show one heavy effect at a time on small computers.** Many plumes at once, or a solid while it forms, took up to 7 ms of a frame on a laptop with Intel UHD 630 graphics. A frame has about 16.
 - **People can ask their device for less motion.** Effects then start with `calm` on, which makes them slower and stops the flicker. You can set `calm` yourself too.
 - **The same `seed` gives the same picture.** It is the last argument of every effect, and helps when you compare pictures in a test.
