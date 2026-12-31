@@ -5,7 +5,7 @@ import { BENCH, PER_ML, trace, ZERO, type Stop } from "@/stage/path.ts";
 const ML = PER_ML * 1000;
 const END = 50 * ML;
 const LINES = Array.from({ length: 51 }, (_, ml) => ml);
-const TUBE = `M-9 -55Q-6.7 -53 -6.7 -47V${END + 12}L-3 ${END + 34}V${END + 60}L-1.2 ${END + 106}H1.2L3 ${END + 60}V${END + 34}L6.7 ${END + 12}V-47Q6.7 -53 9 -55`;
+const TUBE = `M-9 -55Q-6.7 -53 -6.7 -47V${END + 36}Q-6.7 ${END + 46} -3.4 ${END + 50}V${END + 107}L-1.6 ${END + 127}H1.6L3.4 ${END + 107}V${END + 50}Q6.7 ${END + 46} 6.7 ${END + 36}V-47Q6.7 -53 9 -55`;
 /** The flask on the bench. 50 mL stand about 10 mm high in it. */
 const FLOOR = (ZERO - BENCH) * 1000;
 const FLASK = `M-19 ${FLOOR - 145}Q-17 ${FLOOR - 143} -17 ${FLOOR - 139}V${FLOOR - 107}L-42 ${FLOOR - 13}Q-45 ${FLOOR} -35 ${FLOOR}H35Q45 ${FLOOR} 42 ${FLOOR - 13}L17 ${FLOOR - 107}V${FLOOR - 139}Q17 ${FLOOR - 143} 19 ${FLOOR - 145}`;
@@ -50,7 +50,7 @@ export function FlatRail({ find }: { find: (tall: number) => { stops: Stop[] } }
         <path d={TUBE + FLASK} fill="none" strokeWidth="0.5" className="stroke-soft" />
         <path d={LINES.map((ml) => `M0.6 ${ml * ML}H7`).join("")} strokeWidth="0.35" className="stroke-ink" />
         {LINES.map((ml) => <text key={ml} x="-0.6" y={ml * ML + 1.2} fontSize="3.4" textAnchor="end" className="fill-ink">{ml}</text>)}
-        <rect x="-22" y={END + 44} width="44" height="11" rx="2.5" className="fill-ink" />
+        <rect x="-22" y={END + 59.5} width="44" height="11" rx="2.5" className="fill-ink" />
       </g>
     </svg>
   );
