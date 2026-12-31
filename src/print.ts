@@ -91,10 +91,10 @@ export function inked(shape: BufferGeometry, color: Color, liquid = new Liquid()
         float off = letter ? (1.0 - texture2D(uFont, vInk.xy).r) * ${REACH.toFixed(3)} * vInk.z : abs(vInk.y);
         // The outline has the other tone, which takes the place of the ink where that stands out better.
         // It has to stand out from the lightest ground behind the mark, and darker ink from the darkest.
-        float own = bright(diffuse), other = own > 0.4 ? 0.06 : 1.05, most = max(abs(vGround.x), abs(vGround.y)), least = min(abs(vGround.x), abs(vGround.y)), better = contrast(other, most), firm = 0.0;
+        float own = bright(diffuse), other = own > 0.4 ? 0.06 : 1.05, most = max(abs(vGround).x, abs(vGround).y), least = min(abs(vGround).x, abs(vGround).y), better = contrast(other, most), firm = 0.0;
         bool wet = max(vGround.x, vGround.y) > 0.0, swap = wet && better > max(3.5, 1.5 * contrast(own, most)), dim = wet && !swap && least > 0.5 * own;
         // On a middle colour ink is firmer, and has no outline, which would wash it out.
-        if (swap || dim) firm = clamp(4.4 - (swap ? better : least / own), 0.0, 1.0);
+        if (swap || dim) firm = clamp(swap ? 5.5 - better : 4.4 - least / own, 0.0, 1.0);
         if (dim) outgoingLight *= clamp((least / (4.8 + 1.5 * firm) - 0.05) / (own - 0.05), 0.0, 1.0);
         // On a coarse screen a stroke gets up to half as wide again, to fill a pixel.
         float reach = clamp((0.6 + 0.15 * firm) * pixel, vInk.w, 1.5 * vInk.w), inked = stroke(off, reach, pixel);
