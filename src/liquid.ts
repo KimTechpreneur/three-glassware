@@ -259,7 +259,7 @@ const BODY = /* glsl */ `
     through = mix(through, deep, back);
     run += again * back;
   }
-  light = mix(light, vec4((uRoom.g < 0.3 ? 1.0 : 0.1) * through, 1.0), edge);
+  light = mix(light, vec4((uRoom.g < 0.1 ? 1.0 : 0.1) * through, 1.0), edge);
 
   #ifdef TINTS
     gl_FragColor = vec4(mix(vec3(1.0), mix(through, 0.55 * pow(dye, vec3(0.6)), creep), max(cover, creep)), 1.0);
