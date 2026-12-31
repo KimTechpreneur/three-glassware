@@ -53,6 +53,8 @@ export class Stage {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.autoClear = false;
+    // To ask for errors is to wait for the graphics card.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.watcher = new IntersectionObserver((entries) => {
       for (const { target, isIntersecting } of entries) this.approach(this.views.get(target)!, isIntersecting);
     }, { rootMargin: "25% 0px" });
