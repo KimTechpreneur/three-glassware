@@ -58,10 +58,10 @@ export function inked(shape: BufferGeometry, color: Color, liquid = new Liquid()
           if (above > 0.0) run = down > 0.0 ? min(far, p.y / max(-way.y, 1e-6)) - above / down : 0.0;
           if (min(far, run) <= 0.0) return -bright(uRoom);
           if (above - uMilk < max(far * down, 0.0)) return bright(uGrains);
-          // Liquid shows the page behind it, and the deeper its colour, the more light it bends in from the room, though less
-          // from below. A surface that one looks along mirrors the lamps.
-          vec3 through = pow(max(uLiquid, vec3(0.002)), vec3(min(2.5 * run / uWidth, 1.0)));
-          return mix(bright(uRoom), 1.05, (0.6 - 0.5 * min(through.r, min(through.g, through.b))) * (1.0 - down)) * mix(bright(through), 1.0, above < 0.0 ? 0.0 : pow(1.0 - abs(down), 5.0));
+          // Liquid shows the page behind it, and the darker it gets, the more light it bends in from the room. A surface that one
+          // looks along mirrors the page, and the lamps where it is almost level with the eye.
+          float along = step(0.0, above) * pow(1.0 - down, 4.0), share = min(2.5 * run / uWidth, 1.0), through = bright(pow(max(uLiquid, vec3(0.002)), vec3(share)));
+          return mix(mix(bright(uRoom), 0.9, share * (1.0 - through)) * through, mix(bright(uRoom), 0.8, along), along);
         }
         void main() {
           vInk = ink;`)
@@ -69,8 +69,7 @@ export function inked(shape: BufferGeometry, color: Color, liquid = new Liquid()
           vec3 transformed = heart.xyz;
           ${SIGHT.found}
           transformed = position;
-          vec3 high = vec3(0.0, heart.w, 0.0);
-          vGround = vec2(ground(heart.xyz - high), ground(heart.xyz + high));`);
+          vGround = vec2(ground(heart.xyz - vec3(0.0, heart.w, 0.0)), ground(heart.xyz + vec3(0.0, heart.w, 0.0)));`);
     shader.fragmentShader = shader.fragmentShader
       .replace("void main() {", `
         uniform sampler2D uFont;
@@ -92,9 +91,9 @@ export function inked(shape: BufferGeometry, color: Color, liquid = new Liquid()
         // The outline has the other tone, which takes the place of the ink where that stands out better.
         // It has to stand out from the lightest ground behind the mark, and darker ink from the darkest.
         float own = bright(diffuse), other = own > 0.4 ? 0.06 : 1.05, most = max(abs(vGround).x, abs(vGround).y), least = min(abs(vGround).x, abs(vGround).y), better = contrast(other, most), firm = 0.0;
-        bool wet = max(vGround.x, vGround.y) > 0.0, swap = wet && better > max(3.5, 1.5 * contrast(own, most)), dim = wet && !swap && least > 0.5 * own;
+        bool wet = max(vGround.x, vGround.y) > 0.0, dim = wet && better < 4.1 && least / own > 0.4 + 0.06 * better, swap = wet && !dim && better > 1.5 * contrast(own, most);
         // On a middle colour ink is firmer, and has no outline, which would wash it out.
-        if (swap || dim) firm = clamp(swap ? 5.5 - better : 4.4 - least / own, 0.0, 1.0);
+        if (dim || swap) firm = clamp(swap ? 6.0 - better : 4.4 - least / own, 0.0, 1.0);
         if (dim) outgoingLight *= clamp((least / (4.8 + 1.5 * firm) - 0.05) / (own - 0.05), 0.0, 1.0);
         // On a coarse screen a stroke gets up to half as wide again, to fill a pixel.
         float reach = clamp((0.6 + 0.15 * firm) * pixel, vInk.w, 1.5 * vInk.w), inked = stroke(off, reach, pixel);

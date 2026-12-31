@@ -7,7 +7,7 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 - Numbers stay readable on tilted glass when the liquid ends between a line and its number
 - Liquid seen at eye level ends in one quiet line, without dots
 - No stray dots of liquid along the mouth and in the lip of a tipped beaker
-- Small numbers stand out better from salmon, green, orange and light blue liquid, and where they stand half above the surface
+- Small numbers stand out better from salmon, green, orange and light blue liquid, also on a dark page, and where they stand half above the surface
 - The upper rim of a curved surface is a clear line
 
 ## 0.1.0, 31 December 2026
