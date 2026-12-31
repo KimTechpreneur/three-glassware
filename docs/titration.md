@@ -111,7 +111,7 @@ Tick the box.
 
 There is a line every 0.1 mL, and you can guess the last digit between two lines. The number on the scale is what you let out.
 
-In a real burette the surface curves up at the glass. That curve is the meniscus, and you read its lowest point. Here the surface is flat. Seen from the side it is a thin grey band, and you read the middle of it.
+The surface curves up at the glass, as in a real burette. That curve is the meniscus. Read its lowest point, with your eye at the same height.
 
 ## 6. Check the answer
 
@@ -141,4 +141,4 @@ answer.onchange = () => {
 
 ## What the model leaves out
 
-The surface is flat, without a meniscus. The flask mixes at once, so there is no pink swirl that fades when you shake it. Values of pH in strong or salty solutions can differ from a real meter by a few tenths. The [chemistry notes](../src/chemistry/README.md) list the limits and the source of every number.
+The flask mixes at once, so there is no pink swirl that fades when you shake it. Values of pH in strong or salty solutions can differ from a real meter by a few tenths. The [chemistry notes](../src/chemistry/README.md) list the limits and the source of every number.

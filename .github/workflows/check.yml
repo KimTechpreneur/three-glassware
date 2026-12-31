@@ -56,7 +56,7 @@ jobs:
       - run: npx tsc -p checks
 
   visual:
-    # The stored pictures are made on Windows, and the printed marks use its fonts.
+    # The stored pictures are made on Windows.
     runs-on: windows-latest
     timeout-minutes: 15
     steps:

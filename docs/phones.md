@@ -68,9 +68,9 @@ Light is followed through the glass and the liquid in every pixel they cover. So
 | Item, half full | Draw calls | Triangles |
 |---|---|---|
 | `TestTube` | 4 | 6,528 |
-| `Beaker` | 6 | 20,500 |
+| `Beaker` | 6 | 24,340 |
 | `ConicalFlask` | 6 | 16,508 |
-| `MeasuringCylinder` | 8 | 28,964 |
+| `MeasuringCylinder` | 8 | 32,804 |
 | `Burette` | 13 | 23,482 |
 | `Pipette` | 13 | 22,898 |
 | `SeparatingFunnel` | 15 | 38,410 |
@@ -79,7 +79,7 @@ Memory is seldom the problem. Equal items share their shapes, and all print come
 
 ## One heavy effect at a time
 
-Many plumes at once, or a solid while it forms, can take a whole frame by themselves. [Effects](effects.md) says which ones are heavy.
+On the same laptop, many plumes at once or a solid while it forms took up to 7 ms, almost half a frame. [Effects](effects.md) says which ones are heavy.
 
 ## Free what you no longer need
 

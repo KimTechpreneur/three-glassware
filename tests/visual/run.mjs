@@ -5,6 +5,8 @@ import { open } from "./chrome.mjs";
 
 /** Share of pixels that may change before a picture fails. */
 const ALLOWED = 0.002;
+/** How many mL off one may read a burette by its picture, on a white page and on a dark one. */
+const READABLE = 0.05, GROUNDS = ["white", "#1b2230"];
 
 const { values: { update }, positionals: [only = ""] } = parseArgs({ options: { update: { type: "boolean" } }, allowPositionals: true });
 const stored = new URL("pictures/", import.meta.url), failed = new URL("failed/", import.meta.url);
@@ -13,8 +15,10 @@ const write = (url, data) => writeFileSync(url, Buffer.from(data.split(",")[1], 
 
 rmSync(failed, { recursive: true, force: true });
 mkdirSync(stored, { recursive: true });
-// Software rendering gives the same pixels on every machine with the same system fonts.
-const page = await open("tests/visual/index.html", ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--force-device-scale-factor=1"]);
+// Software rendering gives the same pixels on every machine. Effects run slower where a system asks for less motion, so that is set too.
+const page = await open("tests/visual/index.html", [
+  "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--force-device-scale-factor=1", "--force-prefers-no-reduced-motion",
+]);
 const problems = [];
 try {
   const names = await page.run("names");
@@ -34,6 +38,10 @@ try {
   for (const file of readdirSync(stored)) if (!names.includes(file.replace(".png", ""))) {
     if (update) rmSync(new URL(file, stored));
     else problems.push(`${file}: stored picture with no case`);
+  }
+  for (const ground of GROUNDS) {
+    const off = await page.run(`misread(${JSON.stringify(ground)})`);
+    if (Math.abs(off) > READABLE) problems.push(`water in a burette on ${ground} reads ${off.toFixed(3)} mL too high`);
   }
   problems.push(...page.errors);
   console.log(problems.length ? problems.join("\n") : `${update ? "Stored" : "Matched"} pictures in tests/visual/pictures`);
