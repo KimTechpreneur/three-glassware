@@ -12,11 +12,11 @@ import { Spring } from "./spring.ts";
 export class LineUp {
   private readonly items: { vessel: Vessel; shade: Shade; foot: number; wide: number; small?: number }[] = [];
   private readonly bench = new Bench(1.9);
-  private row: Row = { scale: 1, pitch: 0.11, both: true };
-  /** Goes to 1 when all of them are made, so they come up together. */
-  private readonly risen = new Spring(0, 5);
-  /** How much of it can be seen, from 0 to 1. */
-  here = 0;
+  private row!: Row;
+  /** All of them are made. */
+  ready = false;
+  /** The light on them, from 0 to 1. */
+  readonly glow = new Spring(0, 5);
 
   /** Makes the items one after another, in moments when the page has nothing else to do. */
   async fill(scene: Scene, colour: () => string, prepare: (part: Object3D) => Promise<void>) {
@@ -38,11 +38,8 @@ export class LineUp {
       await prepare(shade);
       this.items.push({ vessel, shade, foot: BENCH - facts(name, size).low, ...places });
     }
-    this.risen.goal = 1;
+    this.ready = true;
   }
-
-  /** Metres from one item to the next. */
-  get pitch() { return this.row.pitch; }
 
   arrange(row: Row) {
     this.row = row;
@@ -52,19 +49,23 @@ export class LineUp {
     for (const { vessel } of this.items) vessel.color.set(colour);
   }
 
-  /** Lets the items rise onto the bench as the camera moves away. They leave at once, so they never stand in the words that follow. Returns whether they still move. */
-  show(scale: number, seconds: number, calm: boolean) {
-    const moving = this.risen.step(seconds);
-    if (calm) this.risen.jump(this.risen.goal);
-    const { pitch, both } = this.row, sunk = Math.max(MathUtils.smoothstep(scale / this.row.scale, 1.03, 1.35), 1 - this.risen.value);
-    this.here = 1 - sunk;
-    this.bench.visible = this.here > 0;
+  /** How far their light goes on the wall. On small screens it stays below the words. */
+  get reach() { return this.row.both ? 7 : 4; }
+
+  /** Whether the page is at their section when it is scrolled to `top`. */
+  near(top: number) { return top > this.row.from && top < this.row.to; }
+
+  /** Shows the items while the page is at their section. Returns whether their light still changes. */
+  show(top: number, seconds: number, calm: boolean) {
+    const { pitch, both, from, to } = this.row, here = this.ready && this.near(top);
+    this.glow.goal = here ? MathUtils.smoothstep(Math.min(top - from, to - top), 0, (to - from) / 6) : 0;
+    if (calm) this.glow.jump(this.glow.goal);
+    this.bench.visible = here;
     for (const { vessel, shade, foot, wide, small } of this.items) {
       const place = both ? wide : small;
-      vessel.visible = !!place && this.here > 0;
-      shade.visible = vessel.visible && this.here > 0.9;
-      if (place) vessel.position.set(place * pitch, foot - sunk * 0.9, 0);
+      vessel.visible = shade.visible = !!place && here;
+      if (place) vessel.position.set(place * pitch, foot, 0);
     }
-    return moving;
+    return this.glow.step(seconds);
   }
 }

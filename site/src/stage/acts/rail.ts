@@ -72,8 +72,8 @@ export class Rail extends Act {
     if (this.missing) this.pour(AHEAD);
   }
 
-  /** Where the row of items is on the screen, in pixels, and how much of it is there. */
-  row = { bench: 0, pitch: 0, here: 0 };
+  /** Whether the other items stand beside the burette. */
+  get crowded() { return this.crowd.ready; }
   /** How far the visitor has pushed the row to the left, in pixels. */
   private pushed = 0;
   set slide(pixels: number) {
@@ -121,25 +121,26 @@ export class Rail extends Act {
 
   protected play(seconds: number) {
     this.scroll.goal = scrollY;
-    if (this.calm) this.scroll.jump(scrollY);
+    // The row belongs to its section and has to move with it.
+    if (this.calm || this.crowd.near(scrollY)) this.scroll.jump(scrollY);
     const scrolling = this.scroll.step(seconds), before = this.place.reading;
     this.place = this.find(this.scroll.value);
     if (!this.asked && (scrollY > 40 || !this.missing)) {
       this.asked = true;
       void this.crowd.fill(this.scene, () => `#${this.burette.color.getHexString()}`, this.prepare!).then(() => this.wake());
     }
-    const rising = this.crowd.show(this.place.scale, seconds, this.calm);
+    const lighting = this.crowd.show(this.scroll.value, seconds, this.calm);
     const pouring = this.pour(seconds), dripping = this.drain((this.place.reading - before) / seconds, seconds);
     // The page keeps the books, so the last number is exact.
     this.reading = this.place.reading + this.missing;
     this.burette.reading = this.reading;
     this.flask.volume = this.reading;
     const aiming = [this.lamp.x.step(seconds), this.lamp.y.step(seconds)].includes(true);
-    return rising || scrolling || pouring || dripping || aiming;
+    return lighting || scrolling || pouring || dripping || aiming;
   }
 
   override frame(width: number, height: number) {
-    const { camera, place: { reading, scale, middle, x: stand } } = this, x = stand - this.pushed * this.crowd.here, away = height / scale / 2 / Math.tan(LENS / 2);
+    const { camera, place: { reading, scale, middle, x: stand } } = this, x = this.crowd.near(this.scroll.value) ? stand - this.pushed : stand, away = height / scale / 2 / Math.tan(LENS / 2);
     const above = MathUtils.smoothstep(reading, ENDING, 50) * 0.15;
     camera.aspect = width / height;
     // Shifts the picture as a view camera does, so the tube is seen square on wherever it stands.
@@ -147,7 +148,6 @@ export class Rail extends Act {
     camera.position.set(0, middle + away * Math.sin(above), away * Math.cos(above));
     camera.lookAt(0, middle, 0);
     this.surface = { x, y: height / 2 - (ZERO - this.reading * PER_ML - middle) * scale };
-    this.row = { bench: height / 2 - (BENCH - middle) * scale, pitch: this.crowd.pitch * scale, here: this.crowd.here };
     this.cast(height);
   }
 
@@ -157,8 +157,8 @@ export class Rail extends Act {
     const across = CAST.x - lamp.x.value * 0.02, down = CAST.y + lamp.y.value * 0.014;
     this.scene.environmentRotation.y = lamp.x.value * 0.3;
     wall.shade(beaker, across, down);
-    uniforms.poolGlow.value = beaker.visible ? 1 : this.crowd.here;
-    uniforms.reach.value = beaker.visible ? 1 : 7;
+    uniforms.poolGlow.value = beaker.visible ? 1 : this.crowd.glow.value;
+    uniforms.reach.value = beaker.visible ? 1 : this.crowd.reach;
     if (!beaker.visible) uniforms.pool.value.set(0.05, BENCH + 0.13);
     uniforms.tube.value.set(across * 0.5, 0.0077, ZERO + 0.045 + down, level + down * 0.4);
     uniforms.spot.value.set(0.012, level - 0.01);

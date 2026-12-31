@@ -20,7 +20,7 @@ export function useRail() {
 /** Attributes for a section: what the burette reads when the section fills the screen, and how far down the surface sits then, from 0 to 1. */
 export const stop = (reading: number, at = 0.5) => ({ "data-reading": reading, "data-at": at });
 
-/** Reads the stops from the sections on the page. `tall` is the height of the picture, and `row` is for the view of all items at real size, which also gets its measures as style variables. */
+/** Reads the stops from the sections on the page. `tall` is the height of the picture, and `row` is for the section with items at real size, which also gets its measures as style variables. */
 function survey(tall: number): { stops: Stop[]; row: Row } {
   const wide = innerWidth, phone = wide < 700, beside = !phone && matchMedia(BESIDE).matches;
   const scale = phone ? 2600 : beside ? 4600 : 3600, x = phone ? 40 : beside ? document.documentElement.clientWidth / 2 : 76;
@@ -36,17 +36,22 @@ function survey(tall: number): { stops: Stop[]; row: Row } {
   const bench = beside ? tall - 84 : topOf(document.querySelector("[data-bench]")!) - end - 24;
   Object.assign(last, { top: end, hold: "bench", below: bench - tall / 2, scale: phone ? Math.min(1700, 2.1 * tall) : 2.6 * tall }, !beside && { x: wide - (phone ? 88 : 190), slide: [last.top - 0.15 * tall, end - 0.55 * tall] });
 
-  // On low screens the words need the left side. At real size the tallest item has to fit between the words, or the bar, and the names under the bench. On a phone that is the separating funnel.
-  const view = document.querySelector<HTMLElement>("[data-row]"), low = tall <= 560, row = { scale, pitch: 0.11, both: beside && !low };
+  // On low screens the words need the left side. At real size the burette has to fit between the bar and the names under the bench, but on a phone. Where the others stand below the words, the separating funnel is the tallest.
+  const view = document.querySelector<HTMLElement>("[data-row]"), low = tall <= 560, row = { pitch: 0.11, both: beside && !low, from: 0, to: 0 };
   if (!view) return { stops, row };
-  const bottom = Math.min(tall * 0.84, tall - (low ? 76 : 116)), words = beside ? 40 : view.querySelector("[data-words]")!.getBoundingClientRect().height + 20;
-  row.scale = phone ? Math.min(900, (bottom - words) / 0.29) : (bottom - words) / (ZERO + 0.055 - BENCH);
+  const room = view.clientHeight, bottom = Math.min(room * 0.84, room - (low ? 76 : 116)), words = view.querySelector("[data-words]")!.getBoundingClientRect().height + 20;
+  const metre = Math.min(phone ? 900 : (bottom - 40) / (ZERO + 0.055 - BENCH), beside ? Infinity : (bottom - words) / 0.29);
   const pitch = beside ? Math.min(190, (wide / 2 - 40) / 3.5) : 120, top = topOf(view);
-  row.pitch = pitch / row.scale;
+  row.pitch = pitch / metre;
   view.toggleAttribute("data-both", row.both);
-  for (const [name, pixels] of Object.entries({ pitch, bench: bottom, tube: x })) view.style.setProperty(`--${name}`, `${pixels}px`);
-  stops.push(...[top, top + view.clientHeight - tall].map((top, i): Stop => ({ top, reading: Number(view.dataset.row) + i, hold: "bench", scale: row.scale, x, below: bottom - tall / 2 })));
-  return { stops: stops.sort((a, b) => a.top - b.top), row };
+  for (const [name, pixels] of Object.entries({ pitch, metre, bench: bottom, tube: x })) view.style.setProperty(`--${name}`, `${pixels}px`);
+  // The bench moves with the page from the moment the heading comes in until it is gone behind the bar.
+  Object.assign(row, { from: topOf(view.querySelector("h2")!) - tall, to: top + bottom - 64 });
+  const next = stops.findIndex((one) => one.top > top), [before, after] = [stops[next - 1], stops[next]];
+  before.top = Math.min(before.top, row.from - 0.15 * tall);
+  after.top = Math.max(after.top, row.to + 0.3 * tall);
+  stops.splice(next, 0, ...[row.from, row.to].map((at, i): Stop => ({ top: at, reading: Number(view.dataset.row) + i, hold: "bench", scale: metre, x, below: top + bottom - at - tall / 2 })));
+  return { stops, row };
 }
 
 /** The burette that runs behind the whole page. `onAct` must stay the same function. */

@@ -21,8 +21,8 @@ export interface Stop {
   slide?: [from: number, to: number];
 }
 
-/** How the other items stand beside the burette at real size: pixels to a metre, metres from one to the next, and whether they stand on both sides. */
-export interface Row { scale: number; pitch: number; both: boolean }
+/** How the other items stand beside the burette at real size: metres from one to the next, whether they stand on both sides, and between which places of the page they do. */
+export interface Row { pitch: number; both: boolean; from: number; to: number }
 
 /** The burette at one moment. `middle` is how high the camera points on the tube, in metres. */
 interface Place { reading: number; scale: number; middle: number; x: number }
