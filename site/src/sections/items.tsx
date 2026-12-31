@@ -25,14 +25,16 @@ export function Items() {
   const rail = useRail(), row = useRef<HTMLDivElement>(null), names = useRef<HTMLUListElement>(null);
   useEffect(() => {
     if (!rail) return;
-    // The names go where the glass goes, and leave before it sinks.
+    // The names go where the glass goes, and leave before it sinks. They are written after all others have read, so the page is laid out once.
     const follow = () => {
-      const { style } = names.current!, { bench, pitch, here } = rail.row, seen = 1 - 40 * (1 - here);
-      if (seen > 0) {
-        style.translate = `0 ${bench - row.current!.getBoundingClientRect().top}px`;
-        style.setProperty("--step", `${pitch}px`);
-      }
-      style.opacity = seen > 0 ? String(seen) : "";
+      const { style } = names.current!, { bench, pitch, here } = rail.row, seen = 1 - 40 * (1 - here), top = seen > 0 ? row.current!.getBoundingClientRect().top : 0;
+      queueMicrotask(() => {
+        if (seen > 0) {
+          style.translate = `0 ${bench - top}px`;
+          style.setProperty("--step", `${pitch}px`);
+        }
+        style.opacity = seen > 0 ? String(seen) : "";
+      });
     };
     const slide = () => { rail.slide = row.current!.scrollLeft; };
     const box = row.current!;
