@@ -4,6 +4,8 @@
 
 A new case is one line in `cases.ts`.
 
+It also draws water in a burette at eye level, on a white page and on a dark one. The edge that stands out most has to be within 0.05 mL of the real reading.
+
 ## When a picture fails
 
 Look in `failed/`. There is the new picture, and a copy with the changed pixels in red.
