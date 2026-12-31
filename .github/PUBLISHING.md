@@ -1,13 +1,11 @@
 # Publishing to npm
 
-Only the owner can do these steps. The first version goes to npm by hand. All later ones are published by `workflows/publish.yml` with provenance, and no token is stored anywhere.
+Only the owner can do these steps. Version 0.1.0 went to npm by hand. All later ones are published by `workflows/publish.yml` with provenance, and no token is stored anywhere.
 
 ## Once
 
-1. Create an account on npmjs.com if needed, and turn on two factor sign in.
-2. On an up to date `main` with no open changes, run `npm login`, then `npm publish`. It runs every check first and takes about two minutes.
-3. On npmjs.com open the package, then Settings, then Trusted Publisher, and choose GitHub Actions. Enter user `KimTechpreneur`, repository `three-glassware`, workflow `publish.yml` and environment `npm`. Allow `npm publish`, not only staged publishing.
-4. In the same settings, under publishing access, require two factor sign in and disallow tokens.
+1. On npmjs.com open the package, then Settings, then Trusted Publisher, and choose GitHub Actions. Enter user `KimTechpreneur`, repository `three-glassware`, workflow `publish.yml` and environment `npm`. Allow `npm publish`, not only staged publishing.
+2. In the same settings, under publishing access, require two factor sign in and disallow tokens.
 
 ## Every release
 
