@@ -207,8 +207,8 @@ const BODY = /* glsl */ `
     vec4 end = projectionMatrix * modelViewMatrix * vec4(drawn + d * (touch - 0.0005), 1.0);
     gl_FragDepth = 0.5 + 0.5 * end.z / end.w;
   #endif
-  // The liquid creeps up the glass, which draws a dark line round the front of a flat surface.
-  float curved = min(900.0 * uCurve.z, 1.0), pixel = max(fwidth(above), 1e-5), creep = (1.0 - curved) * (1.0 - smoothstep(0.3, 1.0, abs(above) / max(0.0007, 1.5 * pixel)));
+  // The liquid creeps up the glass, which draws a dark line round the front of its surface.
+  float curved = min(900.0 * uCurve.z, 1.0), pixel = max(fwidth(above), 1e-5), creep = 1.0 - smoothstep(0.3, 1.0, abs(above - uCurve.z) / max(0.0007 - 0.0004 * curved, 1.5 * pixel));
   if (above > uCurve.z) {
     // Seen through the empty part, so carry on down to the surface.
     #ifndef DEEP
