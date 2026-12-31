@@ -1,5 +1,6 @@
 import { Color, NeutralToneMapping, WebGLRenderer, type Object3D, type Texture } from "three";
 import type { Room } from "@/content/rooms.ts";
+import { nextFrame } from "@/lib/idle.ts";
 import type { Act } from "./act.ts";
 
 interface View {
@@ -21,7 +22,6 @@ const PAUSE = 150;
 
 const colourOf = (element: HTMLElement) => getComputedStyle(element).getPropertyValue("--stage");
 const isDark = (element: HTMLElement) => element.closest<HTMLElement>("[data-theme]")!.dataset.theme === "dark";
-const nextFrame = () => new Promise(requestAnimationFrame);
 
 /**
  * One canvas for the whole page. It draws each act inside its own element, and only while that element is on screen.

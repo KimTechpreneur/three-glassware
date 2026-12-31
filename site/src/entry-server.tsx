@@ -16,7 +16,14 @@ const FIRST = `<script>
           addEventListener("load", function show({ target }) {
             if (target !== document && target.localName !== "img") return;
             removeEventListener("load", show, true);
-            requestAnimationFrame(() => setTimeout(() => delete dataset.brief));
+            // One part in each frame, because all at once hold up a phone.
+            const parts = document.querySelectorAll(":is(section ~ section, #page > .page ~ *)").values(), next = () => requestAnimationFrame(() => setTimeout(() => {
+              const { value } = parts.next();
+              if (!value) return delete dataset.brief;
+              value.style.contentVisibility = "visible";
+              next();
+            }));
+            next();
           }, true);
         }
       }
@@ -33,11 +40,11 @@ const head = ({ path, title, description, hidden }: Route) => `<title>${escape(t
     <meta property="og:image:alt" content="The same flask and beaker of pink liquid on a light and on a dark background, with a burette between them.">
     <meta name="twitter:card" content="summary_large_image">${path ? "" : `\n    ${FIRST}`}`;
 
-/** Every page as the file it is written to, its head, its body and the files that it needs next. */
+/** Every page as the file it is written to, its head, its body and the file that it needs next. */
 export const render = () => Promise.all(ROUTES.map(async (route) => ({
   file: route.path.endsWith(".html") ? route.path : `${route.path}index.html`,
   head: head(route),
-  soon: route.soon,
+  source: route.source,
   body: renderToString(<App page={await route.page()} />),
 })));
 
