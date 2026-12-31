@@ -109,8 +109,7 @@ function castOfVessel(vessel: Vessel): Cast {
       vec3 lamp = mix(vec3(-0.12 * light.r), light.g * tint * uClear - light.r, uFull), room = mix(vec3(0.5), 1.0 - 0.6 * tint, uFull);
       vec3 shade = (1.0 + 0.62 * uNear * lamp) * (1.0 - contact * uNear * room);
       // Coloured light is dimmed as a whole to what a white bench can show. Cut off channel by channel, orange would turn yellow.
-      float most = max(shade.r, max(shade.g, shade.b)), can = mix(1.1, 2.0, min(tint.r, min(tint.g, tint.b)));
-      shade *= min(can / most, 1.0);`,
+      shade *= min(mix(1.1, 2.0, min(tint.r, min(tint.g, tint.b))) / max(shade.r, max(shade.g, shade.b)), 1.0);`,
     place(world, bench) {
       const { elements: from } = vessel.matrixWorld, unit = Math.hypot(from[4], from[5], from[6]), gear = surfaceUnder(vessel);
       // Nothing is cut off on the bench, which has no edges here.

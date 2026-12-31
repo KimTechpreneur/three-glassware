@@ -242,7 +242,7 @@ export abstract class Vessel extends Group<VesselEvents> {
   /** Draws a ring on the surface, `radius` metres round the world point `at`, or round the last one. */
   ripple(radius: number, strength: number, at?: Vector3) {
     if (at) this.worldToLocal(this.middle.copy(at));
-    this.liquid.ripple(radius, strength);
+    this.liquid.ripple(radius, strength, this.middle);
   }
 
   // A renderer calls this before it looks at what is visible.

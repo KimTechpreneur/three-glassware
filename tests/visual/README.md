@@ -4,7 +4,12 @@
 
 A new case is one line in `cases.ts`.
 
-It also draws water in a burette at eye level, on a white page and on a dark one. The edge that stands out most has to be within 0.05 mL of the real reading.
+It also looks closely at a few things, on white, grey and dark pages. These checks are in `looks.ts`:
+
+- Water in a burette at eye level reads within 0.05 mL, by the edge that stands out most, and the rim above it is a clear line
+- The surface of a liquid at eye level is one line without dots
+- No liquid shows along the mouth of a tipped beaker
+- Small numbers stand out by at least 3 to 1 from the liquid colours in the list there. Green on grey is still short of that, with 2.9 to 1
 
 ## When a picture fails
 
