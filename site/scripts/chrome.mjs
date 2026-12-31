@@ -27,7 +27,8 @@ export async function openChrome() {
   });
   const run = async (expression) => (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result.value;
   const close = () => {
-    chrome.once("exit", () => rm(profile, { recursive: true, force: true, maxRetries: 10 }));
+    // A file that is still locked may stay behind, since more tries can take minutes.
+    chrome.once("exit", () => rm(profile, { recursive: true, force: true, maxRetries: 1 }).catch(() => {}));
     send("Browser.close");
   };
   // No picture and no measure may depend on the scroll bar of one system.
