@@ -13,8 +13,6 @@ const swollen = (radius: number) => radius + Math.min(SWELL, radius * 0.15);
 /** How far the bottom corner is cut, so that it stays inside the rounded glass. */
 const BEVEL = 0.0022;
 const UP = new Vector3(0, 1, 0);
-/** A flat surface: half the height in metres and one over the square of the radius of the air above it, and how far it climbs the glass. */
-const FLAT = new Vector3(1, 0, 0);
 /** World height of the surface when there is no liquid. */
 const NOWHERE = -1e6;
 
@@ -30,7 +28,7 @@ export const SIGHT = {
   found: /* glsl */ `
     vAt = position;
     mat3 turn = mat3(modelMatrix);
-    vRay = (isOrthographic ? -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]) : (modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition) * turn;
+    vRay = (isOrthographic ? (vec4(0.0, 0.0, -1.0, 0.0) * viewMatrix).xyz : (modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition) * turn;
     vSurface = vec4(uNormal * turn, dot(uNormal, uPoint - modelMatrix[3].xyz)) / uUnit;`,
 };
 
@@ -165,8 +163,8 @@ const TRACE = /* glsl */ `
     vec2 air = hollow(o, d);
     float rise = uCurve.z > 0.0 ? 1.0 : dot(vSurface.xyz, d);
     // A ray can start in that air, since the glass that is drawn has flat sides. It never goes down into a flat surface.
-    air = rise > 0.0 && air.y > 2e-5 && air.x < run ? max(air, 0.0) : vec2(run);
-    met = smoothstep(0.0, 0.12 * uWidth / max(rise, 1e-3), min(air.y, run) - air.x);
+    air = rise > 0.0 && air.y > 2e-5 ? clamp(air, 0.0, run) : vec2(run);
+    met = smoothstep(0.0, 0.12 * uWidth / max(rise, 1e-3), air.y - air.x);
     rest = air.y < run && under(o + d * air.y) > 0.0 ? run - air.y : 0.0;
     return air.x;
   }
@@ -218,13 +216,9 @@ const BODY = /* glsl */ `
       far = leave(at, d, exit);
     #endif
     float fall = hollow(drawn, d).y, spare = far - fall, soft = pixel / max(-dot(vSurface.xyz, d), 0.001), low = under(drawn + d * fall);
-    if (uCurve.z > 0.0) {
-      spare = low * uCurve.x;
-      soft = pixel;
-    }
     cover = min(fall, low) > 0.0 ? smoothstep(0.0, max(soft, 1e-5), spare) : 0.0;
     if (cover + creep <= 0.0) discard;
-    at += d * max(fall, 0.0) - vec3(pulled(at), 0.0, 0.0);
+    at = drawn + d * max(fall, 0.0);
     at.x += pulled(at);
     vec3 spread = at - vMiddle;
     side = wall(at.y);
@@ -310,7 +304,7 @@ export class Liquid {
    * Where the surface is, and what is under it. Until there is liquid, it is far below everything.
    * Solids of the colour `uGrains` hide what is behind them up to the height `uMilk` over the surface, which is 0 or less.
    */
-  readonly surface = { uPoint: { value: new Vector3(0, NOWHERE, 0) }, uNormal: { value: new Vector3(0, 1, 0) }, uCurve: { value: FLAT.clone() }, uUnit: { value: 1 }, uWidth: { value: 1 }, uLiquid: { value: this.color }, uMilk: { value: NOWHERE }, uGrains: { value: this.color }, uRoom: { value: new Color() } };
+  readonly surface = { uPoint: { value: new Vector3(0, NOWHERE, 0) }, uNormal: { value: new Vector3(0, 1, 0) }, uCurve: { value: new Vector3() }, uUnit: { value: 1 }, uWidth: { value: 1 }, uLiquid: { value: this.color }, uMilk: { value: NOWHERE }, uGrains: { value: this.color }, uRoom: { value: new Color() } };
   private readonly lip?: Lip;
   private readonly rim: number;
   private readonly uniforms = {
@@ -332,8 +326,8 @@ export class Liquid {
    * Round its lowest point it curves up, by `climb` metres at the glass `radius` metres away.
    */
   settle(level: number, middle: Vector3, unit: number, normal = UP, climb = 0, radius = 0) {
-    if (climb) this.uniforms.uCurve.value.set(climb, swollen(radius) ** -2, climb);
-    else this.uniforms.uCurve.value.copy(FLAT);
+    // Half the height and one over the square of the radius of the air above it. For a flat surface that is wide without end.
+    this.uniforms.uCurve.value.set(climb || 1, climb && swollen(radius) ** -2, climb);
     this.uniforms.uPoint.value.copy(middle).setY(level);
     this.uniforms.uNormal.value.copy(normal);
     this.uniforms.uUnit.value = unit;
