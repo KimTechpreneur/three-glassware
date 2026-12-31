@@ -24,8 +24,12 @@ const FIRST = `<style>[data-brief] ${LATER} { content-visibility: hidden; contai
           }).then(() => {
             // One part in each frame, because all at once hold up a phone.
             const parts = [...document.querySelectorAll("${LATER}")], next = () => requestAnimationFrame(() => setTimeout(() => {
-              parts.shift().style.contentVisibility = "visible";
-              if (parts.length) return next();
+              // None are here yet when the picture was at hand before the page was read.
+              const part = parts.shift();
+              if (part) {
+                part.style.contentVisibility = "visible";
+                return next();
+              }
               delete dataset.brief;
               dispatchEvent(new Event("whole"));
             }));
