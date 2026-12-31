@@ -27,11 +27,12 @@ const Entry = ({ onSelect, children, aside, words }: EntryProps) => (
   </Command.Item>
 );
 
-/** A whole word comes first, then the start of a word in the name, the start of another word, and a hit inside a word. */
+/** A whole word of the name comes first, then another whole word, the start of a word in the name, the start of another word, and a hit inside a word. */
 function rank(name: string, asked: string, others: string[] = []) {
-  const words = name.toLowerCase().split(/[^\p{L}\d]+/u), all = [...words, ...others];
+  const words = name.toLowerCase().split(/[^\p{L}\d]+/u);
   const marks = asked.toLowerCase().trim().split(/\s+/).map((part) => {
-    if (all.includes(part)) return 1;
+    if (words.includes(part)) return 1;
+    if (others.includes(part)) return 0.9;
     if (words.some((word) => word.startsWith(part))) return 0.8;
     if (others.some((word) => word.startsWith(part))) return 0.6;
     return words.some((word) => word.includes(part)) ? 0.2 : 0;
