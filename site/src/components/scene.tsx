@@ -23,7 +23,7 @@ const Drawn = lazy(async () => {
 });
 
 /** A ready scene. It brings a canvas of its own, which holds up a phone, so there it stays a picture until somebody presses the button. Elsewhere a look is enough. */
-export function Scene({ name, className }: { name: SceneName; className?: string }) {
+export function Scene({ name, tall, className }: { name: SceneName; tall?: boolean; className?: string }) {
   const box = useRef<HTMLDivElement>(null), stage = useContext(StageContext), touch = useMedia("(hover: none)"), calm = useCalm(), Part = PARTS[name];
   const [able, setAble] = useState(false), [live, setLive] = useState(false), [drawn, setDrawn] = useState(false), stayed = useStayed(box, able && !touch);
   useEffect(() => void stage?.then((open) => setAble(!!open)), [stage]);
@@ -38,7 +38,7 @@ export function Scene({ name, className }: { name: SceneName; className?: string
     <div ref={box} tabIndex={-1} data-still={name} data-live={live ? "" : undefined} className={cn("relative overflow-clip bg-page", className)}>
       {live && <Suspense><Part className="h-full" /></Suspense>}
       {/* The canvas is empty until its light and shaders are ready, so the picture covers it until then. */}
-      {!drawn && <div className="absolute inset-0 bg-page"><Still name={name} /></div>}
+      {!drawn && <div className="absolute inset-0 bg-page"><Still name={name} className={tall ? "h-96" : "w-full object-contain"} /></div>}
       {live && !drawn && <Suspense><Drawn tell={tell} /></Suspense>}
       {/* With less motion the scene opens at rest and has a play button of its own. */}
       {able && touch && !live && <Button kind="line" size="s" onClick={play} className="absolute right-3 bottom-3">{calm ? "Open" : "Play"}</Button>}

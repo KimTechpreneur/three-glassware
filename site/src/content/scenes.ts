@@ -1,7 +1,7 @@
 import { SAFETY } from "./titration.ts";
 
 export type SceneName = "pouring-beaker" | "titration" | "boiling-flask" | "glassware-shelf";
-/** `tall` scenes bring controls of their own below the glass. */
+/** `tall` scenes bring controls of their own below the glass, which is 24rem high there. */
 export interface ReadyScene { name: SceneName; title: string; line: string; words: string; tall?: boolean; note?: string }
 
 /** Scenes from the `registry` folder that go into a project with one command. */

@@ -33,7 +33,7 @@ export const ScenePage = ({ name, title, line, tall, note }: ReadyScene) => (
         <p className="mt-3 text-lead text-soft">{line}.</p>
         <NoGlass />
       </div>
-      <Scene name={name} className={cn("overflow-hidden rounded-l border border-line", tall ? "h-146 lg:h-132" : "h-[60svh] min-h-90")} />
+      <Scene name={name} tall={tall} className={cn("overflow-hidden rounded-l border border-line", tall ? "h-146 lg:h-132" : "h-[60svh] min-h-90")} />
       {note && <p className="text-small text-soft">{note}</p>}
       <SceneCommand name={name} />
       <CodePanel tabs={FILES[name]} />
