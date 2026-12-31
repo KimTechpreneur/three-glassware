@@ -57,7 +57,7 @@ const TRACE = /* glsl */ `
   uniform int uPoints;
   uniform float uWidth;
   uniform vec2 uRipple;
-  uniform vec3 uCurve;
+  uniform vec3 uCurve, uRoom;
   uniform float uLens;
   uniform mat4 modelViewMatrix, projectionMatrix;
   varying vec3 vMiddle;
@@ -146,10 +146,14 @@ const TRACE = /* glsl */ `
   // The way up from the surface.
   vec3 upward(vec3 p) { return normalize(vSurface.xyz * under(p) / uCurve.x - vec3(p.x, 0.0, p.z) * uCurve.y); }
 
+  // How deep the last ray dips into that air, from 0 where it only touches it.
+  float dip;
+
   // Where a ray goes into that air, and where it comes out.
   vec2 hollow(vec3 o, vec3 d) {
     float low = under(o), rise = dot(vSurface.xyz, d) / uCurve.x;
     float A = dot(d.xz, d.xz) * uCurve.y + rise * rise, B = dot(o.xz, d.xz) * uCurve.y - low * rise, s = B * B - A * (dot(o.xz, o.xz) * uCurve.y + low * low - 1.0);
+    dip = s / A;
     return s > 0.0 ? (vec2(-1.0, 1.0) * sqrt(s) - B) / A : vec2(-1.0);
   }
 
@@ -206,10 +210,8 @@ const BODY = /* glsl */ `
     vec4 end = projectionMatrix * modelViewMatrix * vec4(drawn + d * (touch - 0.0005), 1.0);
     gl_FragDepth = 0.5 + 0.5 * end.z / end.w;
   #endif
-  // The liquid creeps up the glass, which draws a dark line round the front.
-  float pixel = fwidth(above), creep = uCurve.z > 0.0
-    ? 0.5 - 0.5 * smoothstep(0.0, 1.0, abs(above - uCurve.z) / max(0.0003, 1.5 * pixel))
-    : 1.0 - smoothstep(0.3, 1.0, abs(above) / max(0.0007, 1.5 * pixel));
+  // The liquid creeps up the glass, which draws a dark line round the front of a flat surface.
+  float curved = min(900.0 * uCurve.z, 1.0), pixel = fwidth(above), creep = (1.0 - curved) * (1.0 - smoothstep(0.3, 1.0, abs(above) / max(0.0007, 1.5 * pixel)));
   if (above > uCurve.z) {
     // Seen through the empty part, so carry on down to the surface.
     #ifndef DEEP
@@ -239,6 +241,8 @@ const BODY = /* glsl */ `
   float run = traverse(at, way, leave(at, way, exit)), wide = 2.0 * side.x;
   at += way * run;
   vec3 up = upward(at);
+  // Where the line of sight only grazes a curved surface, that mirrors the dark below. This is the edge that one reads.
+  float edge = met * smoothstep(0.0, fwidth(dip), dip) * curved * up.y * (1.0 - smoothstep(0.0, 0.8, dot(way, up)));
   run = mix(whole, run + rest, met);
   vec3 through = pow(dye, vec3(depth(run, wide)));
   vec4 light = beyond(at, way, exit, d, through, 0.15);
@@ -255,6 +259,7 @@ const BODY = /* glsl */ `
     through = mix(through, deep, back);
     run += again * back;
   }
+  light = mix(light, vec4((uRoom.g < 0.3 ? 1.0 : 0.1) * through, 1.0), edge);
 
   #ifdef TINTS
     gl_FragColor = vec4(mix(vec3(1.0), mix(through, 0.55 * pow(dye, vec3(0.6)), creep), max(cover, creep)), 1.0);
