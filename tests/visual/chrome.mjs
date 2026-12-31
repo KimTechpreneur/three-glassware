@@ -1,6 +1,7 @@
 // Serves the repository with Vite and drives one headless Chrome over its debugging protocol.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -72,7 +73,8 @@ export async function open(path, flags = []) {
     await gone;
     socket.close();
     await server.close();
-    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    // Windows can lock a file of a closed Chrome for a while. What is left goes with the other temporary files.
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
   }
 
   try {
