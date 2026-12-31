@@ -208,14 +208,16 @@ const BODY = /* glsl */ `
     gl_FragDepth = 0.5 + 0.5 * end.z / end.w;
   #endif
   // The liquid creeps up the glass, which draws a dark line round the front of a flat surface.
-  float curved = min(900.0 * uCurve.z, 1.0), pixel = fwidth(above), creep = (1.0 - curved) * (1.0 - smoothstep(0.3, 1.0, abs(above) / max(0.0007, 1.5 * pixel)));
+  float curved = min(900.0 * uCurve.z, 1.0), pixel = max(fwidth(above), 1e-5), creep = (1.0 - curved) * (1.0 - smoothstep(0.3, 1.0, abs(above) / max(0.0007, 1.5 * pixel)));
   if (above > uCurve.z) {
     // Seen through the empty part, so carry on down to the surface.
     #ifndef DEEP
       far = leave(at, d, exit);
     #endif
-    float fall = hollow(drawn, d).y, spare = far - fall, soft = pixel / max(-dot(vSurface.xyz, d), 0.001), low = under(drawn + d * fall);
-    cover = min(fall, low) > 0.0 ? smoothstep(0.0, max(soft, 1e-5), spare) : 0.0;
+    // Seen along the surface, a hair in height moves the place where the ray meets it a long way.
+    drawn += vSurface.xyz * (above + vSurface.w - dot(vSurface.xyz, drawn));
+    float fall = hollow(drawn, d).y;
+    cover = min(fall, under(drawn + d * fall)) > 0.0 ? smoothstep(0.0, pixel / max(-dot(vSurface.xyz, d), 0.001), far - fall) : 0.0;
     if (cover + creep <= 0.0) discard;
     at = drawn + d * max(fall, 0.0);
     at.x += pulled(at);
