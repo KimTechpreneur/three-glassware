@@ -20,6 +20,8 @@
 @property --chart-3 { syntax: "<color>"; inherits: true; initial-value: #e2560a; }
 @property --chart-4 { syntax: "<color>"; inherits: true; initial-value: #1f7a4d; }
 @property --muted { syntax: "<color>"; inherits: true; initial-value: #25322f; }
+@property --background { syntax: "<color>"; inherits: true; initial-value: #0c1413; }
+@property --foreground { syntax: "<color>"; inherits: true; initial-value: #eaf0ee; }
 
 :root {
   --page: light-dark(#e9edec, #0c1413);
@@ -81,6 +83,8 @@
   --liquid: var(--fill);
   --primary: var(--fill);
   --muted: var(--line);
+  --background: var(--page);
+  --foreground: var(--ink);
   transition: --liquid 600ms var(--glide);
 }
 
