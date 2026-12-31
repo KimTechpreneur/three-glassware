@@ -5,8 +5,6 @@ import { open } from "./chrome.mjs";
 
 /** Share of pixels that may change before a picture fails. */
 const ALLOWED = 0.002;
-/** How many mL off one may read a burette by its picture, on a white page and on a dark one. */
-const READABLE = 0.05, GROUNDS = ["white", "#1b2230"];
 
 const { values: { update }, positionals: [only = ""] } = parseArgs({ options: { update: { type: "boolean" } }, allowPositionals: true });
 const stored = new URL("pictures/", import.meta.url), failed = new URL("failed/", import.meta.url);
@@ -39,11 +37,7 @@ try {
     if (update) rmSync(new URL(file, stored));
     else problems.push(`${file}: stored picture with no case`);
   }
-  for (const ground of GROUNDS) {
-    const off = await page.run(`misread(${JSON.stringify(ground)})`);
-    if (Math.abs(off) > READABLE) problems.push(`water in a burette on ${ground} reads ${off.toFixed(3)} mL too high`);
-  }
-  problems.push(...page.errors);
+  problems.push(...await page.run("looks()"), ...page.errors);
   console.log(problems.length ? problems.join("\n") : `${update ? "Stored" : "Matched"} pictures in tests/visual/pictures`);
 } finally {
   await page.close();
