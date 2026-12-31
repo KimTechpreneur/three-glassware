@@ -88,7 +88,7 @@ function PourBench({ intro }: { intro: ReactNode }) {
           <Figure caption="mL in the flask"><LiveNumber act={act} read={({ flask }) => flask.volume} digits={1} start={0} /></Figure>
           {missed > 0
             ? <Figure caption="mL beside the flask">{missed.toFixed(1)}</Figure>
-            : <Figure caption="mL together"><LiveNumber act={act} read={(now) => now.together} digits={1} start={150} /></Figure>}
+            : <Figure caption="mL with the stream"><LiveNumber act={act} read={(now) => now.together} digits={1} start={150} /></Figure>}
         </div>
         <LiquidPicker />
         {calm && !asked && <p className="text-soft">Motion is off. Press play to see it pour.</p>}
