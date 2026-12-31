@@ -47,7 +47,9 @@ export class Rail extends Act {
   private still = 0;
 
   static async make(stops: Stop[], row: Row) {
-    return new Rail(stops, row, ...await inTurn(() => new Burette(), () => new ConicalFlask(), () => new Beaker(150)));
+    // The first one also draws the sheet of letters, so the burette, which has the most marks, comes last.
+    const [flask, beaker, burette] = await inTurn(() => new ConicalFlask(), () => new Beaker(150), () => new Burette());
+    return new Rail(stops, row, burette, flask, beaker);
   }
 
   private constructor(stops: Stop[], row: Row, burette: Burette, flask: ConicalFlask, beaker: Beaker) {
