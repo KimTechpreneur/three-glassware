@@ -306,8 +306,11 @@ export const meniscus = (radius: number) => ((0.0044 * radius) / Math.hypot(0.00
 export class Liquid {
   readonly faces: Faces;
   readonly color = new Color("#f4f7fc");
-  /** Where the surface is, and what is under it. Until there is liquid, it is far below everything. */
-  readonly surface = { uPoint: { value: new Vector3(0, NOWHERE, 0) }, uNormal: { value: new Vector3(0, 1, 0) }, uCurve: { value: FLAT.clone() }, uUnit: { value: 1 }, uWidth: { value: 1 }, uLiquid: { value: this.color } };
+  /**
+   * Where the surface is, and what is under it. Until there is liquid, it is far below everything.
+   * Solids of the colour `uGrains` hide what is behind them up to the height `uMilk` over the surface, which is 0 or less.
+   */
+  readonly surface = { uPoint: { value: new Vector3(0, NOWHERE, 0) }, uNormal: { value: new Vector3(0, 1, 0) }, uCurve: { value: FLAT.clone() }, uUnit: { value: 1 }, uWidth: { value: 1 }, uLiquid: { value: this.color }, uMilk: { value: NOWHERE }, uGrains: { value: this.color } };
   private readonly lip?: Lip;
   private readonly rim: number;
   private readonly uniforms = {
@@ -341,7 +344,11 @@ export class Liquid {
 
   /** How cloudy solids make it, from 0 for clear to 1 for milky. This is the share they hide across the widest part. */
   get cloud() { return this.uniforms.uCloud.value; }
-  set cloud(share: number) { this.uniforms.uCloud.value = share; }
+  set cloud(share: number) {
+    this.uniforms.uCloud.value = share;
+    this.surface.uMilk.value = share > 0.5 ? 0 : NOWHERE;
+    this.surface.uGrains.value = this.color;
+  }
 
   /** Draws a ring on the surface, `radius` metres round the point that `settle` was given. */
   ripple(radius: number, strength: number) {

@@ -8,6 +8,7 @@ import {
 import { tints } from "../src/light.ts";
 import { meniscus } from "../src/liquid.ts";
 import { GLASS } from "../src/materials.ts";
+import { levelOf } from "../src/volume.ts";
 
 const near = (got: number, want: number, within: number) => assert.ok(Math.abs(got - want) <= within, `${got} is not ${want}`);
 
@@ -176,4 +177,18 @@ test("a plume is not drawn where milk hides it", () => {
   };
   assert.equal(shows(0.01), true);
   assert.equal(shows(0.1), false);
+});
+
+test("marks know how high solids stand in front of which they are read", () => {
+  const vessel = new Beaker(), solid = new Precipitate(vessel), { uMilk, uGrains } = vessel["liquid"].surface;
+  vessel.contents = new Solution({ AgNO3: 0.1 }, 50);
+  solid.update(1 / 60);
+  assert.ok(uMilk.value < -1, "clear liquid counts as milk");
+  vessel.receive(50, undefined, new Solution({ NaCl: 0.1 }, 50));
+  const wait = (seconds: number) => { for (let i = 0; i < seconds * 60; i++) solid.update(1 / 60); };
+  wait(3);
+  near(uMilk.value, 0, 0.003);
+  assert.equal(uGrains.value, solid.color);
+  wait(40);
+  near(uMilk.value, levelOf(vessel["inside"], solid.amount) - levelOf(vessel["inside"], 100), 0.001);
 });

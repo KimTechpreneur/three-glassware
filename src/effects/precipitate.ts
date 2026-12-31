@@ -216,7 +216,14 @@ export class Precipitate extends VesselEffect {
     this.plume.material.visible = uniforms.uMurky.value < MILK;
     this.visible = adrift + this.settled + this.coming > 1e-6;
     // The solid is drawn here layer by layer, so the liquid must not cloud over as well.
+    const { surface } = vessel["liquid"], deep = uniforms.uHides.value * uniforms.uWidth.value;
     vessel["liquid"].cloud = 0;
+    if (!this.visible) return;
+    // Marks on the glass want to know how high it stands where it hides most of what is behind.
+    let top = LAYERS;
+    while (top && uniforms.uLoose.value[top - 1] * deep < 1) top--;
+    surface.uMilk.value = (uniforms.uBed.value - this.inside.surface) * (1 - top / LAYERS);
+    surface.uGrains.value = this.color;
   }
 
   override dispose() {
