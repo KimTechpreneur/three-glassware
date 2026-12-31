@@ -357,7 +357,9 @@ export class Liquid {
 
   /** Takes the inside of a vessel, and gives back the closed outline to draw. */
   private fit(inside: Vector2[]): Profile {
-    const { uOutline, uLean, uPoints, uWidth, uMouth } = this.uniforms, outline = inside.map(({ x, y }) => new Vector2(swollen(x), y));
+    const { uOutline, uLean, uPoints, uWidth, uMouth } = this.uniforms, top = inside[inside.length - 1].y;
+    // A round rim can stand a hair over the last point, and would turn the way out of the mouth downwards.
+    const outline = inside.filter(({ y }) => y <= top).map(({ x, y }) => new Vector2(swollen(x), y));
     // While it pours, light that leaves by the mouth runs on through the stream, so it is traced as if the wall went on too.
     const [below, mouth] = outline.slice(-2), traced = [...outline, mouth.clone().sub(below).setLength(mouth.x / 2).add(mouth)];
     const size = POINTS * Math.ceil(traced.length / POINTS);

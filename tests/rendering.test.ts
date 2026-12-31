@@ -192,3 +192,13 @@ test("marks know how high solids stand in front of which they are read", () => {
   wait(40);
   near(uMilk.value, levelOf(vessel["inside"], solid.amount) - levelOf(vessel["inside"], 100), 0.001);
 });
+
+test("light is followed up to the mouth and on", () => {
+  for (const vessel of [
+    new Beaker(), new Burette(), new ConicalFlask(), new Dropper(), new Funnel(), new MeasuringCylinder(), new PetriDish(), new Pipette(), new ReagentBottle(), new RoundBottomFlask(),
+    new SeparatingFunnel(), new TestTube(), new VolumetricFlask(), new WatchGlass(60), new WatchGlass(), new WatchGlass(100),
+  ]) {
+    const { uOutline, uPoints } = vessel["liquid"]["uniforms"], [end, ...under] = uOutline.value.slice(0, uPoints.value).map(({ y }) => y).reverse();
+    assert.ok(end > Math.max(...under), vessel.constructor.name);
+  }
+});
