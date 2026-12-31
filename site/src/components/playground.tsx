@@ -65,7 +65,10 @@ function PourBench({ intro }: { intro: ReactNode }) {
   useLiquidColour(act);
   useEffect(() => {
     if (!act) return;
-    const follow = () => Object.assign(tag.current!.style, { translate: `${act.above.x}px ${act.above.y}px`, opacity: "1" });
+    const follow = () => {
+      const { x, y, room } = act.above, half = tag.current!.firstElementChild!.clientWidth / 2 + 8;
+      Object.assign(tag.current!.style, { translate: `${Math.max(half, Math.min(room - half, x))}px ${y}px`, opacity: "1" });
+    };
     act.addEventListener("frame", follow);
     return () => act.removeEventListener("frame", follow);
   }, [act]);

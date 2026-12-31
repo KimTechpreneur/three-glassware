@@ -66,7 +66,10 @@ export class Pouring extends Act {
     beaker.name = "Beaker";
     flask.name = "Flask";
     for (const touch of ["pointerdown", "pointermove", "focusin", "focusout"]) view.addEventListener(touch, () => this.stir(), true);
+    // The buttons over the glass, which the keyboard and screen readers press.
+    view.addEventListener("click", ({ target }) => { if (target !== canvas) this.putBack(); }, true);
     view.addEventListener("keydown", (event) => {
+      if (event.key.startsWith("Arrow")) this.putBack();
       if (this.hand !== "over" || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
       // A step from here would take the beaker past the flask and out of the picture.
       event.preventDefault();
@@ -75,9 +78,7 @@ export class Pouring extends Act {
     this.hands = new Hands(this.camera, canvas, [beaker, flask]);
     this.hands.update(0);
     this.speech = view.querySelector("[aria-live]")!;
-    this.hands.addEventListener("grab", ({ vessel }) => {
-      // Taken out of its own pour, it hangs high over the bench. A key brings it down there.
-      if (this.by !== "hand" && this.hands.byKeys(vessel)) this.hands.nudge(vessel, 0, 0);
+    this.hands.addEventListener("grab", () => {
       this.by = "hand";
       this.hand = "held";
     });
@@ -126,13 +127,13 @@ export class Pouring extends Act {
 
   get hint() { return HINTS[this.hand][this.hands.focused ? 1 : 0]; }
 
-  /** The place for words over the beaker, in pixels from the corner of the view. */
-  above = { x: 0, y: 0 };
+  /** The place for words over the beaker, in pixels from the corner of the view, and the width of the view. */
+  above = { x: 0, y: 0, room: 0 };
   override frame(width: number, height: number) {
     super.frame(width, height);
     const corners = CORNERS.map((corner) => this.beaker.localToWorld(corner.clone()).project(this.camera));
     const middle = (Math.min(...corners.map(({ x }) => x)) + Math.max(...corners.map(({ x }) => x))) / 2, top = Math.max(...corners.map(({ y }) => y));
-    this.above = { x: (0.5 + middle / 2) * width, y: Math.max(28, (0.5 - top / 2) * height - 14) };
+    this.above = { x: (0.5 + middle / 2) * width, y: Math.max(28, (0.5 - top / 2) * height - 14), room: width };
   }
 
   /** Starts again with a full beaker and an empty flask. They stay where a hand has put them. */
@@ -171,6 +172,14 @@ export class Pouring extends Act {
   private stir() {
     this.quiet = 0;
     this.wake();
+  }
+
+  /** In its own pour the beaker hangs high in the air. Before a key takes one of them, both stand on the bench again. */
+  private putBack() {
+    if (this.by !== "hand") for (const { vessel, position, turn } of this.stood) {
+      vessel.position.copy(position);
+      vessel.quaternion.copy(turn);
+    }
   }
 
   /** Starts the way up to the pour from where both stand now. */
