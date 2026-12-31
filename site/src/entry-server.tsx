@@ -17,9 +17,11 @@ const FIRST = `<style>[data-brief] ${LATER} { content-visibility: hidden; contai
         document.head.append(Object.assign(document.createElement("link"), { rel: "preload", as: "image", fetchPriority: "high", href }));
         if (!location.hash && performance.getEntriesByType("navigation")[0]?.type === "navigate") {
           dataset.brief = "";
-          addEventListener("load", function show({ target }) {
-            if (target !== document && target.localName !== "img") return;
-            removeEventListener("load", show, true);
+          new Promise((done) => {
+            addEventListener("load", done);
+            // The window does not hear of a picture, but the document does.
+            document.addEventListener("load", ({ target }) => target.localName === "img" && done(), true);
+          }).then(() => {
             // One part in each frame, because all at once hold up a phone.
             const parts = document.querySelectorAll("${LATER}").values(), next = () => requestAnimationFrame(() => setTimeout(() => {
               const { value } = parts.next();
@@ -28,7 +30,7 @@ const FIRST = `<style>[data-brief] ${LATER} { content-visibility: hidden; contai
               next();
             }));
             next();
-          }, true);
+          });
         }
       }
     </script>`;
