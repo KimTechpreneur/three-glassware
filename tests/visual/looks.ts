@@ -1,6 +1,6 @@
 // What pictures have to show, whatever else changes in them.
 import { Color, Vector3, type Object3D } from "three";
-import { Beaker, Burette } from "../../src/index.ts";
+import { Beaker, Burette, ConicalFlask } from "../../src/index.ts";
 import type { stage } from "./scene.ts";
 
 const WHITE = "#ffffff", GREY = "#808080", DARK = "#0b1412", GREEN = "#14532d", PINK = "#d3126b";
@@ -9,8 +9,8 @@ const WHITE = "#ffffff", GREY = "#808080", DARK = "#0b1412", GREEN = "#14532d", 
 const span = (from: number, to: number) => Array.from({ length: Math.round(to - from) }, (_, i) => Math.round(from) + i);
 const contrast = (one: number, other: number) => Math.max(one, other) / Math.min(one, other);
 
-function beaker(volume: number, color: string) {
-  const made = new Beaker();
+function fill(Kind: typeof Beaker | typeof ConicalFlask, volume: number, color: string) {
+  const made = new Kind();
   made.volume = volume;
   made.color.set(color);
   return made;
@@ -71,7 +71,7 @@ export function looks({ renderer, scene, camera }: ReturnType<typeof stage>) {
   /** The far and near edge of a surface at eye level make one line without dots. */
   function waterline() {
     for (const page of [GREY, DARK]) for (const up of [0.0015, 0.002]) {
-      const filled = beaker(125, GREEN);
+      const filled = fill(Beaker, 125, GREEN);
       // The marks go to the back.
       filled.rotation.y = Math.PI;
       const { bright, pixel } = see(filled, page, filled.level + up), line = height / 2 + up / pixel;
@@ -85,7 +85,7 @@ export function looks({ renderer, scene, camera }: ReturnType<typeof stage>) {
   function mouth() {
     let dots = 0;
     for (const aside of [-0.002, -0.001, 0]) {
-      const tipped = beaker(60, PINK);
+      const tipped = fill(Beaker, 60, PINK);
       tipped.rotation.z = 1.3;
       const { x, y } = tipped.localToWorld(new Vector3(0, 0.095, 0));
       tipped.position.x = aside - x;
@@ -99,8 +99,8 @@ export function looks({ renderer, scene, camera }: ReturnType<typeof stage>) {
   }
 
   /** The number of a mark stands out from what is right above it, on a coarse screen. */
-  function number(volume: number, color: string, mark: number, page: string, up = 0) {
-    const filled = beaker(volume, color), place = new Vector3(0.0112, beaker(mark, color).level, 0.0335);
+  function number(Kind: typeof Beaker | typeof ConicalFlask, volume: number, color: string, mark: number, page: string, up = 0) {
+    const filled = fill(Kind, volume, color), place = new Vector3(0.0112, fill(Kind, mark, color).level, 0.0335);
     const { bright, find } = see(filled, page, 0.045, 0.32, up), [column, row] = find(place), across = span(column - 8, column + 9);
     const ground = across.map((x) => bright(x, row - 7)).sort((a, b) => a - b)[8];
     const most = Math.max(...span(row - 4, row + 5).flatMap((y) => across.map((x) => contrast(bright(x, y), ground))));
@@ -110,10 +110,12 @@ export function looks({ renderer, scene, camera }: ReturnType<typeof stage>) {
   meniscus();
   waterline();
   mouth();
-  for (const color of ["salmon", "mediumseagreen", "darkorange", "#6fa8dc", "teal"]) number(160, color, 100, WHITE);
-  // Green on grey comes to 2.9, so it is not in this list.
-  for (const color of ["salmon", "darkorange", "#6fa8dc", "teal", "gold"]) number(160, color, 100, GREY);
+  for (const color of ["salmon", "mediumseagreen", "darkorange", "#6fa8dc", "teal"]) number(Beaker, 160, color, 100, WHITE);
+  for (const color of ["salmon", "mediumseagreen", "darkorange", "#6fa8dc", "teal", "gold"]) number(Beaker, 160, color, 100, GREY);
   // Half in front of the surface, and half in front of the page.
-  for (const page of [GREY, DARK]) number(90, GREEN, 200, page, 0.145);
+  for (const page of [GREY, DARK]) number(Beaker, 90, GREEN, 200, page, 0.145);
+  // On a dark page bright liquid is darker than its colour, above all in front of its surface and at the foot of a flask.
+  number(ConicalFlask, 150, "darkorange", 200, DARK, 0.1);
+  number(ConicalFlask, 150, "gold", 50, DARK);
   return problems;
 }

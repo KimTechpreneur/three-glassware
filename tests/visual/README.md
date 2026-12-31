@@ -9,7 +9,7 @@ It also looks closely at a few things, on white, grey and dark pages. These chec
 - Water in a burette at eye level reads within 0.05 mL, by the edge that stands out most, and the rim above it is a clear line
 - The surface of a liquid at eye level is one line without dots
 - No liquid shows along the mouth of a tipped beaker
-- Small numbers stand out by at least 3 to 1 from the liquid colours in the list there. Green on grey is still short of that, with 2.9 to 1
+- Small numbers stand out by at least 3 to 1 from the liquid colours in the list there
 
 ## When a picture fails
 
