@@ -1,6 +1,6 @@
 {
   "name": "three-glassware",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Lab glassware for Three.js that fills, pours and drips by real volume.",
   "keywords": ["three", "threejs", "glassware", "chemistry", "lab", "liquid", "beaker", "burette", "buret", "pipette", "erlenmeyer", "conical-flask", "graduated-cylinder", "titration", "virtual-lab", "webxr", "science-education", "pour", "fluid", "react-three-fiber"],
   "author": "Cyril Kimbi",
