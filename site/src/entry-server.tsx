@@ -6,8 +6,12 @@ import { ROUTES, type Route } from "./routes.ts";
 
 const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
 
+/** All sections but the first. */
+const LATER = ":is([data-reading]:not([data-reading='0']), [data-row])";
+
 /** The first screen shows with its glass before the browser lays out the rest of the page, unless it has to start further down. */
-const FIRST = `<script>
+const FIRST = `<style>[data-brief] ${LATER} { content-visibility: hidden; contain-intrinsic-height: 100rem; }</style>
+    <script>
       {
         const { dataset } = document.documentElement, size = matchMedia("${BESIDE}").matches ? "-wide" : "", href = \`${to("stills/first")}\${size}-\${dataset.theme}.webp\`;
         document.head.append(Object.assign(document.createElement("link"), { rel: "preload", as: "image", fetchPriority: "high", href }));
@@ -17,7 +21,7 @@ const FIRST = `<script>
             if (target !== document && target.localName !== "img") return;
             removeEventListener("load", show, true);
             // One part in each frame, because all at once hold up a phone.
-            const parts = document.querySelectorAll(":is(section ~ section, #page > .page ~ *)").values(), next = () => requestAnimationFrame(() => setTimeout(() => {
+            const parts = document.querySelectorAll("${LATER}").values(), next = () => requestAnimationFrame(() => setTimeout(() => {
               const { value } = parts.next();
               if (!value) return delete dataset.brief;
               value.style.contentVisibility = "visible";
