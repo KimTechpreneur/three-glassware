@@ -67,6 +67,12 @@ export function reshaped(profile: Profile, move: (point: Vector3) => void, way: 
       position.setXYZ(i, at.x, at.y, at.z);
       normal.setXYZ(i, out.x, out.y, out.z);
     }
+    // Drawn hoop by hoop, so that a lip lies over the wall behind it on all sides alike.
+    const index = shape.index!, cells = Array.from(index.array), hoops = profile.length - 1, sides = cells.length / 6 / hoops;
+    cells.forEach((_, i) => {
+      const cell = Math.floor(i / 6);
+      index.setX(i, cells[((cell % sides) * hoops + Math.floor(cell / sides)) * 6 + (i % 6)]);
+    });
     return shape;
   });
 }
@@ -85,8 +91,11 @@ export const slanted = (profile: Profile, slope = 0.58) => {
   return reshaped(profile, (point) => { point.y -= (reach - point.x) * slope * Math.max(0, 1 - (point.y - end) / 0.0002); });
 };
 
-export function seeThroughMesh(shape: BufferGeometry, { front, back, fit }: Faces) {
-  if (fit && shape instanceof LatheGeometry) shape = new LatheGeometry(fit(shape.parameters.points), 64);
+export function seeThroughMesh(shape: BufferGeometry, { front, back, fit, move }: Faces) {
+  if (fit && shape instanceof LatheGeometry) {
+    const line = fit(shape.parameters.points);
+    shape = move ? reshaped(line, move) : lathe(line, 64);
+  }
   const far = new Mesh(shape, back), near = new Mesh(shape, front);
   far.renderOrder = fit ? ORDER.liquid : ORDER.farGlass;
   near.renderOrder = fit ? ORDER.liquid : ORDER.nearGlass;

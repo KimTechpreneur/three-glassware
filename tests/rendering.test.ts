@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Camera, type Group, Mesh, MeshBasicMaterial, Raycaster, Scene, Vector3, type WebGLRenderer } from "three";
 import {
-  Beaker, Burette, ConicalFlask, Dropper, Funnel, MeasuringCylinder, OpenVessel, PetriDish, Pipette, ReagentBottle, RoundBottomFlask, SeparatingFunnel, Shade, TestTube, VolumetricFlask,
-  WatchGlass, type Profile,
+  Beaker, Burette, ConicalFlask, Dropper, Funnel, MeasuringCylinder, OpenVessel, PetriDish, Pipette, Precipitate, ReagentBottle, RoundBottomFlask, SeparatingFunnel, Shade, Solution, TestTube,
+  VolumetricFlask, WatchGlass, type Plume, type Profile,
 } from "../src/index.ts";
 import { tints } from "../src/light.ts";
+import { meniscus } from "../src/liquid.ts";
 import { GLASS } from "../src/materials.ts";
+import { levelOf } from "../src/volume.ts";
 
 const near = (got: number, want: number, within: number) => assert.ok(Math.abs(got - want) <= within, `${got} is not ${want}`);
 
@@ -67,6 +69,35 @@ test("liquid keeps a rounded floor as it is, and has a sharp one cut", () => {
   assert.equal(corners([[0, 0], [0.03, 0], [0.03, 0.08]]), 5);
 });
 
+test("liquid fills the lip of its glass, and stays round in glass without one", () => {
+  const lipOf = (vessel: OpenVessel) => vessel["liquid"]["uniforms"].uLip.value.toArray(), beaker = new Beaker(), { length, depth, halfWidth } = beaker["lip"]!;
+  assert.deepEqual(lipOf(beaker), [length, beaker["rim"][1] - depth, depth, 1 - Math.cos(halfWidth)]);
+  assert.equal(lipOf(new ConicalFlask())[0], 0);
+});
+
+test("water climbs glass as high as weight and surface tension let it", () => {
+  // Heights in mm from solving the balance of the two over the whole surface (Young, Laplace), for glass that is fully wet.
+  for (const [radius, height] of [[2, 1.8], [4, 2.93], [5.5, 3.43], [8, 3.88], [13, 4.11]]) near(meniscus(radius / 1000) * 1000, height, 0.02 * height);
+  assert.equal(meniscus(0.034), 0);
+});
+
+test("the lowest point of a curved surface is at the level, and the edge stays in the glass", () => {
+  const surface = (vessel: Beaker | Burette | TestTube, volume: number, tilt = 0) => {
+    vessel.rotation.z = tilt;
+    vessel.volume = volume;
+    vessel["settle"]();
+    const { uPoint, uCurve } = vessel["liquid"]["uniforms"];
+    near(uPoint.value.y, vessel.level, 1e-9);
+    return uCurve.value.z;
+  };
+  assert.ok(surface(new Burette(), 30) > 0.003);
+  assert.ok(surface(new TestTube(), 10) > 0.003);
+  assert.equal(surface(new Beaker(), 100), 0);
+  assert.equal(surface(new TestTube(), 10, 1.2), 0);
+  const tube = new TestTube(), full = surface(tube, 0.99 * tube.capacity);
+  assert.ok(full > 0 && tube.level + full <= tube.brim + 1e-9);
+});
+
 test("marks know the liquid behind them, and that an empty vessel has none", () => {
   const beaker = new Beaker(), { uPoint, uLiquid } = beaker["liquid"].surface;
   beaker.position.y = -1;
@@ -78,6 +109,20 @@ test("marks know the liquid behind them, and that an empty vessel has none", () 
   assert.equal(uLiquid.value, beaker.color);
   beaker.volume = 0;
   assert.ok(uPoint.value.y < -1000, "after the last drop");
+});
+
+test("a line and its number have one tone, decided over the whole mark", () => {
+  const beaker = new Beaker(), decided = new Map<string, Set<string>>();
+  beaker.traverse((part) => {
+    const heart = part instanceof Mesh && part.geometry.getAttribute("heart"), ink = heart && part.geometry.getAttribute("ink");
+    if (heart) for (let i = 0; i < heart.count; i++) {
+      const height = heart.getY(i).toFixed(5), kinds = decided.get(height) ?? new Set();
+      decided.set(height, kinds.add([heart.getX(i), heart.getZ(i), heart.getW(i)].map((value) => value.toFixed(5)).join()));
+      assert.ok(heart.getW(i) >= ink.getZ(i) / 2 - 1e-9);
+    }
+  });
+  // Four marks and the size.
+  assert.deepEqual([...decided.values()].map(({ size }) => size), [1, 1, 1, 1, 1]);
 });
 
 test("a shade stays on the bench under its vessel and fades as the vessel is lifted", () => {
@@ -117,4 +162,43 @@ test("tints multiply what is behind, except on a see-through page", () => {
   };
   tints(material);
   assert.notEqual(source(1), source(0));
+});
+
+test("a plume is not drawn where milk hides it", () => {
+  const shows = (strong: number) => {
+    const vessel = new Beaker(), solid = new Precipitate(vessel);
+    vessel.contents = new Solution({ AgNO3: strong }, 50);
+    solid.update(1 / 60);
+    vessel.receive(50, undefined, new Solution({ NaCl: strong }, 50));
+    for (let i = 0; i < 180; i++) solid.update(1 / 60);
+    const plume = solid.children[0] as Plume;
+    assert.ok(plume.visible, "the plume is over");
+    return plume.material.visible;
+  };
+  assert.equal(shows(0.01), true);
+  assert.equal(shows(0.1), false);
+});
+
+test("marks know how high solids stand in front of which they are read", () => {
+  const vessel = new Beaker(), solid = new Precipitate(vessel), { uMilk, uGrains } = vessel["liquid"].surface;
+  vessel.contents = new Solution({ AgNO3: 0.1 }, 50);
+  solid.update(1 / 60);
+  assert.ok(uMilk.value < -1, "clear liquid counts as milk");
+  vessel.receive(50, undefined, new Solution({ NaCl: 0.1 }, 50));
+  const wait = (seconds: number) => { for (let i = 0; i < seconds * 60; i++) solid.update(1 / 60); };
+  wait(3);
+  near(uMilk.value, 0, 0.003);
+  assert.equal(uGrains.value, solid.color);
+  wait(40);
+  near(uMilk.value, levelOf(vessel["inside"], solid.amount) - levelOf(vessel["inside"], 100), 0.001);
+});
+
+test("light is followed up to the mouth and on", () => {
+  for (const vessel of [
+    new Beaker(), new Burette(), new ConicalFlask(), new Dropper(), new Funnel(), new MeasuringCylinder(), new PetriDish(), new Pipette(), new ReagentBottle(), new RoundBottomFlask(),
+    new SeparatingFunnel(), new TestTube(), new VolumetricFlask(), new WatchGlass(60), new WatchGlass(), new WatchGlass(100),
+  ]) {
+    const { uOutline, uPoints } = vessel["liquid"]["uniforms"], [end, ...under] = uOutline.value.slice(0, uPoints.value).map(({ y }) => y).reverse();
+    assert.ok(end > Math.max(...under), vessel.constructor.name);
+  }
 });

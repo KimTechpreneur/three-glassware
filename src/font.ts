@@ -71,27 +71,24 @@ export function typeset(words: string) {
   return { letters, width: end - GAP };
 }
 
-function distance(x: number, y: number, [ax, ay]: readonly number[], [bx, by]: readonly number[]) {
-  const dx = bx - ax, dy = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
-  return Math.hypot(x - ax - t * dx, y - ay - t * dy);
-}
-
 let sheet: DataTexture | undefined;
 
 /** Every letter once, as the distance to its nearest stroke, so that print stays sharp at any size. All items share it. */
 export function font() {
   if (sheet) return sheet;
   const cellWidth = Math.round(CELL.width * FINENESS), cellHeight = Math.round(CELL.height * FINENESS), width = COLUMNS * cellWidth;
-  const data = new Uint8Array(width * ROWS * cellHeight);
+  const data = new Uint8Array(width * ROWS * cellHeight), wide = cellWidth / CELL.width, tall = cellHeight / CELL.height;
   names.forEach((name, index) => {
-    const strokes = GLYPHS[name].map((corners) => outline(corners, 0.004));
     const left = (index % COLUMNS) * cellWidth, bottom = Math.floor(index / COLUMNS) * cellHeight;
-    for (let j = 0; j < cellHeight; j++) {
-      for (let i = 0; i < cellWidth; i++) {
-        const x = ((i + 0.5) * CELL.width) / cellWidth - CELL.left, y = ((j + 0.5) * CELL.height) / cellHeight - CELL.bottom;
-        let nearest = REACH;
-        for (const line of strokes) for (let k = 1; k < line.length; k++) nearest = Math.min(nearest, distance(x, y, line[k - 1], line[k]));
-        data[(bottom + j) * width + left + i] = 255 * (1 - nearest / REACH);
+    for (const line of GLYPHS[name].map((corners) => outline(corners, 0.004))) for (let k = 1; k < line.length; k++) {
+      const [ax, ay] = line[k - 1], [bx, by] = line[k], dx = bx - ax, dy = by - ay;
+      // Only the texels within reach of this piece.
+      for (let j = Math.floor((Math.min(ay, by) - REACH + CELL.bottom) * tall); j < (Math.max(ay, by) + REACH + CELL.bottom) * tall; j++) {
+        for (let i = Math.floor((Math.min(ax, bx) - REACH + CELL.left) * wide); i < (Math.max(ax, bx) + REACH + CELL.left) * wide; i++) {
+          const x = (i + 0.5) / wide - CELL.left - ax, y = (j + 0.5) / tall - CELL.bottom - ay, at = (bottom + j) * width + left + i;
+          const t = Math.min(1, Math.max(0, (x * dx + y * dy) / (dx * dx + dy * dy)));
+          data[at] = Math.max(data[at], 255 * (1 - Math.sqrt((x - t * dx) ** 2 + (y - t * dy) ** 2) / REACH));
+        }
       }
     }
   });

@@ -95,7 +95,7 @@ A hotplate turns its knobs, lights its lamp and turns a stirring bar. It does no
 | `marks` | The colour of the print on the glass |
 | `contents` | A `Solution`, if you want [chemistry](titration.md) |
 | `cloud` | How cloudy the contents are, from 0 to 1. Read only |
-| `level` | World height of the surface. Read only |
+| `level` | World height of the surface, or of its lowest point where it curves. Read only |
 | `outlet`, `outflow` | Where liquid leaves, and how fast in mL per second. Read only |
 | `receive(volume, color)` | Adds liquid, and returns what did not fit. Without a colour it is more of the same |
 | `catches(point)` | Whether something that falls from this world point goes in |

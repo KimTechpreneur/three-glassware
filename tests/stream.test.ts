@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Group, InstancedMesh, Mesh, Vector3, type Object3D } from "three";
-import { Beaker, Burette, ConicalFlask, Funnel, Pour } from "../src/index.ts";
+import { Beaker, Burette, ConicalFlask, Funnel, MeasuringCylinder, Pour } from "../src/index.ts";
 import { Splash } from "../src/splash.ts";
 import type { Stream } from "../src/stream.ts";
 import { TipVessel } from "../src/tip-vessel.ts";
+import { SIDES } from "../src/vessel.ts";
 
 function run(pour: Pour, seconds: number, frame = 1 / 60) {
   for (let i = 0; i < Math.round(seconds / frame); i++) pour.update(frame);
@@ -50,7 +51,7 @@ test("a stream goes from the outlet to the surface inside a moved group", () => 
 
 /** The sharpest turn of a stream between two of its rings, in degrees. Where it has no width, one part ends and the next begins. */
 function sharpest(pour: Object3D) {
-  const { drawRange, attributes: { position } } = (pour.children[0].children[0] as Mesh).geometry, sides = 12;
+  const { drawRange, attributes: { position } } = (pour.children[0].children[0] as Mesh).geometry, sides = SIDES;
   let worst = 0, last: Vector3 | undefined, step: Vector3 | undefined;
   for (let ring = 0; ring <= drawRange.count / (sides * 6); ring++) {
     const points = Array.from({ length: sides }, (_, i) => new Vector3().fromBufferAttribute(position, ring * sides + i));
@@ -91,6 +92,27 @@ test("a stream begins at the mouth, not inside the liquid", () => {
   assert.ok(Math.abs(inside) < 0.004, `${inside} m inside`);
 });
 
+test("a stream begins as high and as low as the liquid that stands in the mouth", () => {
+  for (const from of [new Beaker(), new ConicalFlask(), new MeasuringCylinder()]) for (let angle = 0.8; angle < 2.6; angle += 0.2) for (const share of [0.3, 0.8]) {
+    const pour = new Pour(from, new ConicalFlask());
+    from.volume = share * from.capacity;
+    from.tip(angle, new Vector3(0.012, 0.2, 0));
+    pour.update(1e-4);
+    if (!from.outflow) continue;
+    const { position } = (pour.children[0].children[0] as Mesh).geometry.attributes, heights = Array.from({ length: SIDES }, (_, i) => position.getY(i));
+    const [low, high] = [from["lowest"](new Vector3(), from["mouth"]).y, Math.min(from.level, from["around"](new Vector3(), from["mouth"], 0).y)];
+    const off = Math.max(Math.abs(Math.min(...heights) - low), Math.abs(Math.max(...heights) - high));
+    assert.ok(off < 0.0002, `${(off * 1000).toFixed(2)} mm off at ${angle.toFixed(1)} radians`);
+  }
+});
+
+test("a stream from a tip stays in the middle of it", () => {
+  const { burette, pour } = overTap(0.5);
+  run(pour, 1);
+  const across = skin(pour).map(({ x }) => x);
+  assert.ok(Math.abs(Math.max(...across) + Math.min(...across)) < 1e-6 && burette.outflow);
+});
+
 test("a stream comes over the lip at every tilt, and never starts below it", () => {
   const beaker = new Beaker(), pour = new Pour(beaker, new ConicalFlask()), lip = new Vector3(0.012, 0.16, 0);
   beaker.volume = 150;
@@ -99,7 +121,7 @@ test("a stream comes over the lip at every tilt, and never starts below it", () 
     pour.update(1 / 60);
     if (!pour["falling"]["flow"]) continue;
     const { position } = (pour.children[0].children[0] as Mesh).geometry.attributes;
-    const lowest = Math.min(...Array.from({ length: 12 }, (_, i) => position.getY(i)));
+    const lowest = Math.min(...Array.from({ length: SIDES }, (_, i) => position.getY(i)));
     assert.ok(lowest > beaker.outlet.y, `${((beaker.outlet.y - lowest) * 1000).toFixed(1)} mm below the lip at ${angle.toFixed(2)} radians`);
   }
 });
@@ -113,7 +135,7 @@ test("what runs over a rim stays near the glass", () => {
   run(pour, 0.4);
   const { drawRange, attributes: { position } } = (pour["running"].children[0] as Mesh).geometry, rim = full["mouth"][0];
   assert.ok(pour.spilled > 10 && drawRange.count);
-  for (let i = 0; i < (drawRange.count / 72 + 1) * 12; i++) {
+  for (let i = 0; i < (drawRange.count / (6 * SIDES) + 1) * SIDES; i++) {
     const off = Math.hypot(position.getX(i), position.getZ(i)) - rim;
     assert.ok(off < 0.012, `${(off * 1000).toFixed(1)} mm from the rim`);
   }
