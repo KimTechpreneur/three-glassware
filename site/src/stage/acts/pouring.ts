@@ -37,6 +37,8 @@ export class Pouring extends Act {
   readonly beaker: Beaker;
   readonly flask: ConicalFlask;
   private readonly hands: Hands;
+  /** What screen readers read out. */
+  private readonly speech: HTMLElement;
   private readonly wall = new Wall();
   private readonly angle = new Spring(READY, 6);
   /** Holds what the beaker holds, to try the tilt on. */
@@ -72,16 +74,10 @@ export class Pouring extends Act {
     }, true);
     this.hands = new Hands(this.camera, canvas, [beaker, flask]);
     this.hands.update(0);
-    // Nobody hears of it before they touch it.
-    const speech = view.querySelector<HTMLElement>("[aria-live]")!;
-    speech.hidden = true;
-    for (const touch of ["pointerdown", "focusin"]) {
-      view.addEventListener(touch, () => {
-        speech.textContent = "";
-        speech.hidden = false;
-      }, { once: true });
-    }
-    this.hands.addEventListener("grab", () => {
+    this.speech = view.querySelector("[aria-live]")!;
+    this.hands.addEventListener("grab", ({ vessel }) => {
+      // Taken out of its own pour, it hangs high over the bench. A key brings it down there.
+      if (this.by !== "hand" && this.hands.byKeys(vessel)) this.hands.nudge(vessel, 0, 0);
       this.by = "hand";
       this.hand = "held";
     });
@@ -141,9 +137,10 @@ export class Pouring extends Act {
 
   /** Starts again with a full beaker and an empty flask. They stay where a hand has put them. */
   fill() {
+    this.hands.reset();
+    this.speech.textContent = "";
     this.beaker.volume = FULL;
     this.flask.volume = 0;
-    for (const pour of this.pours) pour.reset();
     if (this.by !== "hand") {
       this.by = "itself";
       this.angle.jump(READY);
@@ -156,6 +153,8 @@ export class Pouring extends Act {
   protected play(seconds: number) {
     if (this.by === "itself" && !this.calm) this.show(seconds);
     this.hands.update(seconds);
+    // It pours by itself or for the slider, so nobody has to hear of it.
+    if (this.by !== "hand") this.speech.textContent = "";
     // After the hands, which may still be putting down what the slider asks for.
     const turning = this.by !== "hand" && this.guide(seconds);
     this.wall.uniforms.time.value += seconds;
