@@ -52,7 +52,7 @@ Water is the default colour, `#f4f7fc`.
 
 ## Marks
 
-The print on the glass has a colour too. The blue is clear on a white or a dark page. In front of dark liquid it turns white by itself.
+The print on the glass has a colour too. The blue is clear on a white or a dark page. In front of liquid it turns white or dark by itself, whichever is easier to read.
 
 ```ts
 beaker.marks.set("white");
