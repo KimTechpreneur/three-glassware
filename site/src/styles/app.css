@@ -9,6 +9,9 @@
 /* The latter alone, and a page at twice its size on a laptop. It comes after `lg` and corrects it. */
 @custom-variant side (@media (min-width: 43.75rem) and (max-width: 62.49rem) and (max-height: 35rem));
 
+/* The bar has room for its links beside the burette, which stands in the middle of low windows. */
+@custom-variant bar (@media (min-width: 52.5rem) or ((min-width: 47.5rem) and (min-height: 35.01rem)));
+
 @theme inline {
   --breakpoint-*: initial;
   --breakpoint-md: 43.75rem;
@@ -123,6 +126,10 @@
     overflow: hidden;
     border: 1px solid var(--line);
     border-radius: var(--corner-l);
+    /* The tap of the burette is wider than the tube and would look out beside a card. */
+    box-shadow: calc(-1 * var(--gutter)) 0 0 var(--page);
+
+    @variant lg { box-shadow: none; }
   }
 
   .window {

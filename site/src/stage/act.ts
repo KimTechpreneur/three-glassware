@@ -1,4 +1,4 @@
-import { Color, EventDispatcher, MathUtils, PerspectiveCamera, Scene, Vector3, type Texture } from "three";
+import { Color, EventDispatcher, MathUtils, PerspectiveCamera, Scene, Vector3, type Object3D, type Texture } from "three";
 import { Spring } from "./spring.ts";
 
 /** What the camera sees: a box of `width` by `height` metres round a middle, from angles in radians, and how strong the light is. */
@@ -17,8 +17,8 @@ export const LENS = (16 * Math.PI) / 180;
 export abstract class Act extends EventDispatcher<{ frame: object; wake: object }> {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(16, 1, 0.01, 30);
-  /** Gets everything in the scene ready to draw, so that nothing new holds up a frame. The stage sets it. */
-  compile?: () => Promise<unknown>;
+  /** Gets a part of the scene ready to draw, so that nothing new holds up a frame. The stage sets it. */
+  prepare?: (part: Object3D) => Promise<void>;
   /** Whether it moves with the page, and so on every scroll. */
   readonly follows: boolean = false;
   /** Whether its light falls behind other views just now. */

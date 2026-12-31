@@ -2,6 +2,7 @@ import { Beaker, ConicalFlask, MeasuringCylinder, PetriDish, RoundBottomFlask, t
 import { SHAPES } from "@/content/shapes.ts";
 import { Act } from "../act.ts";
 import { Bench } from "../bench.ts";
+import { inTurn } from "../in-turn.ts";
 import { Spring } from "../spring.ts";
 
 const MAKE = { MeasuringCylinder: () => new MeasuringCylinder(100), ConicalFlask: () => new ConicalFlask(100), PetriDish: () => new PetriDish(), RoundBottomFlask: () => new RoundBottomFlask(100), Beaker: () => new Beaker(100) };
@@ -13,13 +14,17 @@ export class Shapes extends Act {
   private readonly glass: Vessel[];
   private readonly held = new Spring(0, 9);
 
-  constructor(count: number) {
+  static async make(count: number) {
+    return new Shapes(await inTurn(...SHAPES.slice(0, count).map((name) => MAKE[name])));
+  }
+
+  private constructor(glass: Vessel[]) {
     super();
-    this.glass = SHAPES.slice(0, count).map((name, i) => {
-      const vessel = MAKE[name]();
-      if ("closed" in vessel) vessel.closed = false;
+    const count = glass.length;
+    this.glass = glass;
+    glass.forEach((vessel, i) => {
+      vessel.closed = false;
       vessel.position.x = (i - (count - 1) / 2) * PITCH;
-      return vessel;
     });
     this.scene.add(new Bench(PITCH * (count + 1), ...this.glass), ...this.glass);
     this.cut({ y: 0.112, height: 0.262, width: PITCH * count, yaw: 0, pitch: 0.13 });

@@ -16,10 +16,11 @@ export function LiveNumber<A extends Act>({ act, read, digits, start, className 
   const text = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!act) return;
-    const write = () => {
+    // It writes after all others have read, so the browser lays out the page once.
+    const write = () => queueMicrotask(() => {
       const now = Math.abs(read(act)).toFixed(digits);
-      if (text.current!.textContent !== now) text.current!.textContent = now;
-    };
+      if (text.current && text.current.textContent !== now) text.current.textContent = now;
+    });
     act.addEventListener("frame", write);
     return () => act.removeEventListener("frame", write);
   }, [act]);

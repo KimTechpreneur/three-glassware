@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Drops, Mix } from "@/components/demos.tsx";
+import { Intro } from "@/components/intro.tsx";
 import { LiveNumber } from "@/components/live-number.tsx";
 import { stop } from "@/components/rail.tsx";
 import { ScaleSlider } from "@/components/ui/scale-slider.tsx";
@@ -11,7 +11,7 @@ import { WIDE } from "@/lib/use-media.ts";
 import { cn } from "@/lib/utils.ts";
 import type { Shapes } from "@/stage/acts/shapes.ts";
 
-const shapes = async () => new (await import("@/stage/acts/shapes.ts")).Shapes(matchMedia(WIDE).matches ? SHAPES.length : 3);
+const shapes = async () => (await import("@/stage/acts/shapes.ts")).Shapes.make(matchMedia(WIDE).matches ? SHAPES.length : 3);
 
 /** One volume for glasses of every shape. */
 function SameVolume() {
@@ -20,7 +20,7 @@ function SameVolume() {
   useEffect(() => { if (act) act.volume = volume; }, [act, volume]);
   return (
     <article className="card p-2">
-      <div data-crop className="window h-72 md:h-[26rem]">
+      <div data-crop className="window h-72 md:h-[22rem]">
         <View act={shapes} onAct={setAct} still="shapes" label={`Glasses of different shapes with ${volume} mL in each.`} className="absolute inset-0" />
       </div>
       <ul className="grid grid-cols-3 pt-4 text-center md:grid-cols-5">
@@ -40,17 +40,10 @@ function SameVolume() {
 }
 
 export const OneNumber = () => (
-  <section {...stop(38, 0.2)} className="pt-section">
-    <div className="beside pb-10 lg:pb-14">
-      <h2 className="text-title font-semibold"><span className="block">You set the volume.</span> The shape does the rest.</h2>
-      <p className="mt-5 max-w-[30rem] text-lead text-soft">
-        The kit adds up the space under a line inside the glass, and moves the line until the volume is right. It does this again at every tilt. Against a sum of 40,000 thin slices it was never more than 0.01&nbsp;mL away.
-      </p>
-    </div>
+  <section {...stop(28, 0.3)} className="pt-section">
+    <Intro title={<><span className="block">You set the volume.</span> The shape does the rest.</>}>
+      The kit adds up the space under a line inside the glass, and moves the line until the volume is right. It does this again at every tilt. Against a sum of 40,000 thin slices it was never more than 0.01&nbsp;mL away.
+    </Intro>
     <SameVolume />
-    <div className="mt-4 grid gap-4 lg:grid-cols-2">
-      <Drops />
-      <Mix />
-    </div>
   </section>
 );

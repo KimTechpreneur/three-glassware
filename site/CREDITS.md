@@ -14,7 +14,6 @@ Nothing here was copied from the 21st.dev registry or from its website.
 | `ui/sheet.tsx` | [Sheet](https://ui.shadcn.com/docs/components/sheet) | shadcn | MIT | [Sheet](https://21st.dev/@shadcn/components/sheet) |
 | `ui/accordion.tsx` | [Accordion](https://ui.shadcn.com/docs/components/accordion) | shadcn | MIT | [Accordion](https://21st.dev/@shadcn/components/accordion) |
 | `command-menu.tsx`, `ui/kbd.tsx` | [Command](https://ui.shadcn.com/docs/components/command) | shadcn | MIT | [Command](https://21st.dev/@shadcn/components/command) |
-| `ui/bento.tsx` | [Bento Grid](https://magicui.design/docs/components/bento-grid) | Magic UI | MIT | [Bento Grid](https://21st.dev/@dillionverma/components/bento-grid) |
 | The marker that slides in tabs and choices | [Animated Background](https://motion-primitives.com/docs/animated-background) | ibelick | MIT | [Animated Background](https://21st.dev/@ibelick/components/animated-background) |
 | `live-number.tsx` | [Sliding Number](https://motion-primitives.com/docs/sliding-number) | ibelick | MIT | [Sliding Number](https://21st.dev/@ibelick/components/sliding-number) |
 | `ui/command-line.tsx` | [Snippet](https://www.kibo-ui.com/components/snippet) | Kibo UI | MIT | [Snippet](https://21st.dev/@haydenbleasel/components/snippet) |

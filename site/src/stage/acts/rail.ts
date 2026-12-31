@@ -2,6 +2,7 @@ import { MathUtils, Vector3 } from "three";
 import { Beaker, Burette, ConicalFlask, Pour } from "three-glassware";
 import { Act, LENS } from "../act.ts";
 import { Bench } from "../bench.ts";
+import { inTurn } from "../in-turn.ts";
 import { LineUp } from "../line-up.ts";
 import { BENCH, PER_ML, trace, ZERO, type Row, type Stop } from "../path.ts";
 import { pourAngle } from "../pouring.ts";
@@ -26,11 +27,11 @@ export class Rail extends Act {
   /** What the burette shows now, in mL, and where its surface is on the screen, in pixels. */
   reading = 0;
   surface = { x: 0, y: 0 };
-  private readonly burette = new Burette();
-  private readonly flask = new ConicalFlask();
-  private readonly beaker = new Beaker(150);
-  private readonly fill = new Pour(this.beaker, this.burette);
-  private readonly tap = new Pour(this.burette, this.flask);
+  private readonly burette: Burette;
+  private readonly flask: ConicalFlask;
+  private readonly beaker: Beaker;
+  private readonly fill: Pour;
+  private readonly tap: Pour;
   private readonly wall = new Wall();
   private readonly scroll = new Spring(scrollY, 22);
   private readonly tilt = new Spring(0, 5);
@@ -45,8 +46,17 @@ export class Rail extends Act {
   private missing = scrollY < 10 ? LOW : 0;
   private still = 0;
 
-  constructor(stops: Stop[], row: Row) {
+  static async make(stops: Stop[], row: Row) {
+    return new Rail(stops, row, ...await inTurn(() => new Burette(), () => new ConicalFlask(), () => new Beaker(150)));
+  }
+
+  private constructor(stops: Stop[], row: Row, burette: Burette, flask: ConicalFlask, beaker: Beaker) {
     super();
+    this.burette = burette;
+    this.flask = flask;
+    this.beaker = beaker;
+    this.fill = new Pour(beaker, burette);
+    this.tap = new Pour(burette, flask);
     this.find = trace(stops);
     this.crowd.arrange(row);
     this.place = this.find(this.scroll.value);
@@ -61,7 +71,13 @@ export class Rail extends Act {
   }
 
   /** Where the row of items is on the screen, in pixels, and how much of it is there. */
-  row = { x: 0, bench: 0, pitch: 0, here: 0 };
+  row = { bench: 0, pitch: 0, here: 0 };
+  /** How far the visitor has pushed the row to the left, in pixels. */
+  private pushed = 0;
+  set slide(pixels: number) {
+    this.pushed = pixels;
+    this.wake();
+  }
 
   /** Takes new stops, for example after the window changed its size. */
   follow(stops: Stop[], row: Row) {
@@ -108,7 +124,7 @@ export class Rail extends Act {
     this.place = this.find(this.scroll.value);
     if (!this.asked && (scrollY > 40 || !this.missing)) {
       this.asked = true;
-      void this.crowd.fill(this.scene, () => `#${this.burette.color.getHexString()}`, this.compile!).then(() => this.wake());
+      void this.crowd.fill(this.scene, () => `#${this.burette.color.getHexString()}`, this.prepare!).then(() => this.wake());
     }
     const rising = this.crowd.show(this.place.scale, seconds, this.calm);
     const pouring = this.pour(seconds), dripping = this.drain((this.place.reading - before) / seconds, seconds);
@@ -121,7 +137,7 @@ export class Rail extends Act {
   }
 
   override frame(width: number, height: number) {
-    const { camera, place: { reading, scale, middle, x } } = this, away = height / scale / 2 / Math.tan(LENS / 2);
+    const { camera, place: { reading, scale, middle, x: stand } } = this, x = stand - this.pushed * this.crowd.here, away = height / scale / 2 / Math.tan(LENS / 2);
     const above = MathUtils.smoothstep(reading, ENDING, 50) * 0.15;
     camera.aspect = width / height;
     // Shifts the picture as a view camera does, so the tube is seen square on wherever it stands.
@@ -129,7 +145,7 @@ export class Rail extends Act {
     camera.position.set(0, middle + away * Math.sin(above), away * Math.cos(above));
     camera.lookAt(0, middle, 0);
     this.surface = { x, y: height / 2 - (ZERO - this.reading * PER_ML - middle) * scale };
-    this.row = { x, bench: height / 2 - (BENCH - middle) * scale, pitch: this.crowd.pitch * scale, here: this.crowd.here };
+    this.row = { bench: height / 2 - (BENCH - middle) * scale, pitch: this.crowd.pitch * scale, here: this.crowd.here };
     this.cast(height);
   }
 

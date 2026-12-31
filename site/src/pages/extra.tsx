@@ -32,7 +32,7 @@ export function ExtraPage({ extra }: { extra: Extra }) {
       <main id="page" className="page">
         <div className="grid gap-x-16 lg:grid-cols-[1fr_clamp(32.5rem,38vw,34rem)]">
           <View
-            act={async () => new (await import("@/stage/acts/extras.ts")).Showing(name, values, true, 1.2)}
+            act={async () => (await import("@/stage/acts/extras.ts")).Showing.make(name, values, true, 1.2)}
             onAct={setAct} still={`${slug}-tall`} label={label} turns
             className="mt-14 h-105 lg:sticky lg:top-16 lg:mt-16 lg:h-[calc(100svh-4rem)]"
           />

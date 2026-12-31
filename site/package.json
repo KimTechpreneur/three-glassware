@@ -8,6 +8,7 @@
     "build": "vite build && vite build --ssr src/entry-server.tsx --outDir .ssr && node scripts/prerender.mjs",
     "preview": "vite preview",
     "stills": "node scripts/stills.mjs",
+    "check": "node scripts/check.mjs",
     "typecheck": "tsc"
   },
   "dependencies": {

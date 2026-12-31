@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { Drops, Level, Mix } from "@/components/demos.tsx";
 import { Footer } from "@/components/footer.tsx";
 import { MenuIcon } from "@/components/icons.tsx";
 import { LiquidPicker } from "@/components/liquid-picker.tsx";
@@ -10,7 +9,6 @@ import { Shelf, ShelfItem } from "@/components/shelf-item.tsx";
 import { Split } from "@/components/split.tsx";
 import { ThemeSwitch } from "@/components/theme-switch.tsx";
 import { Answer } from "@/components/ui/accordion.tsx";
-import { Bento } from "@/components/ui/bento.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { CommandLine } from "@/components/ui/command-line.tsx";
 import { Figure } from "@/components/ui/figure.tsx";
@@ -45,6 +43,12 @@ function Scene({ theme }: { theme?: "light" | "dark" }) {
   const [act, setAct] = useState<Pouring>();
   useLiquidColour(act, theme);
   return <View act={pour} hands onAct={setAct} still="pouring" label="A beaker and a conical flask." className="absolute inset-0" />;
+}
+
+async function pink() {
+  const act = await (await import("@/stage/acts/titration.ts")).Titration.make();
+  act.base = 26;
+  return act;
 }
 
 /** Every component of the site in its states. */
@@ -114,12 +118,14 @@ export function Kit() {
         <Part title="Playground" note="Drag the scale or use the arrow keys. The code follows."><Playground /></Part>
 
         <Part title="Shelf" note="At rest an item is half full. It fills to its top mark when you point at it or reach it with the keyboard.">
-          <Shelf gap={false}>{ITEMS.map((item) => <ShelfItem key={item.slug} item={item} />)}</Shelf>
+          <Shelf>{ITEMS.map((item) => <ShelfItem key={item.slug} item={item} />)}</Shelf>
         </Part>
 
-        <Part title="Grid of demonstrations"><Bento><Drops className="md:row-span-2" /><Level /><Mix /></Bento></Part>
-
         <Part title="Light and dark" note="One scene drawn twice, once in each studio."><Split share={line} onShare={setLine} className="h-120">{(theme) => <Scene theme={theme} />}</Split></Part>
+
+        <Part title="End point" note="The titration after 26 mL. This picture also stands in for it in browsers without WebGL.">
+          <View act={pink} still="past-end-point" label="A burette over a flask with pink liquid." className="h-120" />
+        </Part>
 
         <Part title="Scenes"><SceneChooser /></Part>
 

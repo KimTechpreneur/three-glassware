@@ -18,7 +18,7 @@ export const ANSWERS: { question: string; answer: ReactNode }[] = [
     ),
   },
   { question: "Is it free?", answer: "Yes. The license is MIT, so you may use it at school, at work and in things you sell." },
-  { question: "How big is it?", answer: <>The first example adds about 20&nbsp;kB to your page, compressed. All items, equipment and effects together come to about 60&nbsp;kB, and your page loads the ones that it uses. Three.js comes on top.</> },
+  { question: "How big is it?", answer: <>The first example adds about 21&nbsp;kB to your page, compressed. All items, equipment and effects together come to about 60&nbsp;kB, and your page loads the ones that it uses. Three.js comes on top.</> },
   { question: "Which Three.js do I need?", answer: "Version 0.160 or newer." },
   { question: "mL or cm³?", answer: <>Both. They are the same volume, so <code>volume = 100</code> means 100&nbsp;mL and 100&nbsp;cm³.</> },
   { question: "Can I use it without a page?", answer: "Yes. Volumes, levels, flow and pH also work on a server, in a worker and in tests." },

@@ -4,20 +4,19 @@ import { SearchIcon } from "@/components/icons.tsx";
 import { Nav } from "@/components/nav.tsx";
 import { NoGlass } from "@/components/no-glass.tsx";
 import { Shelf, ShelfPiece } from "@/components/shelf-item.tsx";
-import { EFFECTS, EQUIPMENT, type Extra } from "@/content/extras.ts";
+import { EXTRAS, type Extra } from "@/content/extras.ts";
 import { ITEMS, type Item } from "@/content/items.ts";
 
 const GROUPS: { title: string; line: ReactNode; pieces: (Item | Extra)[] }[] = [
   { title: "Glass", line: <>Most come in several sizes. A beaker goes from 50 to 1000&nbsp;mL.</>, pieces: ITEMS },
-  { title: "Equipment", line: "It holds the glass and heats it, at real size.", pieces: EQUIPMENT },
-  { title: "Effects", line: "They move by themselves. Point at one, or open it.", pieces: EFFECTS },
+  { title: "Equipment and effects", line: "What holds the glass, what heats it and what happens in it. Point at one to see it move.", pieces: EXTRAS },
 ];
 const COUNT = GROUPS.flatMap(({ pieces }) => pieces).length;
 
 /** Everything in the kit on one page, with a field to find a piece. */
 export function Items() {
   const [asked, setAsked] = useState(""), words = asked.toLowerCase().trim().split(/\s+/);
-  const groups = GROUPS.map((group) => ({ ...group, pieces: group.pieces.filter(({ name, title, line }) => words.every((word) => `${name} ${title} ${line} ${group.title}`.toLowerCase().includes(word))) }));
+  const groups = GROUPS.map((group) => ({ ...group, pieces: group.pieces.filter(({ name, title, line, words: others }) => words.every((word) => `${name} ${title} ${line} ${others} ${group.title}`.toLowerCase().includes(word))) }));
   const found = groups.flatMap(({ pieces }) => pieces).length;
   return (
     <>
@@ -39,7 +38,7 @@ export function Items() {
           <section key={title} className="pt-14 first-of-type:pt-10 lg:pt-24 lg:first-of-type:pt-12">
             <h2 className="text-lead font-semibold">{title}</h2>
             <p className="mb-6 text-soft">{line}</p>
-            <Shelf gap={false}>{pieces.map(({ slug, name }) => <ShelfPiece key={slug} name={name} />)}</Shelf>
+            <Shelf>{pieces.map(({ slug, name }) => <ShelfPiece key={slug} name={name} />)}</Shelf>
           </section>
         ))}
       </main>

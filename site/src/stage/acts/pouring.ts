@@ -2,6 +2,7 @@ import { MathUtils, Vector3, type Quaternion } from "three";
 import { Beaker, ConicalFlask, Hands, type Pour, type Vessel } from "three-glassware";
 import { Act } from "../act.ts";
 import { Bench } from "../bench.ts";
+import { inTurn } from "../in-turn.ts";
 import { pourAngle } from "../pouring.ts";
 import { Spring } from "../spring.ts";
 import { Wall } from "../wall.ts";
@@ -14,6 +15,8 @@ const STEADY = 13;
 const BESIDE = new Vector3(0.096, 0, 0);
 const LIP = new Vector3(0.012, 0.16, 0);
 const UP = new Vector3(0, 1, 0);
+/** The outline of the beaker from the front, in metres. */
+const CORNERS = [-0.035, 0.035].flatMap((x) => [0, 0.095].map((y) => new Vector3(x, y, 0)));
 /** Middle of the picture, and how far from it a beaker can still be seen, in metres. */
 const MIDDLE = 0.04;
 const SEEN = 0.1;
@@ -31,13 +34,14 @@ const LINGER = 1.5;
 
 /** A beaker that shows a pour once, and then stands there for the slider or for a hand. */
 export class Pouring extends Act {
-  readonly beaker = new Beaker();
-  readonly flask = new ConicalFlask();
+  readonly beaker: Beaker;
+  readonly flask: ConicalFlask;
   private readonly hands: Hands;
   private readonly wall = new Wall();
   private readonly angle = new Spring(READY, 6);
   /** Holds what the beaker holds, to try the tilt on. */
-  private readonly trial = new Beaker();
+  private readonly trial: Beaker;
+  private start = 0;
   private by: "itself" | "slider" | "hand" = "itself";
   /** The way of both from where they stood to the pour, from 0 to 1. */
   private readonly way = new Spring(0, 7);
@@ -47,9 +51,16 @@ export class Pouring extends Act {
   private readonly pours = new Set<Pour>();
 
   /** `canvas` lies over the view and takes the mouse and the fingers. */
-  constructor(canvas: HTMLCanvasElement) {
+  static async make(canvas: HTMLCanvasElement) {
+    return new Pouring(canvas, ...await inTurn(() => new Beaker(), () => new ConicalFlask(), () => new Beaker()));
+  }
+
+  private constructor(canvas: HTMLCanvasElement, beaker: Beaker, flask: ConicalFlask, trial: Beaker) {
     super();
-    const { beaker, flask, wall } = this, view = canvas.parentElement!;
+    const { wall } = this, view = canvas.parentElement!;
+    this.beaker = beaker;
+    this.flask = flask;
+    this.trial = trial;
     beaker.name = "Beaker";
     flask.name = "Flask";
     for (const touch of ["pointerdown", "pointermove", "focusin", "focusout"]) view.addEventListener(touch, () => this.stir(), true);
@@ -61,11 +72,16 @@ export class Pouring extends Act {
     }, true);
     this.hands = new Hands(this.camera, canvas, [beaker, flask]);
     this.hands.update(0);
-    // A pour that nobody asked for is not worth hearing.
-    const speech = view.querySelector("[aria-live]")!;
-    speech.setAttribute("aria-live", "off");
+    // Nobody hears of it before they touch it.
+    const speech = view.querySelector<HTMLElement>("[aria-live]")!;
+    speech.hidden = true;
+    for (const touch of ["pointerdown", "focusin"]) {
+      view.addEventListener(touch, () => {
+        speech.textContent = "";
+        speech.hidden = false;
+      }, { once: true });
+    }
     this.hands.addEventListener("grab", () => {
-      speech.setAttribute("aria-live", "polite");
       this.by = "hand";
       this.hand = "held";
     });
@@ -96,10 +112,14 @@ export class Pouring extends Act {
     this.wake();
   }
 
-  /** The tilt at which the beaker starts to pour what is in it now, in radians. */
+  /** The tilt at which the beaker starts to pour what is in it now, in radians. It is found again for each whole mL, as that takes a while. */
   get early() {
-    this.trial.volume = this.beaker.volume;
-    return pourAngle(this.trial);
+    const volume = Math.round(this.beaker.volume);
+    if (volume !== this.trial.volume) {
+      this.trial.volume = volume;
+      this.start = pourAngle(this.trial);
+    }
+    return this.start;
   }
 
   /** What is in both and in the air between them, in mL. */
@@ -109,6 +129,15 @@ export class Pouring extends Act {
   get missed() { return [...this.pours].reduce((sum, { spilled }) => sum + spilled, 0); }
 
   get hint() { return HINTS[this.hand][this.hands.focused ? 1 : 0]; }
+
+  /** The place for words over the beaker, in pixels from the corner of the view. */
+  above = { x: 0, y: 0 };
+  override frame(width: number, height: number) {
+    super.frame(width, height);
+    const corners = CORNERS.map((corner) => this.beaker.localToWorld(corner.clone()).project(this.camera));
+    const middle = (Math.min(...corners.map(({ x }) => x)) + Math.max(...corners.map(({ x }) => x))) / 2, top = Math.max(...corners.map(({ y }) => y));
+    this.above = { x: (0.5 + middle / 2) * width, y: Math.max(28, (0.5 - top / 2) * height - 14) };
+  }
 
   /** Starts again with a full beaker and an empty flask. They stay where a hand has put them. */
   fill() {

@@ -1,5 +1,5 @@
 import { Vector3 } from "three";
-import { Beaker, OpenVessel, Pour, type Burette, type Dropper, type ReagentBottle, type Vessel } from "three-glassware";
+import { Beaker, OpenVessel, Pour, type Burette, type Dropper, type Vessel } from "three-glassware";
 import { Act } from "../act.ts";
 import { Bench } from "../bench.ts";
 import { pourAngle } from "../pouring.ts";
@@ -17,7 +17,7 @@ const Z = new Vector3(0, 0, 1);
 /** One item on its own. It fills, tips and drips as the page asks. */
 export class Specimen extends Act {
   vessel!: Sized;
-  private readonly share = new Spring(0.5, 4);
+  private readonly share: Spring;
   private readonly tilt = new Spring(0, 7);
   private readonly middle = new Vector3();
   private readonly wall?: Wall;
@@ -26,9 +26,10 @@ export class Specimen extends Act {
   /** Catches what falls, out of sight, so a drop has somewhere to go. */
   private pour?: Pour;
 
-  /** `full` is the volume that it can be filled to, in mL. `lamp` puts a lit wall behind it. */
-  constructor(vessel: Sized, full: number, view: SpecimenView, lamp = false) {
+  /** `full` is the volume that it can be filled to, in mL, and `share` how much of that it holds at first. `lamp` puts a lit wall behind it. */
+  constructor(vessel: Sized, full: number, view: SpecimenView, { lamp = false, share = 0.5 } = {}) {
     super();
+    this.share = new Spring(share, 4);
     if (lamp) this.wall = new Wall();
     this.put(vessel, full, view);
     this.settle();
@@ -91,7 +92,7 @@ export class Specimen extends Act {
 
   /** Puts its stopper or its lid on. */
   set closed(on: boolean) {
-    if ("closed" in this.vessel) (this.vessel as ReagentBottle).closed = on;
+    this.vessel.closed = on;
     this.wake();
   }
 

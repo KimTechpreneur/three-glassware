@@ -35,11 +35,11 @@ const STAND = { tips: 0.15, opens: 0.06 };
 
 /** One item to try, with the code that makes it. */
 export function ItemPage({ item }: { item: Item }) {
-  const { slug, name, title, short, line, control, cover, close, code, pairs } = item, tips = control === "Tilt", sizes = SIZES[name] as readonly number[];
+  const { slug, name, title, short, line, control, cover, close, code, open = code, start, pairs } = item, tips = control === "Tilt", sizes = SIZES[name] as readonly number[];
   const [act, setAct] = useState<Specimen>(), [size, setSize] = useState(sizes[0]), { full, brim, low, high, across } = facts(name, size), scale = ticks(full);
   const snap = (volume: number) => Number((Math.round(volume / scale.step) * scale.step).toFixed(2));
-  const [asked, setAsked] = useState(snap(full * 0.6)), [turn, setTurn] = useState(0), [closed, setClosed] = useState(!!cover && tips), [near, setNear] = useState(!!close);
-  const running = !tips && turn > 0, left = useLive(act, (now) => snap(now.volume), asked), volume = running ? left : asked;
+  const [asked, setAsked] = useState(start ?? snap(full * 0.6)), [turn, setTurn] = useState(0), [closed, setClosed] = useState(!!cover && tips), [near, setNear] = useState(false);
+  const running = !tips && turn > 0, left = useLive(act, (now) => snap(now.volume), asked), volume = running ? left : asked, reading = Number((full - volume).toFixed(2));
   const liquid = useLiquid(), colour = fillOf(liquid, useTheme()), { copied, copy } = useCopy(() => location.href);
   const unit = across ? "mm" : "mL", kind = tips ? "tips" : "opens", view = close && near ? { height: close } : whole(name, size, ROOM[kind], STAND[kind]);
 
@@ -86,7 +86,7 @@ export function ItemPage({ item }: { item: Item }) {
       <main id="page" className="page">
         <div className="grid gap-x-16 lg:grid-cols-[1fr_clamp(32.5rem,38vw,34rem)]">
           <View
-            act={async () => new (await import("@/stage/acts/specimen.ts")).Specimen(await make(name, size), full, view, true)}
+            act={async () => new (await import("@/stage/acts/specimen.ts")).Specimen(await make(name, size), full, view, { lamp: true })}
             onAct={setAct} still={`${slug}-tall`} label={`${title}.`} turns
             className={cn(
               "mt-14 h-105 lg:sticky lg:top-16 lg:mt-16 lg:h-[calc(100svh-4rem)]",
@@ -101,7 +101,12 @@ export function ItemPage({ item }: { item: Item }) {
               <p className="mt-4 text-lead text-soft">{line}</p>
             </div>
             <div className="grid gap-5">
-              <ScaleSlider label="Volume" value={volume} max={full} {...scale} format={String} note={{ at: volume, text: `${volume}\u00a0mL` }} onChange={setAsked} />
+              {name === "Burette" ? (
+                <div>
+                  <ScaleSlider label="Reading" value={reading} max={full} {...scale} format={String} note={{ at: reading, text: `reads ${reading}\u00a0mL` }} onChange={(next) => setAsked(full - next)} />
+                  <p className="text-soft">The scale counts what was let out. Left in the tube: {volume}&nbsp;mL.</p>
+                </div>
+              ) : <ScaleSlider label="Volume" value={volume} max={full} {...scale} format={String} note={{ at: volume, text: `${volume}\u00a0mL` }} onChange={setAsked} />}
               <Slider
                 label={control} value={turn} max={tips ? 90 : 100} step={1} format={(value) => (tips ? `${value}°` : `${value}%`)}
                 onChange={(next) => {
@@ -112,7 +117,7 @@ export function ItemPage({ item }: { item: Item }) {
               {close && (
                 <div className="grid grid-cols-[5.5rem_1fr] items-center">
                   <span className="text-soft">View</span>
-                  <Segmented label="View" choices={{ near: "Close up", whole: "Whole" }} value={near ? "near" : "whole"} onChange={(next) => setNear(next === "near")} />
+                  <Segmented label="View" choices={{ whole: "Whole", near: "Close up" }} value={near ? "near" : "whole"} onChange={(next) => setNear(next === "near")} />
                 </div>
               )}
               {cover && (
@@ -132,10 +137,10 @@ export function ItemPage({ item }: { item: Item }) {
             {closed && turn > 0 && <p className="text-soft">The {cover?.toLowerCase()} is {cover === "Lid" ? "on" : "in"}, so nothing leaves.</p>}
             <NoGlass />
             <CodePanel
-              tabs={code}
+              tabs={running && !closed ? open : code}
               values={{
                 SIZE: size === sizes[0] ? "" : String(size), ARGS: size === sizes[0] ? undefined : String(size),
-                VOLUME: String(volume), READING: String(Number((full - volume).toFixed(2))), COLOUR: colour,
+                VOLUME: String(volume), READING: String(reading), COLOUR: colour, LIFT: (facts("ConicalFlask", 250).high + 0.015 - low).toFixed(2),
                 CLOSED: cover && String(closed), TILT: (turn / DEGREES).toFixed(2), OPEN: String(turn / 100),
               }}
             />

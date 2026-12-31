@@ -6,13 +6,17 @@ import {
 
 const places = [...Array(TUBES).keys()];
 
-<TestTubeRack>
-  {places.map((place) => (
-    <Held key={place} at={place}>
-      <TestTube
-        defaultVolume={3 * (place + 1)}
-        color="COLOUR"
-      />
-    </Held>
-  ))}
-</TestTubeRack>;
+export function Rack() {
+  return (
+    <TestTubeRack>
+      {places.map((place) => (
+        <Held key={place} at={place}>
+          <TestTube
+            defaultVolume={3 * (place + 1)}
+            color="COLOUR"
+          />
+        </Held>
+      ))}
+    </TestTubeRack>
+  );
+}

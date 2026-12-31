@@ -1,10 +1,9 @@
 // Takes the pictures that stand in for the glass before it plays and in browsers without WebGL, and the card for shared links.
 // Needs `npm run dev` in another window. `npm run stills -- beaker` takes those with that word in their name.
-import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
+import { openChrome } from "./chrome.mjs";
 
 const SITE = "http://127.0.0.1:5217/three-glassware/";
 const named = async (file, key) => [...(await readFile(`src/content/${file}.ts`, "utf8")).matchAll(new RegExp(`${key}: "([^"]+)"`, "g"))].map(([, name]) => name);
@@ -14,31 +13,11 @@ const PAGES = [
   ...(await named("scenes", "name")).map((name) => `scenes/${name}/`),
 ];
 /** Sizes in pixels. A scene with controls keeps the height that it has on the page. */
-const SIZES = { pairs: [1920, 640], titration: [1268, 528], "boiling-flask": [1268, 528] };
+const SIZES = { pairs: [2560, 640], titration: [1268, 528], "boiling-flask": [1268, 528] };
 /** The first screen: a phone with sharp pixels, and a window with words beside the glass. Both are wider than most screens, which cut the rest off. */
 const FIRST = { first: [480, 950, 1.5], "first-wide": [2100, 900, 1] };
 const wanted = process.argv[2] ?? "";
-const CHROME = process.env.CHROME_PATH ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
-
-const profile = await mkdtemp(join(tmpdir(), "stills-"));
-const chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run"], { stdio: ["ignore", "ignore", "pipe"] });
-const address = await new Promise((found) => {
-  let log = "";
-  chrome.stderr.on("data", (text) => (log += text) && log.match(/ws:\S+/) && found(log.match(/ws:\S+/)[0]));
-});
-const [tab] = await (await fetch(address.replace("ws", "http").replace(/\/devtools.*/, "/json"))).json();
-const socket = new WebSocket(tab.webSocketDebuggerUrl), waiting = new Map();
-await new Promise((open) => (socket.onopen = open));
-socket.onmessage = ({ data }) => {
-  const { id, result } = JSON.parse(data);
-  waiting.get(id)?.(result);
-};
-let calls = 0;
-const send = (method, params = {}) => new Promise((done) => {
-  waiting.set(++calls, done);
-  socket.send(JSON.stringify({ id: calls, method, params }));
-});
-const run = async (expression) => (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result.value;
+const { send, run, close } = await openChrome();
 
 /** Shows one view alone, in the corner of the window. Where the page has it in both themes, it takes the one that was asked for. */
 const alone = (name, theme, width, height) => `(async () => {
@@ -61,7 +40,9 @@ const alone = (name, theme, width, height) => `(async () => {
 })()`;
 
 await mkdir("public/stills", { recursive: true });
-await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1000, deviceScaleFactor: 1, mobile: false });
+await send("Emulation.setDeviceMetricsOverride", { width: 2560, height: 1000, deviceScaleFactor: 1, mobile: false });
+// On a touch screen the items on a shelf play without a mouse over them.
+await send("Emulation.setTouchEmulationEnabled", { enabled: true });
 const done = new Set();
 for (const theme of ["dark", "light"]) {
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }, { name: "prefers-reduced-motion", value: "reduce" }] });
@@ -81,7 +62,6 @@ for (const theme of ["dark", "light"]) {
   }
 }
 
-await send("Emulation.setScrollbarsHidden", { hidden: true });
 // The live glass must take over without a jump, so its picture shows the very start, before the pour. All stops there.
 const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", { source: `{
   const next = requestAnimationFrame;
@@ -123,5 +103,4 @@ if ("card.png".includes(wanted)) {
   await writeFile("public/card.png", Buffer.from(data, "base64"));
 }
 
-chrome.once("exit", () => rm(profile, { recursive: true, force: true, maxRetries: 10 }));
-send("Browser.close");
+close();

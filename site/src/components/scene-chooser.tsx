@@ -12,7 +12,7 @@ export const SceneChooser = ({ className }: { className?: string }) => (
       {SCENES.map(({ name, title, line }) => (
         <Tab key={name} value={name} className="h-auto rounded-m px-4 py-3 text-left whitespace-normal data-[state=active]:bg-line/60">
           <span className="block text-heading font-semibold text-ink">{title}</span>
-          <span className="block text-small text-soft">{line}</span>
+          <span className="hidden text-small text-soft in-data-[state=active]:block lg:block">{line}</span>
         </Tab>
       ))}
     </TabList>
