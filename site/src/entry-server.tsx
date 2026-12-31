@@ -44,6 +44,13 @@ const head = ({ path, title, description, hidden }: Route) => `<title>${escape(t
     <meta property="og:image:alt" content="The same flask and beaker of pink liquid on a light and on a dark background, with a burette between them.">
     <meta name="twitter:card" content="summary_large_image">${path ? "" : `\n    ${FIRST}`}`;
 
+/** The addresses of all pages that a search may show. */
+export const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${ROUTES.filter(({ hidden }) => !hidden).map(({ path }) => `  <url><loc>${HOME}${path}</loc></url>`).join("\n")}
+</urlset>
+`;
+
 /** Every page as the file it is written to, its head, its body and the file that it needs next. */
 export const render = () => Promise.all(ROUTES.map(async (route) => ({
   file: route.path.endsWith(".html") ? route.path : `${route.path}index.html`,
