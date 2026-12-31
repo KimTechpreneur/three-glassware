@@ -1,10 +1,31 @@
-# three-glassware
+<h1 align="center">three-glassware</h1>
 
-Lab glassware for Three.js that knows how much it holds: set a volume in mL and the liquid finds its height, pours when you tip the glass, and drips from a tap.
+<p align="center">Lab glassware for Three.js that knows how much it holds.<br>Set a volume in mL and the liquid finds its height, pours when you tip the glass, and drips from a tap.</p>
 
-![A tipped beaker pours into a conical flask](docs/demo.png)
+<p align="center">
+  <a href="https://www.npmjs.com/package/three-glassware"><img alt="Version on npm" src="https://img.shields.io/npm/v/three-glassware?color=1D5FBF"></a>
+  <a href="https://github.com/KimTechpreneur/three-glassware/actions/workflows/check.yml"><img alt="Checks" src="https://github.com/KimTechpreneur/three-glassware/actions/workflows/check.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-1D5FBF"></a>
+</p>
 
-[Pour it yourself in your browser](https://kimtechpreneur.github.io/three-glassware/)
+<p align="center">
+  <a href="https://kimtechpreneur.github.io/three-glassware/"><b>Try it in your browser</b></a> ·
+  <a href="https://kimtechpreneur.github.io/three-glassware/items/">See every item</a> ·
+  <a href="docs/getting-started.md">Get started</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/KimTechpreneur/three-glassware/main/docs/demo.png">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/KimTechpreneur/three-glassware/main/docs/pour-dark.webp">
+  <img alt="A beaker tips and pours 150 mL into a conical flask. The two volumes change as it pours." src="https://raw.githubusercontent.com/KimTechpreneur/three-glassware/main/docs/pour-light.webp">
+</picture>
+
+- **Real volumes.** The level is right for the shape of the glass at any tilt, and the printed marks agree with it.
+- **Nothing gets lost.** What leaves one vessel arrives in the next, or is counted in `spilled`.
+- **Chemistry included.** Solutions know their pH, indicators change colour, and solids and gases form.
+- **Made to be used.** Pick up and pour with a mouse, a finger or the keyboard. Screen readers hear what happens.
+- **Small.** Three.js is the only thing it needs. There are components for React Three Fiber too.
 
 ## Install
 
@@ -39,6 +60,11 @@ Two seconds later the flask holds all 150 mL.
 
 ## Items
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/KimTechpreneur/three-glassware/main/docs/items-dark.webp">
+  <img alt="The 14 items with coloured liquids, from a beaker to a watch glass" src="https://raw.githubusercontent.com/KimTechpreneur/three-glassware/main/docs/items-light.webp">
+</picture>
+
 Everything is life size. One unit is one metre, and 1 mL is the same as 1 cm³.
 
 | | Sizes |
@@ -70,7 +96,7 @@ A React project that uses [shadcn/ui](https://ui.shadcn.com) can add a finished 
 npx shadcn@latest add https://kimtechpreneur.github.io/three-glassware/r/titration.json
 ```
 
-There are four: `pouring-beaker`, `titration`, `boiling-flask` and `glassware-shelf`. All but the titration take the colours of your theme.
+There are four: [`pouring-beaker`](https://kimtechpreneur.github.io/three-glassware/scenes/pouring-beaker/), [`titration`](https://kimtechpreneur.github.io/three-glassware/scenes/titration/), [`boiling-flask`](https://kimtechpreneur.github.io/three-glassware/scenes/boiling-flask/) and [`glassware-shelf`](https://kimtechpreneur.github.io/three-glassware/scenes/glassware-shelf/). All but the titration take the colours of your theme.
 
 ## Guides
 
@@ -94,6 +120,10 @@ There are four: `pouring-beaker`, `titration`, `boiling-flask` and `glassware-sh
 
 ## Contribute
 
-A new item is a good place to start, because most of it is a list of points. [CONTRIBUTING.md](CONTRIBUTING.md) goes through it.
+A new item is a good place to start, because most of it is a list of points. [CONTRIBUTING.md](CONTRIBUTING.md) goes through it. Found something odd? [Open an issue](https://github.com/KimTechpreneur/three-glassware/issues/new/choose).
+
+If you teach with it or build something with it, a star helps others find it.
+
+## License
 
 [MIT](LICENSE)
