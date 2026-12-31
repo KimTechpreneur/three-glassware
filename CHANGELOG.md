@@ -2,7 +2,7 @@
 
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor version may change names. This page will say so when it does.
 
-## Not released yet
+## 0.1.1, 31 December 2026
 
 - Numbers stay readable on tilted glass when the liquid ends between a line and its number
 - Liquid seen at eye level ends in one quiet line, without dots
