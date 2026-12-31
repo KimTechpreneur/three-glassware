@@ -113,7 +113,7 @@ export class Stage {
     act.light(this.light, isDark(view.element));
     act.frame(width, height);
     act.prepare = (part) => this.prepare(act, part);
-    for (const part of [...act.scene.children]) await act.prepare(part);
+    await this.prepare(act, ...act.scene.children);
     // It may have left the page in the meantime.
     if (!this.views.has(view.element)) return act.dispose();
     view.act = act;
@@ -128,20 +128,26 @@ export class Stage {
     while (performance.now() - this.scrolled < PAUSE) await new Promise((done) => setTimeout(done, PAUSE));
   }
 
-  /** Sends one part of an act to the graphics card, in a frame of its own. */
-  private async prepare({ scene, camera }: Act, part: Object3D) {
-    const { renderer } = this;
-    await renderer.compileAsync(part, camera, scene);
-    await this.settled();
-    await nextFrame();
-    const seen = scene.children.map((child) => child.visible);
-    for (const child of scene.children) child.visible = child === part;
-    renderer.setScissorTest(true);
-    renderer.setScissor(0, 0, 0, 0);
-    renderer.render(scene, camera);
-    scene.children.forEach((child, i) => { child.visible = seen[i]; });
-    // Drawing empties the canvas, also when nothing of it shows.
-    this.draw();
+  /** Sends parts of an act to the graphics card, each in a frame of its own. It works on all their shaders at the same time. */
+  private async prepare({ scene, camera }: Act, ...parts: Object3D[]) {
+    const { renderer } = this, compiled: Promise<unknown>[] = [];
+    for (const part of parts) {
+      await nextFrame();
+      compiled.push(renderer.compileAsync(part, camera, scene));
+    }
+    for (const [i, part] of parts.entries()) {
+      await compiled[i];
+      await this.settled();
+      await nextFrame();
+      const seen = scene.children.map((child) => child.visible);
+      for (const child of scene.children) child.visible = child === part;
+      renderer.setScissorTest(true);
+      renderer.setScissor(0, 0, 0, 0);
+      renderer.render(scene, camera);
+      scene.children.forEach((child, j) => { child.visible = seen[j]; });
+      // Drawing empties the canvas, also when nothing of it shows.
+      this.draw();
+    }
   }
 
   private wake(view: View) {
