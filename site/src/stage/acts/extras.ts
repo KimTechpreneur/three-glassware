@@ -63,7 +63,7 @@ const SETTINGS: Record<ExtraName, () => Setting | Promise<Setting>> = {
       rack.hold(tube, place);
     });
     return {
-      parts: [rack], shades: [rack], tinted: tubes, height: 0.25, width: 0.31, y: 0.09,
+      parts: [rack], shades: [rack], tinted: tubes, height: 0.25, width: 0.36, y: 0.09,
       turn: { Tubes: (value) => tubes.forEach((tube, place) => { tube.visible = place < value; }) },
     };
   },
