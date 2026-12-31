@@ -13,8 +13,6 @@ const swollen = (radius: number) => radius + Math.min(SWELL, radius * 0.15);
 /** How far the bottom corner is cut, so that it stays inside the rounded glass. */
 const BEVEL = 0.0022;
 const UP = new Vector3(0, 1, 0);
-/** A flat surface: half the height in metres and one over the square of the radius of the air above it, and how far it climbs the glass. */
-const FLAT = new Vector3(1, 0, 0);
 /** World height of the surface when there is no liquid. */
 const NOWHERE = -1e6;
 
@@ -30,7 +28,7 @@ export const SIGHT = {
   found: /* glsl */ `
     vAt = position;
     mat3 turn = mat3(modelMatrix);
-    vRay = (isOrthographic ? -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]) : (modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition) * turn;
+    vRay = (isOrthographic ? (vec4(0.0, 0.0, -1.0, 0.0) * viewMatrix).xyz : (modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition) * turn;
     vSurface = vec4(uNormal * turn, dot(uNormal, uPoint - modelMatrix[3].xyz)) / uUnit;`,
 };
 
@@ -59,7 +57,7 @@ const TRACE = /* glsl */ `
   uniform int uPoints;
   uniform float uWidth;
   uniform vec2 uRipple;
-  uniform vec3 uCurve;
+  uniform vec3 uCurve, uRoom;
   uniform float uLens;
   uniform mat4 modelViewMatrix, projectionMatrix;
   varying vec3 vMiddle;
@@ -148,10 +146,14 @@ const TRACE = /* glsl */ `
   // The way up from the surface.
   vec3 upward(vec3 p) { return normalize(vSurface.xyz * under(p) / uCurve.x - vec3(p.x, 0.0, p.z) * uCurve.y); }
 
+  // How deep the last ray dips into that air, from 0 where it only touches it.
+  float dip;
+
   // Where a ray goes into that air, and where it comes out.
   vec2 hollow(vec3 o, vec3 d) {
     float low = under(o), rise = dot(vSurface.xyz, d) / uCurve.x;
     float A = dot(d.xz, d.xz) * uCurve.y + rise * rise, B = dot(o.xz, d.xz) * uCurve.y - low * rise, s = B * B - A * (dot(o.xz, o.xz) * uCurve.y + low * low - 1.0);
+    dip = s / A;
     return s > 0.0 ? (vec2(-1.0, 1.0) * sqrt(s) - B) / A : vec2(-1.0);
   }
 
@@ -165,8 +167,8 @@ const TRACE = /* glsl */ `
     vec2 air = hollow(o, d);
     float rise = uCurve.z > 0.0 ? 1.0 : dot(vSurface.xyz, d);
     // A ray can start in that air, since the glass that is drawn has flat sides. It never goes down into a flat surface.
-    air = rise > 0.0 && air.y > 2e-5 && air.x < run ? max(air, 0.0) : vec2(run);
-    met = smoothstep(0.0, 0.12 * uWidth / max(rise, 1e-3), min(air.y, run) - air.x);
+    air = rise > 0.0 && air.y > 2e-5 ? clamp(air, 0.0, run) : vec2(run);
+    met = smoothstep(0.0, 0.12 * uWidth / max(rise, 1e-3), air.y - air.x);
     rest = air.y < run && under(o + d * air.y) > 0.0 ? run - air.y : 0.0;
     return air.x;
   }
@@ -208,23 +210,17 @@ const BODY = /* glsl */ `
     vec4 end = projectionMatrix * modelViewMatrix * vec4(drawn + d * (touch - 0.0005), 1.0);
     gl_FragDepth = 0.5 + 0.5 * end.z / end.w;
   #endif
-  // The liquid creeps up the glass, which draws a dark line round the front.
-  float pixel = fwidth(above), creep = uCurve.z > 0.0
-    ? 0.5 - 0.5 * smoothstep(0.0, 1.0, abs(above - uCurve.z) / max(0.0003, 1.5 * pixel))
-    : 1.0 - smoothstep(0.3, 1.0, abs(above) / max(0.0007, 1.5 * pixel));
+  // The liquid creeps up the glass, which draws a dark line round the front of a flat surface.
+  float curved = min(900.0 * uCurve.z, 1.0), pixel = fwidth(above), creep = (1.0 - curved) * (1.0 - smoothstep(0.3, 1.0, abs(above) / max(0.0007, 1.5 * pixel)));
   if (above > uCurve.z) {
     // Seen through the empty part, so carry on down to the surface.
     #ifndef DEEP
       far = leave(at, d, exit);
     #endif
     float fall = hollow(drawn, d).y, spare = far - fall, soft = pixel / max(-dot(vSurface.xyz, d), 0.001), low = under(drawn + d * fall);
-    if (uCurve.z > 0.0) {
-      spare = low * uCurve.x;
-      soft = pixel;
-    }
     cover = min(fall, low) > 0.0 ? smoothstep(0.0, max(soft, 1e-5), spare) : 0.0;
     if (cover + creep <= 0.0) discard;
-    at += d * max(fall, 0.0) - vec3(pulled(at), 0.0, 0.0);
+    at = drawn + d * max(fall, 0.0);
     at.x += pulled(at);
     vec3 spread = at - vMiddle;
     side = wall(at.y);
@@ -245,6 +241,8 @@ const BODY = /* glsl */ `
   float run = traverse(at, way, leave(at, way, exit)), wide = 2.0 * side.x;
   at += way * run;
   vec3 up = upward(at);
+  // Where the line of sight only grazes a curved surface, that mirrors the dark below. This is the edge that one reads.
+  float edge = met * smoothstep(0.0, fwidth(dip), dip) * curved * up.y * (1.0 - smoothstep(0.0, 0.8, dot(way, up)));
   run = mix(whole, run + rest, met);
   vec3 through = pow(dye, vec3(depth(run, wide)));
   vec4 light = beyond(at, way, exit, d, through, 0.15);
@@ -261,6 +259,7 @@ const BODY = /* glsl */ `
     through = mix(through, deep, back);
     run += again * back;
   }
+  light = mix(light, vec4((uRoom.g < 0.1 ? 1.0 : 0.1) * through, 1.0), edge);
 
   #ifdef TINTS
     gl_FragColor = vec4(mix(vec3(1.0), mix(through, 0.55 * pow(dye, vec3(0.6)), creep), max(cover, creep)), 1.0);
@@ -310,7 +309,7 @@ export class Liquid {
    * Where the surface is, and what is under it. Until there is liquid, it is far below everything.
    * Solids of the colour `uGrains` hide what is behind them up to the height `uMilk` over the surface, which is 0 or less.
    */
-  readonly surface = { uPoint: { value: new Vector3(0, NOWHERE, 0) }, uNormal: { value: new Vector3(0, 1, 0) }, uCurve: { value: FLAT.clone() }, uUnit: { value: 1 }, uWidth: { value: 1 }, uLiquid: { value: this.color }, uMilk: { value: NOWHERE }, uGrains: { value: this.color } };
+  readonly surface = { uPoint: { value: new Vector3(0, NOWHERE, 0) }, uNormal: { value: new Vector3(0, 1, 0) }, uCurve: { value: new Vector3() }, uUnit: { value: 1 }, uWidth: { value: 1 }, uLiquid: { value: this.color }, uMilk: { value: NOWHERE }, uGrains: { value: this.color }, uRoom: { value: new Color() } };
   private readonly lip?: Lip;
   private readonly rim: number;
   private readonly uniforms = {
@@ -332,8 +331,8 @@ export class Liquid {
    * Round its lowest point it curves up, by `climb` metres at the glass `radius` metres away.
    */
   settle(level: number, middle: Vector3, unit: number, normal = UP, climb = 0, radius = 0) {
-    if (climb) this.uniforms.uCurve.value.set(climb, swollen(radius) ** -2, climb);
-    else this.uniforms.uCurve.value.copy(FLAT);
+    // Half the height and one over the square of the radius of the air above it. For a flat surface that is wide without end.
+    this.uniforms.uCurve.value.set(climb || 1, climb && swollen(radius) ** -2, climb);
     this.uniforms.uPoint.value.copy(middle).setY(level);
     this.uniforms.uNormal.value.copy(normal);
     this.uniforms.uUnit.value = unit;
@@ -357,7 +356,7 @@ export class Liquid {
 
   /** Takes the inside of a vessel, and gives back the closed outline to draw. */
   private fit(inside: Vector2[]): Profile {
-    const { uOutline, uLean, uPoints, uWidth, uMouth } = this.uniforms, top = inside[inside.length - 1].y;
+    const { uOutline, uLean, uPoints, uWidth, uMouth, uLens, uRoom } = this.uniforms, top = inside[inside.length - 1].y;
     // A round rim can stand a hair over the last point, and would turn the way out of the mouth downwards.
     const outline = inside.filter(({ y }) => y <= top).map(({ x, y }) => new Vector2(swollen(x), y));
     // While it pours, light that leaves by the mouth runs on through the stream, so it is traced as if the wall went on too.
@@ -365,9 +364,11 @@ export class Liquid {
     const size = POINTS * Math.ceil(traced.length / POINTS);
     for (const material of [this.faces.back, this.faces.front]) Object.assign(material.defines!, { TRACED: "", POINTS: size });
     this.faces.back.defines!.TINTS = "";
-    tints(this.faces.back, (scene) => {
+    tints(this.faces.back, (renderer, { background, environment }) => {
       // A picture that lights the scene can be seen bent all the way. Anything else is only partly known to the shader.
-      this.uniforms.uLens.value = scene.background && scene.background === scene.environment ? 1 : 0;
+      uLens.value = background && background === environment ? 1 : 0;
+      if (!background && renderer.getClearAlpha() === 1) renderer.getClearColor(uRoom.value);
+      else uRoom.value.set(background instanceof Color ? background : "white");
     });
     // Hides the scales and near walls of vessels further back, which are drawn later.
     this.faces.front.depthWrite = true;

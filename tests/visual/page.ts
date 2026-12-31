@@ -1,5 +1,6 @@
-// Draws one case the same way every time, and compares pictures for run.mjs.
-import { Box3, Vector3 } from "three";
+// Draws one case the same way every time, compares pictures and reads a burette for run.mjs.
+import { Box3, Color, Vector3 } from "three";
+import { Burette } from "../../src/index.ts";
 import { seeded } from "../property/forall.ts";
 import { CASES } from "./cases.ts";
 import { stage } from "./scene.ts";
@@ -51,4 +52,31 @@ async function compare(stored: string, drawn: string) {
   return { share: changed / (after.width * after.height), marked: canvas.toDataURL("image/png") };
 }
 
-Object.assign(window, { names: Object.keys(CASES), shoot, compare, ready: true });
+/** Reads water in a burette at eye level, by what stands out most from the liquid further down. Returns how many mL too high that is. */
+async function misread(ground: string) {
+  const burette = new Burette(), distance = 0.1;
+  burette.reading = 23.55;
+  const higher = burette.level;
+  burette.reading = 24.55;
+  const { level } = burette, ml = higher - level;
+  // Turned until the marks leave the middle free.
+  burette.rotation.y = Math.PI / 2;
+  scene.add(burette);
+  camera.position.set(0, level, distance);
+  camera.lookAt(0, level, 0);
+  const before = renderer.getClearColor(new Color());
+  renderer.setClearColor(ground);
+  renderer.render(scene, camera);
+  renderer.setClearColor(before);
+  scene.remove(burette);
+  const { data, width, height } = await pixels(renderer.domElement.toDataURL("image/png"));
+  const row = (2 * distance * Math.tan((camera.fov * Math.PI) / 360)) / height, reach = Math.round((0.4 * ml) / row);
+  const bright = Array.from({ length: 2 * reach }, (_, i) => {
+    const at = 4 * (width * (height / 2 - reach + i) + width / 2);
+    return data[at] + data[at + 1] + data[at + 2];
+  });
+  const apart = bright.map((value) => Math.abs(value - bright[bright.length - 1]));
+  return ((reach - apart.indexOf(Math.max(...apart)) - 0.5) * row) / ml;
+}
+
+Object.assign(window, { names: Object.keys(CASES), shoot, compare, misread, ready: true });
