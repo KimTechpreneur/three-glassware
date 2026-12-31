@@ -24,8 +24,12 @@ const alone = (name, theme, width, height) => `(async () => {
   const view = [...document.querySelectorAll('[data-still="${name}"]')].find((one) => getComputedStyle(one).colorScheme === "${theme}");
   view.closest("[data-crop]")?.removeAttribute("data-crop");
   document.querySelector("[data-alone]")?.removeAttribute("data-alone");
-  view.dataset.alone = "";
   document.head.querySelector("#alone")?.remove();
+  // An item on a shelf plays once somebody has looked at it.
+  view.focus();
+  await new Promise(requestAnimationFrame);
+  view.blur();
+  view.dataset.alone = "";
   document.head.insertAdjacentHTML("beforeend", \`<style id="alone">
     body *, ::before, ::after { visibility: hidden } canvas { visibility: visible }
     :is([data-still], div.fixed):not([data-alone]) { display: none }
@@ -41,8 +45,7 @@ const alone = (name, theme, width, height) => `(async () => {
 
 await mkdir("public/stills", { recursive: true });
 await send("Emulation.setDeviceMetricsOverride", { width: 2560, height: 1000, deviceScaleFactor: 1, mobile: false });
-// On a touch screen the items on a shelf play without a mouse over them.
-await send("Emulation.setTouchEmulationEnabled", { enabled: true });
+await send("Emulation.setFocusEmulationEnabled", { enabled: true });
 const done = new Set();
 for (const theme of ["dark", "light"]) {
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }, { name: "prefers-reduced-motion", value: "reduce" }] });
