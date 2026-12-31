@@ -8,7 +8,7 @@ import { BESIDE } from "@/lib/use-media.ts";
 export const FirstStill = () => (
   <div
     aria-hidden
-    className="pointer-events-none absolute inset-x-0 top-0 h-lvh overflow-clip transition-[opacity,visibility] duration-300 peer-data-live:invisible peer-data-live:opacity-0 peer-data-moved/flat:invisible peer-data-moved/flat:opacity-0 in-data-flat:hidden"
+    className="first pointer-events-none absolute inset-x-0 top-0 h-lvh overflow-clip transition-[opacity,visibility] duration-300 peer-data-live:invisible peer-data-live:opacity-0 peer-data-moved/flat:invisible peer-data-moved/flat:opacity-0 in-data-flat:hidden"
   >
     {["light", "dark"].map((theme) => (
       <picture key={theme}>

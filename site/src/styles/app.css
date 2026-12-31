@@ -76,6 +76,7 @@
 @view-transition { navigation: auto; }
 
 @keyframes appear { from { opacity: 0; } }
+@keyframes whole { from { mask-size: 100% 130%; } }
 @keyframes sweep { from { clip-path: inset(0 50%); } }
 
 [data-sweep]::view-transition-old(root) { animation: none; }
@@ -156,6 +157,14 @@
       animation-timeline: scroll();
       animation-range: 0 64px;
     }
+  }
+
+  /* The picture of the first screen fades out below as soon as the page moves, because nothing goes on from there before a script has run. */
+  .first {
+    mask: linear-gradient(#000 78%, transparent) no-repeat;
+    animation: whole linear both;
+    animation-timeline: scroll();
+    animation-range: 0 6rem;
   }
 
   /* One marker slides to whichever child is chosen. Browsers without anchors get the plain background below. */
