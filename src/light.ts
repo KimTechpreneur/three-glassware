@@ -19,13 +19,13 @@ export const TINT = /* glsl */ `
   gl_FragColor = vec4(gl_FragColor.rgb - kept, 1.0 - kept);`;
 
 /** Sets a material up for `TINT`, and calls `prepare` before each time it is drawn. */
-export function tints(material: Material, prepare?: (scene: Scene) => void) {
+export function tints(material: Material, prepare?: (renderer: WebGLRenderer, scene: Scene) => void) {
   Object.assign(material, {
     transparent: true, depthWrite: false, blending: CustomBlending, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor,
   });
   material.onBeforeRender = (renderer: WebGLRenderer, scene: Scene) => {
     // The page behind a see-through canvas cannot be multiplied, so there the liquid looks lit from behind.
     material.blendSrc = renderer.getClearAlpha() < 1 && !scene.background ? OneFactor : DstColorFactor;
-    prepare?.(scene);
+    prepare?.(renderer, scene);
   };
 }

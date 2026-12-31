@@ -310,7 +310,7 @@ export class Liquid {
    * Where the surface is, and what is under it. Until there is liquid, it is far below everything.
    * Solids of the colour `uGrains` hide what is behind them up to the height `uMilk` over the surface, which is 0 or less.
    */
-  readonly surface = { uPoint: { value: new Vector3(0, NOWHERE, 0) }, uNormal: { value: new Vector3(0, 1, 0) }, uCurve: { value: FLAT.clone() }, uUnit: { value: 1 }, uWidth: { value: 1 }, uLiquid: { value: this.color }, uMilk: { value: NOWHERE }, uGrains: { value: this.color } };
+  readonly surface = { uPoint: { value: new Vector3(0, NOWHERE, 0) }, uNormal: { value: new Vector3(0, 1, 0) }, uCurve: { value: FLAT.clone() }, uUnit: { value: 1 }, uWidth: { value: 1 }, uLiquid: { value: this.color }, uMilk: { value: NOWHERE }, uGrains: { value: this.color }, uRoom: { value: new Color() } };
   private readonly lip?: Lip;
   private readonly rim: number;
   private readonly uniforms = {
@@ -357,7 +357,7 @@ export class Liquid {
 
   /** Takes the inside of a vessel, and gives back the closed outline to draw. */
   private fit(inside: Vector2[]): Profile {
-    const { uOutline, uLean, uPoints, uWidth, uMouth } = this.uniforms, top = inside[inside.length - 1].y;
+    const { uOutline, uLean, uPoints, uWidth, uMouth, uLens, uRoom } = this.uniforms, top = inside[inside.length - 1].y;
     // A round rim can stand a hair over the last point, and would turn the way out of the mouth downwards.
     const outline = inside.filter(({ y }) => y <= top).map(({ x, y }) => new Vector2(swollen(x), y));
     // While it pours, light that leaves by the mouth runs on through the stream, so it is traced as if the wall went on too.
@@ -365,9 +365,11 @@ export class Liquid {
     const size = POINTS * Math.ceil(traced.length / POINTS);
     for (const material of [this.faces.back, this.faces.front]) Object.assign(material.defines!, { TRACED: "", POINTS: size });
     this.faces.back.defines!.TINTS = "";
-    tints(this.faces.back, (scene) => {
+    tints(this.faces.back, (renderer, { background, environment }) => {
       // A picture that lights the scene can be seen bent all the way. Anything else is only partly known to the shader.
-      this.uniforms.uLens.value = scene.background && scene.background === scene.environment ? 1 : 0;
+      uLens.value = background && background === environment ? 1 : 0;
+      if (!background && renderer.getClearAlpha() === 1) renderer.getClearColor(uRoom.value);
+      else uRoom.value.set(background instanceof Color ? background : "white");
     });
     // Hides the scales and near walls of vessels further back, which are drawn later.
     this.faces.front.depthWrite = true;

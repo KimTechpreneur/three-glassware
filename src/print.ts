@@ -1,4 +1,4 @@
-import { BackSide, BufferGeometry, Color, Float32BufferAttribute, FrontSide, MeshStandardMaterial, type Scene, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
+import { BackSide, BufferGeometry, Color, Float32BufferAttribute, FrontSide, MeshStandardMaterial, type WebGLProgramParametersWithUniforms } from "three";
 import { font, REACH, SHEET, typeset } from "./font.ts";
 import { Liquid, SIGHT } from "./liquid.ts";
 import { outerRadius, stepsFor, type Blown } from "./outline.ts";
@@ -38,8 +38,8 @@ const BRIGHT = "float bright(vec3 color) { return dot(color, vec3(0.2126, 0.7152
  * or the ink gets darker, where that reads better.
  */
 export function inked(shape: BufferGeometry, color: Color, liquid = new Liquid()) {
-  const uRoom = { value: new Color() }, compile = (shader: WebGLProgramParametersWithUniforms) => {
-    Object.assign(shader.uniforms, liquid.surface, { uFont: { value: font() }, uRoom });
+  const compile = (shader: WebGLProgramParametersWithUniforms) => {
+    Object.assign(shader.uniforms, liquid.surface, { uFont: { value: font() } });
     shader.vertexShader = shader.vertexShader
       .replace("void main() {", `
         attribute vec4 ink;
@@ -61,7 +61,8 @@ export function inked(shape: BufferGeometry, color: Color, liquid = new Liquid()
           if (above > 0.0) run = down > 0.0 ? min(far, p.y / max(-way.y, 1e-6)) - above / down : 0.0;
           if (min(far, run) <= 0.0) return 0.0;
           if (above - uMilk < max(far * down, 0.0)) return bright(uGrains);
-          // The walls throw light back through the liquid, and a surface that one looks along mirrors the lamps.
+          // Liquid looks darker in front of a dark background. The walls throw light back through it, and a surface
+          // that one looks along mirrors the lamps.
           float through = bright(pow(max(uLiquid, vec3(0.002)), vec3(min(2.5 * run / uWidth, 1.0))));
           return mix(0.2, 1.0, bright(uRoom)) * mix(through, 1.0, above < 0.0 ? 0.0 : pow(1.0 - abs(down), 5.0));
         }
@@ -109,11 +110,6 @@ export function inked(shape: BufferGeometry, color: Color, liquid = new Liquid()
     const material = new MeshStandardMaterial({ roughness: 0.7, transparent: true, depthWrite: false, side });
     material.color = color;
     material.onBeforeCompile = compile;
-    // Liquid looks darker in front of a dark background.
-    material.onBeforeRender = (renderer: WebGLRenderer, { background }: Scene) => {
-      if (!background && renderer.getClearAlpha() === 1) renderer.getClearColor(uRoom.value);
-      else uRoom.value.set(background instanceof Color ? background : "white");
-    };
     material.customProgramCacheKey = () => "glassware-print";
     // All ink shares the sheet of letters, and three.js uploads it again if something still needs it.
     material.addEventListener("dispose", () => font().dispose());
