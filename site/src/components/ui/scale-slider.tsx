@@ -56,10 +56,13 @@ export function ScaleSlider({ label, value, max, step, onChange, line, linesPerN
         <Slider.Range className="absolute -inset-y-px bg-liquid" />
       </Slider.Track>
       <Lines max={max} line={line} linesPerNumber={linesPerNumber} format={format} />
-      <Slider.Thumb
-        aria-label={label} aria-valuetext={spoken ?? format(value)}
-        className="relative top-6 block size-6 cursor-grab rounded-full border-[2.5px] border-ink bg-page transition-transform before:absolute before:-inset-3 hover:scale-110 active:scale-110 active:cursor-grabbing"
-      />
+      {/* A whole `Thumb` brings a hidden field for forms, and to look at that Chrome lays out all that stands around it. */}
+      <Slider.unstable_ThumbProvider>
+        <Slider.unstable_ThumbTrigger
+          aria-label={label} aria-valuetext={spoken ?? format(value)}
+          className="relative top-6 block size-6 cursor-grab rounded-full border-[2.5px] border-ink bg-page transition-transform before:absolute before:-inset-3 hover:scale-110 active:scale-110 active:cursor-grabbing"
+        />
+      </Slider.unstable_ThumbProvider>
     </Slider.Root>
   );
 }

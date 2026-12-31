@@ -6,18 +6,31 @@ import { ROUTES, type Route } from "./routes.ts";
 
 const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
 
+/** All sections but the first. */
+const LATER = ":is([data-reading]:not([data-reading='0']), [data-row])";
+
 /** The first screen shows with its glass before the browser lays out the rest of the page, unless it has to start further down. */
-const FIRST = `<script>
+const FIRST = `<style>[data-brief] ${LATER} { content-visibility: hidden; contain-intrinsic-height: 100rem; }</style>
+    <script>
       {
         const { dataset } = document.documentElement, size = matchMedia("${BESIDE}").matches ? "-wide" : "", href = \`${to("stills/first")}\${size}-\${dataset.theme}.webp\`;
         document.head.append(Object.assign(document.createElement("link"), { rel: "preload", as: "image", fetchPriority: "high", href }));
         if (!location.hash && performance.getEntriesByType("navigation")[0]?.type === "navigate") {
           dataset.brief = "";
-          addEventListener("load", function show({ target }) {
-            if (target !== document && target.localName !== "img") return;
-            removeEventListener("load", show, true);
-            requestAnimationFrame(() => setTimeout(() => delete dataset.brief));
-          }, true);
+          new Promise((done) => {
+            addEventListener("load", done);
+            // The window does not hear of a picture, but the document does.
+            document.addEventListener("load", ({ target }) => target.localName === "img" && done(), true);
+          }).then(() => {
+            // One part in each frame, because all at once hold up a phone.
+            const parts = document.querySelectorAll("${LATER}").values(), next = () => requestAnimationFrame(() => setTimeout(() => {
+              const { value } = parts.next();
+              if (!value) return delete dataset.brief;
+              value.style.contentVisibility = "visible";
+              next();
+            }));
+            next();
+          });
         }
       }
     </script>`;
@@ -33,11 +46,18 @@ const head = ({ path, title, description, hidden }: Route) => `<title>${escape(t
     <meta property="og:image:alt" content="The same flask and beaker of pink liquid on a light and on a dark background, with a burette between them.">
     <meta name="twitter:card" content="summary_large_image">${path ? "" : `\n    ${FIRST}`}`;
 
-/** Every page as the file it is written to, its head, its body and the files that it needs next. */
+/** The addresses of all pages that a search may show. */
+export const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${ROUTES.filter(({ hidden }) => !hidden).map(({ path }) => `  <url><loc>${HOME}${path}</loc></url>`).join("\n")}
+</urlset>
+`;
+
+/** Every page as the file it is written to, its head, its body and the file that it needs next. */
 export const render = () => Promise.all(ROUTES.map(async (route) => ({
   file: route.path.endsWith(".html") ? route.path : `${route.path}index.html`,
   head: head(route),
-  soon: route.soon,
+  source: route.source,
   body: renderToString(<App page={await route.page()} />),
 })));
 

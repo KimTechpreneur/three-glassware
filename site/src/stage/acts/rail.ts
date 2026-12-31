@@ -47,7 +47,9 @@ export class Rail extends Act {
   private still = 0;
 
   static async make(stops: Stop[], row: Row) {
-    return new Rail(stops, row, ...await inTurn(() => new Burette(), () => new ConicalFlask(), () => new Beaker(150)));
+    // The first one also draws the sheet of letters, so the burette, which has the most marks, comes last.
+    const [flask, beaker, burette] = await inTurn(() => new ConicalFlask(), () => new Beaker(150), () => new Burette());
+    return new Rail(stops, row, burette, flask, beaker);
   }
 
   private constructor(stops: Stop[], row: Row, burette: Burette, flask: ConicalFlask, beaker: Beaker) {
@@ -169,18 +171,20 @@ export class Rail extends Act {
 
   /** The first fill, and after it the beaker at rest. */
   private pour(seconds: number) {
-    const filling = this.missing > 0;
-    if (filling) {
-      this.missing = Math.max(0, this.missing - seconds * RISE);
+    // The beaker leaves with the words. The tube moves slower, and following it would cross the next heading.
+    const risen = this.place.middle - this.find(0).middle + this.scroll.value / this.place.scale;
+    // From a beaker that leaves, the stream would miss the tube. So it stops, and the tube is soon full.
+    const filling = this.missing > 0, leaving = risen > 0.003 && (filling || this.beaker.outflow > 0);
+    if (filling || leaving) {
+      this.missing = Math.max(0, this.missing - seconds * (leaving ? 8 : 1) * RISE);
       this.still = pourAngle(this.beaker);
-      this.tilt.jump(pourAngle(this.beaker, RISE));
-      this.tilt.goal = this.missing ? this.tilt.value : this.still;
+      this.tilt.jump(leaving ? this.still : pourAngle(this.beaker, RISE));
+      if (!this.missing) this.tilt.goal = this.still;
     }
     this.wall.uniforms.time.value += seconds;
-    const turning = this.tilt.step(seconds), { scale, middle } = this.place;
+    const turning = this.tilt.step(seconds);
     this.beaker.tip(this.tilt.value, LIP);
-    // The beaker leaves with the words. The tube moves slower, and following it would cross the next heading.
-    this.beaker.position.y += middle - this.find(0).middle + this.scroll.value / scale;
+    this.beaker.position.y += risen;
     this.beaker.visible = this.fill.visible = this.scroll.value < innerHeight;
     this.fill.update(seconds);
     return filling || turning || this.beaker.outflow > 0;

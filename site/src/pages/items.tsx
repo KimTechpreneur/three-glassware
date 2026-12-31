@@ -24,7 +24,7 @@ export function Items() {
       <main id="page" className="page min-h-svh pt-24 pb-24 lg:pt-32">
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
           <div>
-            <h1 className="text-title font-semibold">What is on the shelf</h1>
+            <h1 className="text-item font-semibold">What is on the shelf</h1>
             <NoGlass className="mt-2" />
           </div>
           <label className="flex h-12 w-full items-center gap-3 rounded-m border border-line bg-raised px-4 focus-within:outline-2 focus-within:outline-offset-3 focus-within:outline-ink md:w-80">
@@ -36,9 +36,16 @@ export function Items() {
         <p role="status" className={found ? "sr-only" : "pt-20 text-lead text-soft"}>{found ? `${found} of ${COUNT} items` : "Nothing by that name. Try beaker or burette."}</p>
         {groups.map(({ title, line, pieces }) => pieces.length > 0 && (
           <section key={title} className="pt-14 first-of-type:pt-10 lg:pt-24 lg:first-of-type:pt-12">
-            <h2 className="text-lead font-semibold">{title}</h2>
-            <p className="mb-6 text-soft">{line}</p>
-            <Shelf>{pieces.map(({ slug, name }) => <ShelfPiece key={slug} name={name} />)}</Shelf>
+            <Shelf
+              head={
+                <div className="-mb-8 md:col-span-2 lg:mb-0">
+                  <h2 className="flex items-end pb-3 text-title font-semibold lg:h-72">{title}</h2>
+                  <p className="max-w-[27.5rem] text-soft lg:max-w-none lg:border-t lg:border-ink lg:pt-4 lg:pr-6">{line}</p>
+                </div>
+              }
+            >
+              {pieces.map(({ slug, name }) => <ShelfPiece key={slug} name={name} />)}
+            </Shelf>
           </section>
         ))}
       </main>

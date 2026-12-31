@@ -1,6 +1,6 @@
 import { Color, NeutralToneMapping, WebGLRenderer, type Object3D, type Texture } from "three";
-import { studio } from "three-glassware";
 import type { Room } from "@/content/rooms.ts";
+import { nextFrame } from "@/lib/idle.ts";
 import type { Act } from "./act.ts";
 
 interface View {
@@ -22,7 +22,6 @@ const PAUSE = 150;
 
 const colourOf = (element: HTMLElement) => getComputedStyle(element).getPropertyValue("--stage");
 const isDark = (element: HTMLElement) => element.closest<HTMLElement>("[data-theme]")!.dataset.theme === "dark";
-const nextFrame = () => new Promise(requestAnimationFrame);
 
 /**
  * One canvas for the whole page. It draws each act inside its own element, and only while that element is on screen.
@@ -37,7 +36,7 @@ export class Stage {
   private views = new Map<Element, View>();
   private readonly calm = matchMedia("(prefers-reduced-motion: reduce)");
   private readonly watcher: IntersectionObserver;
-  private studio: Texture;
+  private light: Texture;
   private ratio = Math.min(devicePixelRatio, 1.5);
   private slowFrames = 0;
   private last = 0;
@@ -48,12 +47,14 @@ export class Stage {
   private queue: Promise<unknown> = Promise.resolve();
 
   /** Throws when the browser has no WebGL. */
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, light: Texture) {
     this.canvas = canvas;
+    this.light = light;
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.autoClear = false;
-    this.studio = studio(this.renderer);
+    // To ask for errors is to wait for the graphics card.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.watcher = new IntersectionObserver((entries) => {
       for (const { target, isIntersecting } of entries) this.approach(this.views.get(target)!, isIntersecting);
     }, { rootMargin: "25% 0px" });
@@ -109,10 +110,10 @@ export class Stage {
     view.asked = view.near;
     if (!view.near) return;
     const act = await view.create(), { width, height } = view.element.getBoundingClientRect();
-    act.light(this.studio, isDark(view.element));
+    act.light(this.light, isDark(view.element));
     act.frame(width, height);
     act.prepare = (part) => this.prepare(act, part);
-    for (const part of [...act.scene.children]) await act.prepare(part);
+    await this.prepare(act, ...act.scene.children);
     // It may have left the page in the meantime.
     if (!this.views.has(view.element)) return act.dispose();
     view.act = act;
@@ -127,20 +128,26 @@ export class Stage {
     while (performance.now() - this.scrolled < PAUSE) await new Promise((done) => setTimeout(done, PAUSE));
   }
 
-  /** Sends one part of an act to the graphics card, in a frame of its own. */
-  private async prepare({ scene, camera }: Act, part: Object3D) {
-    const { renderer } = this;
-    await renderer.compileAsync(part, camera, scene);
-    await this.settled();
-    await nextFrame();
-    const seen = scene.children.map((child) => child.visible);
-    for (const child of scene.children) child.visible = child === part;
-    renderer.setScissorTest(true);
-    renderer.setScissor(0, 0, 0, 0);
-    renderer.render(scene, camera);
-    scene.children.forEach((child, i) => { child.visible = seen[i]; });
-    // Drawing empties the canvas, also when nothing of it shows.
-    this.draw();
+  /** Sends parts of an act to the graphics card, each in a frame of its own. It works on all their shaders at the same time. */
+  private async prepare({ scene, camera }: Act, ...parts: Object3D[]) {
+    const { renderer } = this, compiled: Promise<unknown>[] = [];
+    for (const part of parts) {
+      await nextFrame();
+      compiled.push(renderer.compileAsync(part, camera, scene));
+    }
+    for (const [i, part] of parts.entries()) {
+      await compiled[i];
+      await this.settled();
+      await nextFrame();
+      const seen = scene.children.map((child) => child.visible);
+      for (const child of scene.children) child.visible = child === part;
+      renderer.setScissorTest(true);
+      renderer.setScissor(0, 0, 0, 0);
+      renderer.render(scene, camera);
+      scene.children.forEach((child, j) => { child.visible = seen[j]; });
+      // Drawing empties the canvas, also when nothing of it shows.
+      this.draw();
+    }
   }
 
   private wake(view: View) {
@@ -152,8 +159,8 @@ export class Stage {
   /** Puts all glass in the room that the page asks for. */
   private async relight() {
     const { light } = await import("./rooms.ts"), next = await light(document.documentElement.dataset.room as Room, this.renderer);
-    this.studio.dispose();
-    this.studio = next;
+    this.light.dispose();
+    this.light = next;
     this.wakeAll();
   }
 
@@ -218,7 +225,7 @@ export class Stage {
       // A pane covers what lies behind it once. On the bare page the glass stands in front of it.
       renderer.clear(pane !== view.element && !painted.has(pane));
       painted.add(pane);
-      act.light(this.studio, dark);
+      act.light(this.light, dark);
       act.frame(box.width, box.height);
       renderer.render(act.scene, act.camera);
       if (act.follows && bar?.width) this.pass(crop, bar);

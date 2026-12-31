@@ -11,8 +11,13 @@ import type { Act } from "@/stage/act.ts";
 import { CopyLabel } from "./ui/copy-label.tsx";
 import { View } from "./view.tsx";
 
-/** Items side by side on long shelves. */
-export const Shelf = ({ children }: { children: ReactNode }) => <ul className="grid gap-y-14 md:grid-cols-2 lg:grid-cols-4 lg:gap-y-20 side:grid-cols-2">{children}</ul>;
+/** Items side by side on long shelves. `head` stands on the first shelf and takes the room of two items. */
+export const Shelf = ({ head, children }: { head?: ReactNode; children: ReactNode }) => (
+  <div className="grid gap-y-14 md:grid-cols-2 lg:grid-cols-4 lg:gap-y-20 side:grid-cols-2">
+    {head}
+    <ul className="contents">{children}</ul>
+  </div>
+);
 
 interface PlaceProps<A extends Act> {
   piece: Item | Extra;

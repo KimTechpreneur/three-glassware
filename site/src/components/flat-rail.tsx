@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { BENCH, PER_ML, trace, ZERO, type Stop } from "@/stage/path.ts";
 
 /** The drawing is in millimetres, from the zero mark down. */
@@ -13,13 +13,13 @@ const FLASK = `M-19 ${FLOOR - 145}Q-17 ${FLOOR - 143} -17 ${FLOOR - 139}V${FLOOR
 /** The burette as a drawing, until the real one is there and in browsers without WebGL. It follows the page in the same way. */
 export function FlatRail({ find }: { find: (tall: number) => { stops: Stop[] } }) {
   const paper = useRef<SVGSVGElement>(null), drawing = useRef<SVGGElement>(null), liquid = useRef<SVGRectElement>(null), caught = useRef<SVGRectElement>(null);
-  useEffect(() => {
-    const tall = () => paper.current!.clientHeight;
-    let path: ReturnType<typeof trace> | undefined;
+  // A layout effect ends before the drawing is gone, so no scroll can come between.
+  useLayoutEffect(() => {
+    let path: ReturnType<typeof trace> | undefined, tall = 0;
     const draw = () => {
       if (!path) return;
       const { x, middle, scale, reading } = path(scrollY);
-      drawing.current!.setAttribute("transform", `translate(${x} ${tall() / 2 - (ZERO - middle) * scale}) scale(${scale / 1000})`);
+      drawing.current!.setAttribute("transform", `translate(${x} ${tall / 2 - (ZERO - middle) * scale}) scale(${scale / 1000})`);
       liquid.current!.setAttribute("y", String(reading * ML));
       caught.current!.setAttribute("y", String(FLOOR - reading * 0.2));
       paper.current!.toggleAttribute("data-moved", scrollY > 4);
@@ -27,7 +27,8 @@ export function FlatRail({ find }: { find: (tall: number) => { stops: Stop[] } }
     const watcher = new ResizeObserver(() => {
       // Until the first screen is painted the rest of the page has no sizes yet.
       if ("brief" in document.documentElement.dataset) return;
-      path = trace(find(tall()).stops);
+      tall = paper.current!.clientHeight;
+      path = trace(find(tall).stops);
       draw();
     });
     watcher.observe(document.body);
