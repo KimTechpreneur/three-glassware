@@ -68,9 +68,9 @@ Light is followed through the glass and the liquid in every pixel they cover. So
 | Item, half full | Draw calls | Triangles |
 |---|---|---|
 | `TestTube` | 4 | 6,528 |
-| `Beaker` | 6 | 20,500 |
+| `Beaker` | 6 | 24,340 |
 | `ConicalFlask` | 6 | 16,508 |
-| `MeasuringCylinder` | 8 | 28,964 |
+| `MeasuringCylinder` | 8 | 32,804 |
 | `Burette` | 13 | 23,482 |
 | `Pipette` | 13 | 22,898 |
 | `SeparatingFunnel` | 15 | 38,410 |
