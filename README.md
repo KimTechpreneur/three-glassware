@@ -96,7 +96,7 @@ A React project that uses [shadcn/ui](https://ui.shadcn.com) can add a finished 
 npx shadcn@latest add https://kimtechpreneur.github.io/three-glassware/r/titration.json
 ```
 
-There are four: [`pouring-beaker`](https://kimtechpreneur.github.io/three-glassware/scenes/pouring-beaker/), [`titration`](https://kimtechpreneur.github.io/three-glassware/scenes/titration/), [`boiling-flask`](https://kimtechpreneur.github.io/three-glassware/scenes/boiling-flask/) and [`glassware-shelf`](https://kimtechpreneur.github.io/three-glassware/scenes/glassware-shelf/). All but the titration take the colours of your theme.
+There are four: [`pouring-beaker`](https://kimtechpreneur.github.io/three-glassware/scenes/pouring-beaker/), [`titration`](https://kimtechpreneur.github.io/three-glassware/scenes/titration/), [`boiling-flask`](https://kimtechpreneur.github.io/three-glassware/scenes/boiling-flask/) and [`glassware-shelf`](https://kimtechpreneur.github.io/three-glassware/scenes/glassware-shelf/). All follow your theme, and the titration keeps the colours of its chemistry.
 
 ## Guides
 
