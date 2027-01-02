@@ -123,6 +123,9 @@
   @variant lg { padding-left: 0; }
 }
 
+/* How tall a section counts while `entry-server.tsx` lets it wait, so that the page keeps its length. `check.mjs` compares it with the real height. */
+@utility waits-* { contain-intrinsic-height: --value([*]); }
+
 @layer components {
   /* The canvas lies behind the page. A card has no colour of its own: the shadow of its window paints it, and the glass shows through the window. */
   .card {

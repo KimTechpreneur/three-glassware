@@ -43,7 +43,7 @@ export function Titration() {
   useEffect(() => { if (act) act.base = added; }, [act, added]);
 
   return (
-    <section id="titration" {...stop(19)} className="pt-section">
+    <section id="titration" {...stop(19)} className="waits-[calc(150svh+10rem)] pt-section md:waits-[calc(150svh+6rem)] lg:waits-[calc(50svh+min(100svh-6rem,41rem)+10rem)]">
       <Intro title="The colour turns by itself">
         Put acid in the flask and base in the burette. Nobody wrote “turn pink now”. The pH follows from what is in the flask, and the colour follows from the pH.
       </Intro>

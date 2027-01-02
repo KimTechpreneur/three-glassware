@@ -40,7 +40,7 @@ function SameVolume() {
 }
 
 export const OneNumber = () => (
-  <section {...stop(28, 0.3)} className="pt-section">
+  <section {...stop(28, 0.3)} className="waits-[55rem] pt-section lg:waits-[50rem]">
     <Intro title={<><span className="block">You set the volume.</span> The shape does the rest.</>}>
       The kit adds up the space under a line inside the glass, and moves the line until the volume is right. It does this again at every tilt. Against a sum of 40,000 thin slices it was never more than 0.01&nbsp;mL away.
     </Intro>

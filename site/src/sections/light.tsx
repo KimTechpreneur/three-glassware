@@ -80,7 +80,7 @@ export function Light() {
   }, [share]);
 
   return (
-    <section id="light" {...stop(24, 0.42)} className="mt-section">
+    <section id="light" {...stop(24, 0.42)} className="waits-[53rem] mt-section lg:waits-[calc(max(80svh,35rem)+5.5rem)]">
       <NavPicture theme="light" ref={bars.light} />
       <NavPicture theme="dark" ref={bars.dark} />
       <div ref={pane}>

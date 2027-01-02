@@ -10,7 +10,7 @@ const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll('"', "
 const LATER = ":is([data-reading]:not([data-reading='0']), [data-row])";
 
 /** The first screen shows with its glass before the browser lays out the rest of the page, unless it has to start further down. */
-const FIRST = `<style>[data-brief] ${LATER} { content-visibility: hidden; contain-intrinsic-height: 100rem; }</style>
+const FIRST = `<style>[data-brief] ${LATER} { content-visibility: hidden; }</style>
     <script>
       {
         const { dataset } = document.documentElement, size = matchMedia("${BESIDE}").matches ? "-wide" : "", href = \`${to("stills/first")}\${size}-\${dataset.theme}.webp\`;

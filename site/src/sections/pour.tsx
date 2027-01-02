@@ -3,7 +3,7 @@ import { stop } from "@/components/rail.tsx";
 
 /** Hands the glass over to the visitor. */
 export const Pour = () => (
-  <section {...stop(5)} className="pt-16">
+  <section {...stop(5)} className="waits-[77rem] pt-16 md:waits-[74rem] lg:waits-[54rem]">
     <Playground>
       <div>
         <h2 className="text-title font-semibold">A full beaker pours early</h2>
