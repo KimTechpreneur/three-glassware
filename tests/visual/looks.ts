@@ -98,13 +98,16 @@ export function looks({ renderer, scene, camera }: ReturnType<typeof stage>) {
     if (dots > 2) problems.push(`${dots} dots of liquid run up the mouth of a tipped beaker`);
   }
 
-  /** The number of a mark stands out from what is right above it, on a coarse screen. */
-  function number(Kind: typeof Beaker | typeof ConicalFlask, volume: number, color: string, mark: number, page: string, up = 0) {
+  /** The number of a mark stands out from what is right above it, on a coarse screen. White ink has to stand out from what is below too. */
+  function number(Kind: typeof Beaker | typeof ConicalFlask, volume: number, color: string, mark: number, page: string, up = 0, white = false) {
     const filled = fill(Kind, volume, color), place = new Vector3(0.0112, fill(Kind, mark, color).level, 0.0335);
+    if (white) filled.marks.set("#f2f7f5");
     const { bright, find } = see(filled, page, 0.045, 0.32, up), [column, row] = find(place), across = span(column - 8, column + 9);
-    const ground = across.map((x) => bright(x, row - 7)).sort((a, b) => a - b)[8];
-    const most = Math.max(...span(row - 4, row + 5).flatMap((y) => across.map((x) => contrast(bright(x, y), ground))));
-    if (most < 3) problems.push(`"${mark}" on ${color} and ${page} stands out by ${most.toFixed(2)} to 1`);
+    for (const [beside, from, to] of white ? [[row - 7, row - 4, row + 1], [row + 7, row, row + 5]] : [[row - 7, row - 4, row + 5]]) {
+      const ground = across.map((x) => bright(x, beside)).sort((a, b) => a - b)[8];
+      const most = Math.max(...span(from, to).flatMap((y) => across.map((x) => contrast(bright(x, y), ground))));
+      if (most < 3) problems.push(`"${mark}" on ${color} and ${page} stands out by ${most.toFixed(2)} to 1${white ? " in white" : ""}`);
+    }
   }
 
   meniscus();
@@ -117,5 +120,7 @@ export function looks({ renderer, scene, camera }: ReturnType<typeof stage>) {
   // On a dark page bright liquid is darker than its colour, above all in front of its surface and at the foot of a flask.
   number(ConicalFlask, 150, "darkorange", 200, DARK, 0.1);
   number(ConicalFlask, 150, "gold", 50, DARK);
+  // White ink across the edge of a surface, which is lighter than the liquid below it.
+  for (const up of [0.03, 0.05, 0.08]) number(Beaker, 150, PINK, 150, DARK, up, true);
   return problems;
 }

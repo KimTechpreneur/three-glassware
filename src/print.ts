@@ -76,7 +76,6 @@ export function inked(shape: BufferGeometry, color: Color, liquid = new Liquid()
         varying vec4 vInk;
         varying vec2 vGround;
         ${BRIGHT}
-        float contrast(float one, float other) { return max(one, other) / min(one, other); }
         // Share of a pixel that a stroke covers, so that thin lines fade with distance instead of flickering.
         float stroke(float off, float reach, float pixel) {
           return clamp(min(reach - off + 0.5 * pixel, 2.0 * reach) / pixel, 0.0, 1.0);
@@ -89,9 +88,9 @@ export function inked(shape: BufferGeometry, color: Color, liquid = new Liquid()
         float pixel = max(length(dFdx(vInk.xy) * metres), length(dFdy(vInk.xy) * metres));
         float off = letter ? (1.0 - texture2D(uFont, vInk.xy).r) * ${REACH.toFixed(3)} * vInk.z : abs(vInk.y);
         // The outline has the other tone, which takes the place of the ink where that stands out better.
-        // It has to stand out from the lightest ground behind the mark, and darker ink from the darkest.
-        float own = bright(diffuse), other = own > 0.4 ? 0.06 : 1.05, most = max(abs(vGround).x, abs(vGround).y), least = min(abs(vGround).x, abs(vGround).y), better = contrast(other, most), firm = 0.0;
-        bool wet = max(vGround.x, vGround.y) > 0.0, dim = wet && better < 4.1 && least / own > 0.4 + 0.06 * better, swap = wet && !dim && better > 1.5 * contrast(own, most);
+        // A light tone has to stand out from the lightest ground behind the mark, and a dark one from the darkest.
+        float own = bright(diffuse), other = own > 0.4 ? 0.06 : 1.05, most = max(abs(vGround).x, abs(vGround).y), least = min(abs(vGround).x, abs(vGround).y), better = own > 0.4 ? least / other : other / most, firm = 0.0;
+        bool wet = max(vGround.x, vGround.y) > 0.0, dim = wet && better < 4.1 && least / own > 0.4 + 0.06 * better, swap = wet && !dim && better > 1.5 * max(own, most) / min(own, most);
         // On a middle colour ink is firmer, and has no outline, which would wash it out.
         if (dim || swap) firm = clamp(swap ? 6.0 - better : 4.4 - least / own, 0.0, 1.0);
         if (dim) outgoingLight *= clamp((least / (4.8 + 1.5 * firm) - 0.05) / (own - 0.05), 0.0, 1.0);

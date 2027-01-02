@@ -2,6 +2,10 @@
 
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor version may change names. This page will say so when it does.
 
+## Unreleased
+
+- White numbers stay white where the surface of a dark liquid crosses them
+
 ## 0.1.1, 31 December 2026
 
 - Numbers stay readable on tilted glass when the liquid ends between a line and its number
