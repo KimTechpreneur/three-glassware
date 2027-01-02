@@ -52,21 +52,21 @@ export class Rail extends Act {
   static async make(stops: Stop[], row: Row) {
     // The first one also draws the sheet of letters, so the burette, which has the most marks, comes last.
     const [flask, beaker, burette] = await inTurn(() => new ConicalFlask(), () => new Beaker(150), () => new Burette());
-    return new Rail(stops, row, burette, flask, beaker);
+    return new Rail(stops, row, flask, beaker, burette, ...await inTurn(() => new Bench(0.42, flask), () => new Pour(beaker, burette), () => new Pour(burette, flask)));
   }
 
-  private constructor(stops: Stop[], row: Row, burette: Burette, flask: ConicalFlask, beaker: Beaker) {
+  private constructor(stops: Stop[], row: Row, flask: ConicalFlask, beaker: Beaker, burette: Burette, bench: Bench, fill: Pour, tap: Pour) {
     super();
-    this.burette = burette;
     this.flask = flask;
     this.beaker = beaker;
-    this.fill = new Pour(beaker, burette);
-    this.tap = new Pour(burette, flask);
+    this.burette = burette;
+    this.bench = bench;
+    this.fill = fill;
+    this.tap = tap;
     this.find = trace(stops);
     this.crowd.arrange(row);
     this.place = this.find(this.scroll.value);
     this.flask.position.y = BENCH;
-    this.bench = new Bench(0.42, this.flask);
     this.bench.position.y = BENCH;
     this.balance();
     this.scene.add(this.wall, this.bench, this.flask, this.burette, this.beaker, this.fill, this.tap);

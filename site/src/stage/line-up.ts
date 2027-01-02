@@ -3,7 +3,7 @@ import { Shade, type Vessel } from "three-glassware";
 import { facts, make } from "@/content/items.ts";
 import { LINE_UP } from "@/content/line-up.ts";
 import { SIZES } from "@/content/sizes.ts";
-import { idle } from "@/lib/idle.ts";
+import { idle, nextFrame } from "@/lib/idle.ts";
 import { Bench } from "./bench.ts";
 import { BENCH, type Row } from "./path.ts";
 import { Spring } from "./spring.ts";
@@ -30,6 +30,7 @@ export class LineUp {
       vessel.visible = false;
       vessel.volume = facts(name, size).full * 0.6;
       vessel.color.set(colour());
+      await nextFrame();
       const shade = new Shade(vessel);
       shade.position.y = BENCH;
       shade.visible = false;

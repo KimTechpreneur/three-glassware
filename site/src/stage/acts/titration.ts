@@ -19,20 +19,21 @@ export class Titration extends Act {
   private mixed = -1;
 
   static async make() {
-    return new Titration(...await inTurn(() => new Burette(), () => new ConicalFlask(100)));
+    const [burette, flask] = await inTurn(() => new Burette(), () => new ConicalFlask(100));
+    return new Titration(burette, flask, ...await inTurn(() => new Pour(burette, flask), () => new Bench(0.42, flask)));
   }
 
-  private constructor(burette: Burette, flask: ConicalFlask) {
+  private constructor(burette: Burette, flask: ConicalFlask, pour: Pour, bench: Bench) {
     super();
     this.burette = burette;
     this.flask = flask;
-    this.pour = new Pour(burette, flask);
+    this.pour = pour;
     this.burette.contents = new Solution({ NaOH: STRENGTH }, this.burette.capacity);
     this.burette.position.y = 0.122;
     this.wall.uniforms.edge.value = 0.9;
     this.wall.uniforms.pool.value.set(0, 0.08);
     this.wall.uniforms.reach.value = 1.2;
-    this.scene.add(this.wall, new Bench(0.42, this.flask), this.flask, this.burette, this.pour);
+    this.scene.add(this.wall, bench, this.flask, this.burette, this.pour);
     this.cut({ y: 0.104, height: 0.24, width: 0.1 });
     this.mix();
   }

@@ -13,6 +13,7 @@ export async function openStage(canvas: HTMLCanvasElement): Opening {
   await idle();
   try {
     const [{ Stage }, light] = await Promise.all([import("./stage.ts"), import("./studio.ts").then(({ studio }) => studio())]);
+    await nextFrame();
     return new Stage(canvas, light);
   } catch {
     document.documentElement.dataset.flat = "";
