@@ -43,7 +43,7 @@ function Experiment({ onRestart }: { onRestart: () => void }) {
   const burette = useRef<ComponentRef<typeof Burette>>(null), flask = useRef<ComponentRef<typeof ConicalFlask>>(null);
   const [acid] = useState(() => new Solution({ HCl: 0.1 }, 25).drip("phenolphthalein"));
   const [base] = useState(() => new Solution({ NaOH: 0.1 }, 50));
-  const [open, setOpen] = useState(0), ink = useThemeColor("--foreground"), page = useThemeColor("--background");
+  const [open, setOpen] = useState(0), ink = useThemeColor("--foreground");
   const added = useVessel(burette, (it) => it.reading.toFixed(2));
   const pH = useVessel(flask, (it) => (it.contents as Solution).pH.toFixed(2));
 
@@ -58,8 +58,6 @@ function Experiment({ onRestart }: { onRestart: () => void }) {
         >
           {() => (
             <>
-              {/* With this the marks know what is behind them, and stay easy to read in the dark. */}
-              <color attach="background" args={[page]} />
               <Stand>
                 <Held at={TIP} grip={GRIP}>
                   <Burette ref={burette} contents={base} reading={0} open={open} marks={ink} />

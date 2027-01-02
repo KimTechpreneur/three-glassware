@@ -98,7 +98,7 @@ export function GlassStage({ view, label, className, play, children }: {
 }) {
   const [ref, onScreen] = useOnScreen();
   const reduced = useReducedMotion();
-  const [asked, setAsked] = useState(false);
+  const [asked, setAsked] = useState(false), page = useThemeColor("--background");
   const moving = !reduced || asked || !!play;
 
   return (
@@ -111,6 +111,8 @@ export function GlassStage({ view, label, className, play, children }: {
         gl={{ toneMapping: NeutralToneMapping }}
         frameloop={!onScreen ? "never" : moving ? "always" : "demand"}
       >
+        {/* With this the marks know what is behind them, and stay easy to read in the dark. */}
+        <color attach="background" args={[page]} />
         <Room {...view} />
         {children(moving)}
       </Canvas>
