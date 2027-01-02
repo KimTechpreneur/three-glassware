@@ -27,10 +27,13 @@ const Entry = ({ name, onSelect, aside }: EntryProps) => (
   </Command.Item>
 );
 
+/** Words that Americans spell another way, as they stand on this page. */
+const british = (asked: string) => asked.replace(/\b(col|vap)or/g, "$1our");
+
 /** How well an entry fits: a whole word or the start of a word in its name, then the same in its other words, then a hit inside a word. */
 function rank({ name, words = "" }: EntryProps, asked: string) {
   const own = name.toLowerCase().split(/[^\p{L}\d]+/u), others = words.split(" ");
-  const marks = asked.toLowerCase().trim().split(/\s+/).map((part) => {
+  const marks = british(asked.toLowerCase()).trim().split(/\s+/).map((part) => {
     if (own.includes(part)) return 6;
     // Two letters are more often a short word, such as pH, than the start of a name.
     if (part.length > 2 && own.some((word) => word.startsWith(part))) return 5;
@@ -96,7 +99,7 @@ export default function CommandMenu({ open, onOpenChange }: { open: boolean; onO
               { name: "Copy the install command", onSelect: act(() => navigator.clipboard.writeText(INSTALL)) },
               { name: `Switch to ${other === "dark" ? "dark" : "bright"} field`, words: "dark light theme background", onSelect: act(() => sweep(other)) },
               ...(Object.keys(LIQUIDS) as Liquid[]).map((liquid) => ({
-                name: `Change the liquid to ${LIQUIDS[liquid].name.toLowerCase()}`, onSelect: act(() => setLook({ liquid })),
+                name: `Change the liquid to ${LIQUIDS[liquid].name.toLowerCase()}`, words: "colour", onSelect: act(() => setLook({ liquid })),
                 aside: <span className="block size-4 rounded-full inset-ring inset-ring-ink/20" style={{ background: LIQUIDS[liquid][theme] }} />,
               })),
             ],
