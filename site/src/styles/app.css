@@ -12,6 +12,9 @@
 /* The bar has room for its links beside the burette, which stands in the middle of low windows. */
 @custom-variant bar (@media (min-width: 52.5rem) or ((min-width: 47.5rem) and (min-height: 35.01rem)));
 
+/* The ready scenes stand side by side. */
+@custom-variant wide (@media (min-width: 80rem));
+
 @theme inline {
   --breakpoint-*: initial;
   --breakpoint-md: 43.75rem;
