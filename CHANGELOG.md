@@ -4,7 +4,7 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 
 ## Unreleased
 
-- White numbers stay white where the surface of a dark liquid crosses them
+- White numbers stay white where the surface of a dark liquid crosses them, also in narrow tubes
 
 ## 0.1.1, 31 December 2026
 

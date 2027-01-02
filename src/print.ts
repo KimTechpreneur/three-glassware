@@ -59,8 +59,8 @@ export function inked(shape: BufferGeometry, color: Color, liquid = new Liquid()
           if (min(far, run) <= 0.0) return -bright(uRoom);
           if (above - uMilk < max(far * down, 0.0)) return bright(uGrains);
           // Liquid shows the page behind it, and the darker it gets, the more light it bends in from the room. A surface that one
-          // looks along mirrors the page, and the lamps where it is almost level with the eye.
-          float along = step(0.0, above) * pow(1.0 - down, 4.0), share = min(2.5 * run / uWidth, 1.0), through = bright(pow(max(uLiquid, vec3(0.002)), vec3(share)));
+          // looks along mirrors the page, and the lamps where it is almost level with the eye. A curved one mirrors neither there.
+          float along = step(0.0, above) * pow(1.0 - down, 4.0) * (uCurve.z > 0.0 ? smoothstep(0.0, 0.2, down) : 1.0), share = min(2.5 * run / uWidth, 1.0), through = bright(pow(max(uLiquid, vec3(0.002)), vec3(share)));
           return mix(mix(bright(uRoom), 0.9, share * (1.0 - through)) * through, mix(bright(uRoom), 0.8, along), along);
         }
         void main() {
