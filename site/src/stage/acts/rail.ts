@@ -32,6 +32,7 @@ export class Rail extends Act {
   surface = { x: 0, y: 0 };
   private readonly burette: Burette;
   private readonly flask: ConicalFlask;
+  private readonly bench: Bench;
   private readonly beaker: Beaker;
   private readonly fill: Pour;
   private readonly tap: Pour;
@@ -65,10 +66,10 @@ export class Rail extends Act {
     this.crowd.arrange(row);
     this.place = this.find(this.scroll.value);
     this.flask.position.y = BENCH;
-    const bench = new Bench(0.42, this.flask);
-    bench.position.y = BENCH;
+    this.bench = new Bench(0.42, this.flask);
+    this.bench.position.y = BENCH;
     this.balance();
-    this.scene.add(this.wall, bench, this.flask, this.burette, this.beaker, this.fill, this.tap);
+    this.scene.add(this.wall, this.bench, this.flask, this.burette, this.beaker, this.fill, this.tap);
     // The still picture has the stream in the air, and the live glass takes over from it.
     if (this.missing) this.pour(AHEAD);
   }
@@ -130,6 +131,8 @@ export class Rail extends Act {
     this.reading = this.place.reading + this.missing;
     this.burette.reading = this.reading;
     this.flask.volume = this.reading;
+    // On its way from the row to the end it would pass behind the words of small screens.
+    this.flask.visible = this.bench.visible = this.crowd.apart || this.crowd.near(this.scroll.value) || this.reading > ENDING;
     const aiming = [this.lamp.x.step(seconds), this.lamp.y.step(seconds)].includes(true);
     return lighting || scrolling || pouring || dripping || aiming;
   }

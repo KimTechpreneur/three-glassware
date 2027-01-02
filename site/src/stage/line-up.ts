@@ -49,8 +49,10 @@ export class LineUp {
     for (const { vessel } of this.items) vessel.color.set(colour);
   }
 
+  /** Whether they stand on both sides of the burette, and the words of the page too. */
+  get apart() { return this.row.both; }
   /** How far their light goes on the wall. On small screens it stays below the words. */
-  get reach() { return this.row.both ? 7 : 4; }
+  get reach() { return this.apart ? 7 : 4; }
 
   /** Whether the page is at their section when it is scrolled to `top`. */
   near(top: number) { return top > this.row.from && top < this.row.to; }
