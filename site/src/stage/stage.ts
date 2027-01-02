@@ -21,7 +21,7 @@ const SLOW = 1 / 40;
 const PAUSE = 150;
 const THUMB = 500;
 /** After this long, in milliseconds, work on new glass goes on in the next frame. */
-const TURN = 12;
+const TURN = 30;
 
 const colourOf = (element: HTMLElement) => getComputedStyle(element).getPropertyValue("--stage");
 const isDark = (element: HTMLElement) => element.closest<HTMLElement>("[data-theme]")!.dataset.theme === "dark";
