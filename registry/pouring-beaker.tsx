@@ -17,6 +17,7 @@ const READY = 0.3;
 
 function Bench({ color, moving }: { color: string; moving: boolean }) {
   const beaker = useRef<ComponentRef<typeof Beaker>>(null), flask = useRef<ComponentRef<typeof ConicalFlask>>(null);
+  const ink = useThemeColor("--foreground");
   const turn = useRef({ angle: moving ? READY : POURING, rested: 0 });
 
   // In place before the first picture, so the liquid starts at rest.
@@ -44,8 +45,8 @@ function Bench({ color, moving }: { color: string; moving: boolean }) {
 
   return (
     <>
-      <Beaker ref={beaker} defaultVolume={FULL} color={color} />
-      <ConicalFlask ref={flask} color={color} />
+      <Beaker ref={beaker} defaultVolume={FULL} color={color} marks={ink} />
+      <ConicalFlask ref={flask} color={color} marks={ink} />
       <Pour from={beaker} to={flask} />
     </>
   );

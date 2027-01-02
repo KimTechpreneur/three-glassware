@@ -9,7 +9,7 @@ const MOUTH = 0.155;
 const FLASK = 0.21;
 
 function Bench({ heat, color }: { heat: number; color: string }) {
-  const flask = useRef<ComponentRef<typeof RoundBottomFlask>>(null);
+  const flask = useRef<ComponentRef<typeof RoundBottomFlask>>(null), ink = useThemeColor("--foreground");
   return (
     <>
       <Stand>
@@ -19,7 +19,7 @@ function Bench({ heat, color }: { heat: number; color: string }) {
           </BunsenBurner>
         </Held>
         <Held at={FLASK}>
-          <RoundBottomFlask ref={flask} defaultVolume={140} color={color} />
+          <RoundBottomFlask ref={flask} defaultVolume={140} color={color} marks={ink} />
         </Held>
       </Stand>
       <Bubbles vessel={flask} rate={heat} />

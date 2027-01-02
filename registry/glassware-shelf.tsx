@@ -12,7 +12,7 @@ function Shelf({ moving }: { moving: boolean }) {
   const shelf = useRef<Group>(null), time = useRef(0);
   const first = useThemeColor("--chart-1", "#2f6bff"), second = useThemeColor("--chart-2", "#12a594");
   const third = useThemeColor("--chart-3", "#e5484d"), fourth = useThemeColor("--chart-4", "#f5a524");
-  const wood = useThemeColor("--muted");
+  const wood = useThemeColor("--muted"), ink = useThemeColor("--foreground");
 
   useFrame((_, seconds) => {
     if (!moving || !shelf.current) return;
@@ -22,10 +22,10 @@ function Shelf({ moving }: { moving: boolean }) {
 
   return (
     <group ref={shelf}>
-      <Beaker volume={150} color={first} position={[-0.165, 0, 0]} />
-      <ConicalFlask volume={90} color={second} position={[-0.055, 0, 0]} />
-      <ConicalFlask volume={140} color={third} position={[0.055, 0, 0]} />
-      <Beaker volume={70} color={fourth} position={[0.155, 0, 0]} />
+      <Beaker volume={150} color={first} marks={ink} position={[-0.165, 0, 0]} />
+      <ConicalFlask volume={90} color={second} marks={ink} position={[-0.055, 0, 0]} />
+      <ConicalFlask volume={140} color={third} marks={ink} position={[0.055, 0, 0]} />
+      <Beaker volume={70} color={fourth} marks={ink} position={[0.155, 0, 0]} />
       <mesh position={[0, -BOARD / 2 - 0.0002, 0]}>
         <boxGeometry args={[0.44, BOARD, 0.11]} />
         <meshStandardMaterial color={wood} roughness={0.7} />
