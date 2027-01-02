@@ -1,5 +1,6 @@
 import { Slider as Base } from "radix-ui";
 import { useId } from "react";
+import { SliderRoot } from "./slider-root.tsx";
 
 interface Props {
   label: string;
@@ -17,9 +18,9 @@ export function Slider({ label, value, min = 0, max, step, onChange, format }: P
   return (
     <div className="grid grid-cols-[5.5rem_1fr_4.5rem] items-center text-body">
       <span id={name} className="text-soft">{label}</span>
-      <Base.Root
+      <SliderRoot
         value={[value]} min={min} max={max} step={step} onValueChange={([next]) => onChange(next)}
-        className="relative flex h-11 touch-none items-center select-none"
+        className="flex h-11 items-center"
       >
         <Base.Track className="relative h-0.5 flex-1 bg-line">
           <Base.Range className="absolute -inset-y-px bg-liquid" />
@@ -28,7 +29,7 @@ export function Slider({ label, value, min = 0, max, step, onChange, format }: P
           aria-labelledby={name} aria-valuetext={format(value)}
           className="relative block size-6 cursor-grab rounded-full border-[2.5px] border-ink bg-page transition-transform before:absolute before:-inset-3 hover:scale-110 active:scale-110 active:cursor-grabbing"
         />
-      </Base.Root>
+      </SliderRoot>
       <span className="text-right font-medium">{format(value)}</span>
     </div>
   );

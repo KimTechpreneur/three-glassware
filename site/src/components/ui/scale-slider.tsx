@@ -1,6 +1,7 @@
 import { Slider } from "radix-ui";
 import { memo } from "react";
 import { cn } from "@/lib/utils.ts";
+import { SliderRoot } from "./slider-root.tsx";
 
 /** The knob is this wide, in pixels. The scale ends half of it before both edges. */
 export const THUMB = 24;
@@ -43,9 +44,9 @@ const Lines = memo(({ max, line, linesPerNumber, format }: Pick<Props, "max" | "
 /** A slider that reads like the scale on a burette. */
 export function ScaleSlider({ label, value, max, step, onChange, line, linesPerNumber, format, spoken, note, className }: Props) {
   return (
-    <Slider.Root
+    <SliderRoot
       value={[value]} max={max} step={step} onValueChange={([next]) => onChange(next)}
-      className={cn("relative block h-20 w-full touch-none select-none", className)}
+      className={cn("block h-20 w-full", className)}
     >
       {note && (
         <span aria-hidden style={placeOf(note.at, max)} className="absolute top-0 -translate-x-1/2 text-small whitespace-nowrap text-liquid-text after:mx-auto after:block after:h-3 after:w-0.5 after:bg-current">
@@ -63,6 +64,6 @@ export function ScaleSlider({ label, value, max, step, onChange, line, linesPerN
           className="relative top-6 block size-6 cursor-grab rounded-full border-[2.5px] border-ink bg-page transition-transform before:absolute before:-inset-3 hover:scale-110 active:scale-110 active:cursor-grabbing"
         />
       </Slider.unstable_ThumbProvider>
-    </Slider.Root>
+    </SliderRoot>
   );
 }
