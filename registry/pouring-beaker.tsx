@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useRef, type ComponentRef } from "react";
+import { useLayoutEffect, useRef, type ComponentRef } from "react";
 import { Vector3 } from "three";
 import { Beaker, ConicalFlask, Pour } from "three-glassware/react";
 import { GlassStage, useThemeColor } from "./glass-stage";
@@ -18,6 +18,9 @@ const READY = 0.3;
 function Bench({ color, moving }: { color: string; moving: boolean }) {
   const beaker = useRef<ComponentRef<typeof Beaker>>(null), flask = useRef<ComponentRef<typeof ConicalFlask>>(null);
   const turn = useRef({ angle: moving ? READY : POURING, rested: 0 });
+
+  // In place before the first picture, so the liquid starts at rest.
+  useLayoutEffect(() => { beaker.current?.tip(turn.current.angle, LIP); }, []);
 
   useFrame((_, seconds) => {
     const from = beaker.current, to = flask.current, now = turn.current;
