@@ -31,7 +31,7 @@ function survey(tall: number): { stops: Stop[]; row: Row } {
   // What stands beside the ending has no screen of its own.
   const last = all[all.length - 1], end = document.documentElement.scrollHeight - tall, stops = all.filter((one) => one === last || one.top < end - 0.3 * tall);
   // The first screen leaves room for the beaker above the tube.
-  Object.assign(stops[0], phone ? { scale: 2250, below: 365 - tall / 2 } : beside ? { scale: Math.min(5.1 * tall, 4.2 * wide), below: 0.29 * tall } : { below: 0.12 * tall });
+  Object.assign(stops[0], phone ? { scale: 2250, below: 365 - tall / 2 } : beside ? { scale: Math.min(5.1 * tall, 4.2 * wide), below: 0.29 * tall } : { below: 0.08 * tall });
   // The end shows the flask on the bench. On small screens the tube makes room for it, while its section is still empty.
   const bench = beside ? tall - 84 : topOf(document.querySelector("[data-bench]")!) - end - 24;
   Object.assign(last, { top: end, hold: "bench", below: bench - tall / 2, scale: phone ? Math.min(1700, 2.1 * tall) : 2.6 * tall }, !beside && { x: wide - (phone ? 88 : 190), slide: [last.top - 0.15 * tall, end - 0.55 * tall] });

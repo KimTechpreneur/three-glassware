@@ -15,7 +15,7 @@ export const FirstStill = () => (
         <source media={BESIDE} srcSet={to(`stills/first-wide-${theme}.webp`)} />
         <img
           src={to(`stills/first-${theme}.webp`)} alt="" loading="lazy" decoding="sync" fetchPriority="high" draggable={false} style={{ display: `var(--in-${theme})` }}
-          className="absolute top-0 left-0 h-[950px] w-auto max-w-none md:top-[calc(62lvh-584px)] md:left-3 md:h-[1520px] lg:top-[calc(79lvh-0.79*var(--tall))] lg:left-1/2 lg:h-(--tall) lg:-translate-x-1/2 lg:[--tall:min(100lvh,82.35vw)]"
+          className="absolute top-0 left-0 h-[950px] w-auto max-w-none md:top-[calc(58lvh-584px)] md:left-3 md:h-[1520px] lg:top-[calc(79lvh-0.79*var(--tall))] lg:left-1/2 lg:h-(--tall) lg:-translate-x-1/2 lg:[--tall:min(100lvh,82.35vw)]"
         />
       </picture>
     ))}
