@@ -25,7 +25,7 @@ const PLACE = { "--bench": "70svh", "--tube": "2.5rem", "--pitch": "7.5rem", "--
 
 /** The camera moves back, and the tube turns out to be one item on a bench. The glass belongs to the burette of the page. Until it is made, pictures stand in its place. */
 export function Items() {
-  const rail = useRail(), row = useRef<HTMLDivElement>(null), [made, setMade] = useState(false);
+  const rail = useRail(), row = useRef<HTMLDivElement>(null), names = useRef<HTMLLIElement>(null), [made, setMade] = useState(false), [leaving, setLeaving] = useState(false);
   useEffect(() => {
     if (!rail) return;
     const box = row.current!, look = () => setMade(rail.crowded), slide = () => { rail.slide = box.scrollLeft; };
@@ -36,6 +36,12 @@ export function Items() {
       box.removeEventListener("scroll", slide);
     };
   }, [rail]);
+  useEffect(() => {
+    // The burette and its flask move on from the row as the bench goes behind the bar, and would pass over their names.
+    const watcher = new IntersectionObserver(([{ boundingClientRect, rootBounds }]) => setLeaving(boundingClientRect.top < rootBounds!.top), { rootMargin: "-104px 0px 0px", threshold: 1 });
+    watcher.observe(names.current!);
+    return () => watcher.disconnect();
+  }, []);
   return (
     <section id="items" data-row={16.2} style={PLACE} className="relative h-svh overflow-x-clip">
       <div className="page relative z-1">
@@ -48,7 +54,12 @@ export function Items() {
       </div>
       <div ref={row} className="absolute inset-0 overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]">
         <ul className="absolute inset-x-0 top-(--bench) isolate text-center">
-          <li className="absolute left-(--gutter) grid gap-3 pt-3 text-left whitespace-nowrap md:left-(--tube) md:w-(--pitch) md:-translate-x-1/2 md:text-center md:whitespace-normal"><Name name="Burette" /><Name name="ConicalFlask" className="[@media(max-height:35rem)]:hidden" /></li>
+          <li
+            ref={names}
+            className={cn("absolute left-(--gutter) grid gap-3 pt-3 text-left whitespace-nowrap transition-opacity focus-within:opacity-100 md:left-(--tube) md:w-(--pitch) md:-translate-x-1/2 md:text-center md:whitespace-normal", leaving && "opacity-0")}
+          >
+            <Name name="Burette" /><Name name="ConicalFlask" className="[@media(max-height:35rem)]:hidden" />
+          </li>
           {LINE_UP.map(({ name, wide, small }) => (
             <li
               key={name} style={{ "--wide": wide, "--small": small } as CSSProperties}
