@@ -13,6 +13,9 @@ import { Wall } from "../wall.ts";
 const LOW = 15;
 const RISE = 7.5;
 const AHEAD = 0.4;
+/** What the beaker keeps, in mL, and how far it tips back after the pour, in radians. So its water line comes to rest between two numbers. */
+const KEPT = 85;
+const BACK = 0.18;
 /** Past this reading the camera rises over the flask and the tap can be seen to run. */
 const ENDING = 44;
 /** Where the lip of the beaker stays. */
@@ -42,9 +45,8 @@ export class Rail extends Act {
   /** The rest of the kit. It is made after the first fill or the first scroll. */
   private readonly crowd = new LineUp();
   private asked = false;
-  /** How much of the first fill is still to come, in mL, and the tilt at which the beaker stops pouring. */
+  /** How much of the first fill is still to come, in mL. */
   private missing = scrollY < 10 ? LOW : 0;
-  private still = 0;
 
   static async make(stops: Stop[], row: Row) {
     // The first one also draws the sheet of letters, so the burette, which has the most marks, comes last.
@@ -65,7 +67,6 @@ export class Rail extends Act {
     this.flask.position.y = BENCH;
     const bench = new Bench(0.42, this.flask);
     bench.position.y = BENCH;
-    this.beaker.volume = 100;
     this.balance();
     this.scene.add(this.wall, bench, this.flask, this.burette, this.beaker, this.fill, this.tap);
     // The still picture has the stream in the air, and the live glass takes over from it.
@@ -94,12 +95,6 @@ export class Rail extends Act {
     this.wake();
   }
 
-  /** Tips the beaker back by a share of what it can, from 0 to 1. */
-  tip(share: number) {
-    this.tilt.goal = this.still - share * 0.35;
-    this.wake();
-  }
-
   /** Moves the lamp, from -1 to 1 each way, so the shadows and highlights slide. */
   aim(x: number, y: number) {
     this.lamp.x.goal = x;
@@ -113,10 +108,10 @@ export class Rail extends Act {
     this.balance();
   }
 
-  /** Tips the beaker as far as it goes without pouring. */
+  /** Puts in the beaker what it still needs, and holds it a little below the tilt at which it pours. */
   private balance() {
-    this.still = pourAngle(this.beaker);
-    this.tilt.jump(this.still);
+    this.beaker.volume = KEPT + this.missing;
+    this.tilt.jump(pourAngle(this.beaker) - BACK);
   }
 
   protected play(seconds: number) {
@@ -177,9 +172,9 @@ export class Rail extends Act {
     const filling = this.missing > 0, leaving = risen > 0.003 && (filling || this.beaker.outflow > 0);
     if (filling || leaving) {
       this.missing = Math.max(0, this.missing - seconds * (leaving ? 8 : 1) * RISE);
-      this.still = pourAngle(this.beaker);
-      this.tilt.jump(leaving ? this.still : pourAngle(this.beaker, RISE));
-      if (!this.missing) this.tilt.goal = this.still;
+      const still = pourAngle(this.beaker);
+      this.tilt.jump(leaving ? still : pourAngle(this.beaker, RISE));
+      if (!this.missing) this.tilt.goal = still - BACK;
     }
     this.wall.uniforms.time.value += seconds;
     const turning = this.tilt.step(seconds);
