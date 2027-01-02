@@ -17,8 +17,9 @@ interface View {
 
 /** Frames slower than this, in seconds, mean the picture is too sharp for the device. */
 const SLOW = 1 / 40;
-/** Nothing new is made until the page has not been scrolled for this long, in milliseconds. */
+/** Nothing new is made until the page has not been scrolled for this long, in milliseconds. A thumb rests longer between two swipes. */
 const PAUSE = 150;
+const THUMB = 500;
 
 const colourOf = (element: HTMLElement) => getComputedStyle(element).getPropertyValue("--stage");
 const isDark = (element: HTMLElement) => element.closest<HTMLElement>("[data-theme]")!.dataset.theme === "dark";
@@ -42,7 +43,9 @@ export class Stage {
   private last = 0;
   private request = 0;
   private moving = false;
-  private scrolled = -PAUSE;
+  private pause = PAUSE;
+  /** When the page has rested for long enough, on the clock of the page. */
+  private rested = 0;
   /** Acts are made one after another, so a long shelf never holds up the page. */
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -65,10 +68,9 @@ export class Stage {
     new MutationObserver(() => this.wakeAll()).observe(document.documentElement, { attributeFilter: ["data-theme"] });
     new MutationObserver(() => this.relight()).observe(document.documentElement, { attributeFilter: ["data-room"] });
     if (document.documentElement.dataset.room !== "studio") void this.relight();
-    addEventListener("scroll", () => {
-      this.scrolled = performance.now();
-      this.next();
-    }, { passive: true });
+    addEventListener("touchstart", () => { this.pause = THUMB; }, { passive: true });
+    for (const move of ["touchstart", "touchmove", "touchend", "scroll"]) addEventListener(move, () => { this.rested = performance.now() + this.pause; }, { passive: true });
+    addEventListener("scroll", () => this.next(), { passive: true });
     this.calm.addEventListener("change", () => {
       for (const { act } of this.views.values()) act?.hold(this.calm.matches);
     });
@@ -123,9 +125,10 @@ export class Stage {
     await nextFrame();
   }
 
-  /** Waits until nobody scrolls, because making glass would hold up the page. */
+  /** Waits until nobody scrolls, because making glass would hold up the page. The first act never waits, or the page would stay flat under a quick thumb. */
   private async settled() {
-    while (performance.now() - this.scrolled < PAUSE) await new Promise((done) => setTimeout(done, PAUSE));
+    const started = [...this.views.values()].some(({ act }) => act);
+    while (started && performance.now() < this.rested) await new Promise((done) => setTimeout(done, this.rested - performance.now()));
   }
 
   /** Sends parts of an act to the graphics card, each in a frame of its own. It works on all their shaders at the same time. */
