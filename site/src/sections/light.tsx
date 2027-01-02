@@ -23,7 +23,7 @@ function Tube() {
     void stage.then((open) => { hide = open?.show(box.current!, async () => rail); });
     return () => hide?.();
   }, [stage, rail]);
-  return <div ref={box} className="pointer-events-none fixed inset-x-0 top-0 h-lvh" />;
+  return <div ref={box} className="peer/tube pointer-events-none fixed inset-x-0 top-0 h-lvh" />;
 }
 
 function Half({ theme }: { theme: Theme }) {
@@ -41,7 +41,11 @@ function Half({ theme }: { theme: Theme }) {
           </p>
         </div>
       </div>
-      <View act={pairs} onAct={setAct} still="pairs" label="A flask, a beaker and a round flask on each side of the burette." className="absolute inset-x-0 bottom-0 h-1/2 lg:h-[56%] side:h-[42%]" />
+      {/* Its still picture leaves room for the tube, which is drawn first. */}
+      <View
+        act={pairs} onAct={setAct} still="pairs" label="A flask, a beaker and a round flask on each side of the burette."
+        className="absolute inset-x-0 bottom-0 h-1/2 [--tube:2.5rem] peer-data-live/tube:not-data-live:mask-[linear-gradient(90deg,#000_calc(var(--tube)-6rem),#0000_calc(var(--tube)-2.25rem)_calc(var(--tube)+2.25rem),#000_calc(var(--tube)+6rem))] md:[--tube:4.75rem] lg:h-[56%] lg:[--tube:50%] side:h-[42%]"
+      />
     </>
   );
 }
