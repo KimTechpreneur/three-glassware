@@ -13,7 +13,7 @@ const PAGES = [
   ...(await named("scenes", "name")).map((name) => `scenes/${name}/`),
 ];
 /** Sizes in pixels, and how sharp. A scene with controls keeps the height of its glass, and one without has the shape of what its camera must show. */
-const SIZES = { pairs: [2560, 640], titration: [960, 384, 1.5], "boiling-flask": [960, 384, 1.5], "pouring-beaker": [470, 640], "glassware-shelf": [1396, 640] };
+const SIZES = { pairs: [2560, 640], titration: [960, 384, 2], "boiling-flask": [960, 384, 2], "pouring-beaker": [470, 640], "glassware-shelf": [1396, 640] };
 /** The first screen: a phone with sharp pixels, and a window with words beside the glass. Both are wider than most screens, which cut the rest off. */
 const FIRST = { first: [480, 950, 1.5], "first-wide": [2100, 900, 1] };
 const wanted = process.argv[2] ?? "";
