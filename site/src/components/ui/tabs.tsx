@@ -10,6 +10,8 @@ export const TabList = ({ className, ...props }: ComponentProps<typeof Base.List
 
 export const Tab = ({ className, ...props }: ComponentProps<typeof Base.Trigger>) => (
   <Base.Trigger
+    // Radix does this too, but then the browser draws a ring as if the keyboard had come here.
+    onMouseDown={({ currentTarget }) => currentTarget.focus({ focusVisible: false })}
     className={cn("h-12 shrink-0 text-small whitespace-nowrap font-medium text-soft hover:text-ink focus-visible:-outline-offset-2 data-[state=active]:text-ink", className)}
     {...props}
   />
