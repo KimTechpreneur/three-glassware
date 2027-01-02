@@ -54,10 +54,13 @@ export class Pouring extends Act {
 
   /** `canvas` lies over the view and takes the mouse and the fingers. */
   static async make(canvas: HTMLCanvasElement) {
-    return new Pouring(canvas, ...await inTurn(() => new Beaker(), () => new ConicalFlask(), () => new Beaker()));
+    const [beaker, flask, trial] = await inTurn(() => new Beaker(), () => new ConicalFlask(), () => new Beaker());
+    const act = new Pouring(canvas, beaker, flask, trial, ...await inTurn(() => new Bench(0.42, flask, beaker)));
+    await inTurn(() => act.reach(act.beaker), () => act.reach(act.flask));
+    return act;
   }
 
-  private constructor(canvas: HTMLCanvasElement, beaker: Beaker, flask: ConicalFlask, trial: Beaker) {
+  private constructor(canvas: HTMLCanvasElement, beaker: Beaker, flask: ConicalFlask, trial: Beaker, bench: Bench) {
     super();
     const { wall } = this, view = canvas.parentElement!;
     this.beaker = beaker;
@@ -75,7 +78,7 @@ export class Pouring extends Act {
       event.preventDefault();
       event.stopPropagation();
     }, true);
-    this.hands = new Hands(this.camera, canvas, [beaker, flask]);
+    this.hands = new Hands(this.camera, canvas, []);
     this.hands.update(0);
     this.speech = view.querySelector("[aria-live]")!;
     this.hands.addEventListener("grab", () => {
@@ -85,12 +88,18 @@ export class Pouring extends Act {
     this.hands.addEventListener("aim", () => { this.hand = "over"; });
     this.hands.addEventListener("release", () => { this.hand = "free"; });
     this.hands.addEventListener("pourstart", ({ pour }) => this.pours.add(pour));
-    this.scene.add(wall, new Bench(0.42, flask, beaker), flask, beaker, this.hands);
+    this.scene.add(wall, bench, flask, beaker, this.hands);
     wall.uniforms.edge.value = 0.9;
     this.cut({ x: MIDDLE, y: 0.128, width: 0.2, height: 0.285 });
     beaker.position.copy(BESIDE);
     this.lift();
     this.fill();
+  }
+
+  /** Puts a vessel in reach of the hands, which measure all its glass at first sight. */
+  private reach(vessel: Vessel) {
+    this.hands.vessels.push(vessel);
+    this.hands.update(0);
   }
 
   /** The tilt of the beaker in radians. Setting it takes the beaker out of any hand. */
