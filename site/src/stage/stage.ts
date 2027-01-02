@@ -117,6 +117,7 @@ export class Stage {
     act.light(this.light, isDark(view.element));
     act.frame(width, height);
     act.prepare = (part) => this.prepare(act, part);
+    act.settled = () => this.settled();
     await this.prepare(act, ...act.scene.children);
     // It may have left the page in the meantime.
     if (!this.views.has(view.element)) return act.dispose();

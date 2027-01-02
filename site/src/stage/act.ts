@@ -19,6 +19,8 @@ export abstract class Act extends EventDispatcher<{ frame: object; wake: object 
   readonly camera = new PerspectiveCamera(16, 1, 0.01, 30);
   /** Gets a part of the scene ready to draw, so that nothing new holds up a frame. The stage sets it. */
   prepare?: (part: Object3D) => Promise<void>;
+  /** Waits until nobody scrolls, for work that would hold up the page. The stage sets it too. */
+  settled?: () => Promise<void>;
   /** Whether it moves with the page, and so on every scroll. */
   readonly follows: boolean = false;
   /** Whether its light falls behind other views just now. */

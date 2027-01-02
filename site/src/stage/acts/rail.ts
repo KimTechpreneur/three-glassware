@@ -123,7 +123,7 @@ export class Rail extends Act {
     this.place = this.find(this.scroll.value);
     if (!this.asked && (scrollY > 40 || !this.missing)) {
       this.asked = true;
-      void this.crowd.fill(this.scene, () => `#${this.burette.color.getHexString()}`, this.prepare!).then(() => this.wake());
+      void this.crowd.fill(this, () => `#${this.burette.color.getHexString()}`).then(() => this.wake());
     }
     const lighting = this.crowd.show(this.scroll.value, seconds, this.calm);
     const pouring = this.pour(seconds), dripping = this.drain((this.place.reading - before) / seconds, seconds);
