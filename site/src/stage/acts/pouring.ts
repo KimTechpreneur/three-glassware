@@ -55,8 +55,9 @@ export class Pouring extends Act {
   /** `canvas` lies over the view and takes the mouse and the fingers. */
   static async make(canvas: HTMLCanvasElement) {
     const [beaker, flask, trial] = await inTurn(() => new Beaker(), () => new ConicalFlask(), () => new Beaker());
-    const act = new Pouring(canvas, beaker, flask, trial, ...await inTurn(() => new Bench(0.42, flask, beaker)));
-    await inTurn(() => act.reach(act.beaker), () => act.reach(act.flask));
+    const [bench] = await inTurn(() => new Bench(0.42, flask, beaker));
+    const [act] = await inTurn(() => new Pouring(canvas, beaker, flask, trial, bench));
+    await inTurn(() => act.reach(beaker), () => act.reach(flask));
     return act;
   }
 
