@@ -1,4 +1,4 @@
-import { Color, NeutralToneMapping, WebGLRenderer, type Object3D, type Texture } from "three";
+import { Color, Mesh, NeutralToneMapping, WebGLRenderer, type Object3D, type Texture } from "three";
 import type { Room } from "@/content/rooms.ts";
 import { nextFrame } from "@/lib/idle.ts";
 import type { Act } from "./act.ts";
@@ -20,6 +20,8 @@ const SLOW = 1 / 40;
 /** Nothing new is made until the page has not been scrolled for this long, in milliseconds. A thumb rests longer between two swipes. */
 const PAUSE = 150;
 const THUMB = 500;
+/** After this long, in milliseconds, work on new glass goes on in the next frame. */
+const TURN = 12;
 
 const colourOf = (element: HTMLElement) => getComputedStyle(element).getPropertyValue("--stage");
 const isDark = (element: HTMLElement) => element.closest<HTMLElement>("[data-theme]")!.dataset.theme === "dark";
@@ -133,13 +135,18 @@ export class Stage {
 
   /** Sends parts of an act to the graphics card, each in a frame of its own. It works on all their shaders at the same time. */
   private async prepare({ scene, camera }: Act, ...parts: Object3D[]) {
-    const { renderer } = this, compiled: Promise<unknown>[] = [];
-    for (const part of parts) {
-      await nextFrame();
-      compiled.push(renderer.compileAsync(part, camera, scene));
+    const { renderer } = this, pieces: Object3D[] = [], compiled: Promise<unknown>[] = [];
+    for (const part of parts) part.traverse((piece) => { if (piece instanceof Mesh) pieces.push(piece); });
+    let start = -Infinity;
+    for (const piece of pieces) {
+      if (performance.now() - start > TURN) {
+        await nextFrame();
+        start = performance.now();
+      }
+      compiled.push(renderer.compileAsync(piece, camera, scene));
     }
-    for (const [i, part] of parts.entries()) {
-      await compiled[i];
+    await Promise.all(compiled);
+    for (const part of parts) {
       await this.settled();
       await nextFrame();
       const seen = scene.children.map((child) => child.visible);
